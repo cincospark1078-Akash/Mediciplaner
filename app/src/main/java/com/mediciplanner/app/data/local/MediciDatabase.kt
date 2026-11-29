@@ -10,11 +10,13 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.mediciplanner.app.data.local.converter.Converters
 import com.mediciplanner.app.data.local.converter.ListConverter
 import com.mediciplanner.app.data.local.dao.FollowUpDao
+import com.mediciplanner.app.data.local.dao.PatientDao
 import com.mediciplanner.app.data.local.dao.PrescriptionDao
 import com.mediciplanner.app.data.local.dao.ReminderDao
 import com.mediciplanner.app.data.local.entity.DoseScheduleEntity
 import com.mediciplanner.app.data.local.entity.FollowUpEntity
 import com.mediciplanner.app.data.local.entity.MedicineEntity
+import com.mediciplanner.app.data.local.entity.PatientEntity
 import com.mediciplanner.app.data.local.entity.PrescriptionEntity
 import com.mediciplanner.app.data.local.entity.ReminderEntity
 
@@ -24,9 +26,10 @@ import com.mediciplanner.app.data.local.entity.ReminderEntity
         MedicineEntity::class,
         DoseScheduleEntity::class,
         ReminderEntity::class,
-        FollowUpEntity::class
+        FollowUpEntity::class,
+        PatientEntity::class
     ],
-    version = 11,
+    version = 14,
     exportSchema = false
 )
 @TypeConverters(Converters::class, ListConverter::class)
@@ -35,6 +38,7 @@ abstract class MediciDatabase : RoomDatabase() {
     abstract fun prescriptionDao(): PrescriptionDao
     abstract fun reminderDao(): ReminderDao
     abstract fun followUpDao(): FollowUpDao
+    abstract fun patientDao(): PatientDao
 
     companion object {
         const val DATABASE_NAME = "medici.db"
@@ -146,6 +150,34 @@ abstract class MediciDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS patients (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        name TEXT NOT NULL,
+                        relation TEXT,
+                        photoPath TEXT,
+                        createdAt INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        val MIGRATION_12_13 = object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE prescriptions ADD COLUMN patientId INTEGER DEFAULT NULL")
+            }
+        }
+
+        val MIGRATION_13_14 = object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE follow_ups ADD COLUMN patientId INTEGER DEFAULT NULL")
+            }
+        }
+
         @Volatile
         private var INSTANCE: MediciDatabase? = null
 
@@ -176,7 +208,10 @@ abstract class MediciDatabase : RoomDatabase() {
                     MIGRATION_7_8,
                     MIGRATION_8_9,
                     MIGRATION_9_10,
-                    MIGRATION_10_11
+                    MIGRATION_10_11,
+                    MIGRATION_11_12,
+                    MIGRATION_12_13,
+                    MIGRATION_13_14
                 )
                 .build()
                 INSTANCE = instance

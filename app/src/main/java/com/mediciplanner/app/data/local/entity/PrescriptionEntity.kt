@@ -16,5 +16,6 @@ data class PrescriptionEntity(
     val location: String? = null,
     val note: String? = null,
     val createdAt: String,
-    val prescriptionImagePaths: List<String> = emptyList()
+    val prescriptionImagePaths: List<String> = emptyList(),
+    val patientId: Long? = null   // nullable for now — existing rows will have null
 )

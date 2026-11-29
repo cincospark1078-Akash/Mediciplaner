@@ -22,5 +22,6 @@ data class FollowUpEntity(
     val isCompleted: Boolean = false,
     val reminderTime: String = "09:00",
     val completedAt: String? = null,
-    val documentPaths: List<String> = emptyList()
+    val documentPaths: List<String> = emptyList(),
+    val patientId: Long? = null   // nullable for now — existing rows will have null
 )
