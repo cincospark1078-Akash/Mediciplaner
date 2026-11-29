@@ -204,7 +204,7 @@ class ReminderMigration15To16Test {
         openHelper.close()
 
         val db = Room.databaseBuilder(context, MediciDatabase::class.java, dbFile.name)
-            .addMigrations(MediciDatabase.MIGRATION_15_16)
+            .addMigrations(MediciDatabase.MIGRATION_15_16, MediciDatabase.MIGRATION_16_17)
             .allowMainThreadQueries()
             .build()
         migratedDb = db
@@ -227,24 +227,38 @@ class ReminderMigration15To16Test {
             patientId = 10L,
             missReason = MissReason.UNAVAILABLE
         )
-        val skippedReminder = ReminderEntity(
-            id = "rem-skipped-3",
+        val forgottenReminder = ReminderEntity(
+            id = "rem-forgotten-3",
             doseScheduleId = "sched-1",
             scheduledAt = "2026-11-30T08:00:00",
             status = ReminderStatus.MISSED,
             takenAt = null,
             patientId = 10L,
-            missReason = MissReason.SKIPPED
+            missReason = MissReason.FORGOTTEN
+        )
+        val intentionalReminder = ReminderEntity(
+            id = "rem-intentional-4",
+            doseScheduleId = "sched-1",
+            scheduledAt = "2026-12-01T08:00:00",
+            status = ReminderStatus.MISSED,
+            takenAt = null,
+            patientId = 10L,
+            missReason = MissReason.INTENTIONAL_SKIP
         )
         dao.insertReminder(unavailableReminder)
-        dao.insertReminder(skippedReminder)
+        dao.insertReminder(forgottenReminder)
+        dao.insertReminder(intentionalReminder)
 
         val loadedUnavailable = dao.getReminderById("rem-unavailable-2")
         assertNotNull(loadedUnavailable)
         assertEquals(MissReason.UNAVAILABLE, loadedUnavailable?.missReason)
 
-        val loadedSkipped = dao.getReminderById("rem-skipped-3")
-        assertNotNull(loadedSkipped)
-        assertEquals(MissReason.SKIPPED, loadedSkipped?.missReason)
+        val loadedForgotten = dao.getReminderById("rem-forgotten-3")
+        assertNotNull(loadedForgotten)
+        assertEquals(MissReason.FORGOTTEN, loadedForgotten?.missReason)
+
+        val loadedIntentional = dao.getReminderById("rem-intentional-4")
+        assertNotNull(loadedIntentional)
+        assertEquals(MissReason.INTENTIONAL_SKIP, loadedIntentional?.missReason)
     }
 }

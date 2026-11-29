@@ -518,6 +518,18 @@ fun HomeScreen(
                                                                     homeViewModel.markMedicineAsTaken(medicine.id)
                                                                 }
                                                             },
+                                                            onMarkAsMissed = { reason ->
+                                                                val reminderId = scheduleInfo?.reminder?.id
+                                                                    ?: uiState.todayScheduleInfoList.find {
+                                                                        it.medicine.id == medicine.id && it.reminder?.status != ReminderStatus.TAKEN
+                                                                    }?.reminder?.id
+                                                                    ?: uiState.todayScheduleInfoList.find {
+                                                                        it.medicine.id == medicine.id
+                                                                    }?.reminder?.id
+                                                                if (reminderId != null) {
+                                                                    homeViewModel.markAsMissed(reminderId, reason)
+                                                                }
+                                                            },
                                                             onClick = {
                                                                 selectedMedicineForDetail = medicine
                                                                 selectedScheduleForDetail = scheduleInfo?.schedule

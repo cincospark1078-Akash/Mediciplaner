@@ -66,6 +66,7 @@ import com.mediciplanner.app.core.util.SlotActivationHelper
 import com.mediciplanner.app.data.local.entity.DoseScheduleEntity
 import com.mediciplanner.app.data.local.entity.DoseSlot
 import com.mediciplanner.app.data.local.entity.MedicineEntity
+import com.mediciplanner.app.data.local.entity.MissReason
 import com.mediciplanner.app.ui.components.BouncingButton
 import com.mediciplanner.app.ui.components.FrostedCard
 import com.mediciplanner.app.ui.screens.home.toBengaliDigits
@@ -87,6 +88,7 @@ fun MedicineCard(
     isSlotActive: Boolean = SlotActivationHelper.isSlotActive(schedule?.time),
     showTakeButton: Boolean = !isReadOnly,
     onMarkAsTaken: () -> Unit = {},
+    onMarkAsMissed: (MissReason) -> Unit = {},
     onClick: () -> Unit = {},
     onEditClick: () -> Unit = {},
     onDeleteClick: () -> Unit = {},
@@ -594,6 +596,90 @@ fun MedicineCard(
                                     .padding(top = 4.dp)
                                     .testTag("medicine_card_not_time_yet_${medicine.id}")
                             )
+                        }
+
+                        var showMissReasonMenu by remember { mutableStateOf(false) }
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            TextButton(
+                                onClick = { showMissReasonMenu = true },
+                                shape = RoundedCornerShape(20.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("medicine_card_miss_button_${medicine.id}")
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.action_mark_missed),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MediciTheme.colors.textSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
+                            DropdownMenu(
+                                expanded = showMissReasonMenu,
+                                onDismissRequest = { showMissReasonMenu = false },
+                                modifier = Modifier
+                                    .background(MediciTheme.colors.card)
+                                    .testTag("medicine_miss_reason_menu_${medicine.id}")
+                            ) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = stringResource(R.string.miss_reason_unavailable),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.Medium,
+                                            color = MediciTheme.colors.textPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    },
+                                    onClick = {
+                                        showMissReasonMenu = false
+                                        onMarkAsMissed(MissReason.UNAVAILABLE)
+                                    },
+                                    modifier = Modifier.testTag("miss_reason_unavailable_${medicine.id}")
+                                )
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = stringResource(R.string.miss_reason_forgotten),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.Medium,
+                                            color = MediciTheme.colors.textPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    },
+                                    onClick = {
+                                        showMissReasonMenu = false
+                                        onMarkAsMissed(MissReason.FORGOTTEN)
+                                    },
+                                    modifier = Modifier.testTag("miss_reason_forgotten_${medicine.id}")
+                                )
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = stringResource(R.string.miss_reason_intentional),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.Medium,
+                                            color = MediciTheme.colors.textPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    },
+                                    onClick = {
+                                        showMissReasonMenu = false
+                                        onMarkAsMissed(MissReason.INTENTIONAL_SKIP)
+                                    },
+                                    modifier = Modifier.testTag("miss_reason_intentional_${medicine.id}")
+                                )
+                            }
                         }
                     }
                 }

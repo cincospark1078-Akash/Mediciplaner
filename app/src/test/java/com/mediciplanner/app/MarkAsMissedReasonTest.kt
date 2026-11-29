@@ -108,12 +108,12 @@ class MarkAsMissedReasonTest {
     }
 
     @Test
-    fun markAsMissed_withSkippedReason_setsMissedAndPersistsReason() = runTest {
-        val reminderId = "rem-skipped"
+    fun markAsMissed_withForgottenReason_setsMissedAndPersistsReason() = runTest {
+        val reminderId = "rem-forgotten"
         seedPendingReminder(reminderId)
 
         withContext(Dispatchers.IO) {
-            repository.markAsMissed(reminderId, MissReason.SKIPPED)
+            repository.markAsMissed(reminderId, MissReason.FORGOTTEN)
         }
 
         val updated = withContext(Dispatchers.IO) {
@@ -121,6 +121,23 @@ class MarkAsMissedReasonTest {
         }
         assertNotNull(updated)
         assertEquals(ReminderStatus.MISSED, updated?.status)
-        assertEquals(MissReason.SKIPPED, updated?.missReason)
+        assertEquals(MissReason.FORGOTTEN, updated?.missReason)
+    }
+
+    @Test
+    fun markAsMissed_withIntentionalSkipReason_setsMissedAndPersistsReason() = runTest {
+        val reminderId = "rem-intentional"
+        seedPendingReminder(reminderId)
+
+        withContext(Dispatchers.IO) {
+            repository.markAsMissed(reminderId, MissReason.INTENTIONAL_SKIP)
+        }
+
+        val updated = withContext(Dispatchers.IO) {
+            db.reminderDao().getReminderById(reminderId)
+        }
+        assertNotNull(updated)
+        assertEquals(ReminderStatus.MISSED, updated?.status)
+        assertEquals(MissReason.INTENTIONAL_SKIP, updated?.missReason)
     }
 }

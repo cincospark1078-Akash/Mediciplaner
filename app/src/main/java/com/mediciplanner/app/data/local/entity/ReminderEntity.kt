@@ -13,8 +13,9 @@ enum class ReminderStatus {
 }
 
 enum class MissReason {
-    UNAVAILABLE,   // ওষুধ হাতে নেই
-    SKIPPED        // ইচ্ছাকৃত/ভুলে বাদ
+    UNAVAILABLE,       // ওষুধ নেই
+    FORGOTTEN,         // ভুলে গিয়েছিলাম (involuntary)
+    INTENTIONAL_SKIP   // ইচ্ছাকৃতভাবে নিইনি (voluntary)
 }
 
 @Entity(

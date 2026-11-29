@@ -256,6 +256,10 @@
     <string name="next_dose_label">পরবর্তী ডোজ</string>
     <string name="action_mark_taken">গ্রহণ করেছি</string>
     <string name="action_mark_all_taken">সব নিলাম</string>
+    <string name="action_mark_missed">নিইনি</string>
+    <string name="miss_reason_unavailable">ওষুধ নেই</string>
+    <string name="miss_reason_forgotten">ভুলে গিয়েছিলাম</string>
+    <string name="miss_reason_intentional">ইচ্ছাকৃতভাবে নিইনি</string>
     <string name="next_reminder_all_completed">আজকের সব ডোজ সম্পন্ন!</string>
     <string name="next_reminder_all_completed_desc">আপনি সময়মতো সব ওষুধ খেয়েছেন।</string>
     <string name="next_dose_empty_title">কোনো আসন্ন ডোজ নেই</string>
