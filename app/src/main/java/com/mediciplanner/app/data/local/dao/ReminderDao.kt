@@ -93,4 +93,15 @@ interface ReminderDao {
         AND reminders.status = 'PENDING'
     """)
     suspend fun countPendingInSlot(patientId: Long?, date: String, slot: DoseSlot): Int
+
+    @Query("""
+        SELECT reminders.scheduledAt FROM reminders
+        INNER JOIN dose_schedules ON reminders.doseScheduleId = dose_schedules.id
+        WHERE reminders.patientId IS :patientId
+        AND substr(reminders.scheduledAt, 1, 10) = :date
+        AND dose_schedules.slot IN (:candidateSlots)
+        ORDER BY reminders.scheduledAt ASC
+        LIMIT 1
+    """)
+    suspend fun earliestScheduledAtForSlots(patientId: Long?, date: String, candidateSlots: List<DoseSlot>): String?
 }
