@@ -8,6 +8,7 @@ import com.mediciplanner.app.core.util.SlotActivationHelper
 import com.mediciplanner.app.data.local.entity.DoseScheduleEntity
 import com.mediciplanner.app.data.local.entity.DoseSlot
 import com.mediciplanner.app.data.local.entity.MedicineEntity
+import com.mediciplanner.app.data.local.entity.MissReason
 import com.mediciplanner.app.data.local.entity.ReminderEntity
 import com.mediciplanner.app.data.local.entity.ReminderStatus
 import com.mediciplanner.app.data.preferences.ThemePreferences
@@ -543,9 +544,9 @@ class HomeViewModel(
         }
     }
 
-    fun markAsMissed(reminderId: String) {
+    fun markAsMissed(reminderId: String, reason: MissReason) {
         viewModelScope.launch(Dispatchers.IO) {
-            reminderRepository.markAsMissed(reminderId)
+            reminderRepository.markAsMissed(reminderId, reason)
         }
     }
 

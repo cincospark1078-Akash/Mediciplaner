@@ -7,6 +7,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
 import com.mediciplanner.app.data.local.entity.DoseSlot
+import com.mediciplanner.app.data.local.entity.MissReason
 import com.mediciplanner.app.data.local.entity.ReminderEntity
 import com.mediciplanner.app.data.local.entity.ReminderStatus
 import kotlinx.coroutines.flow.Flow
@@ -43,6 +44,9 @@ interface ReminderDao {
 
     @Query("UPDATE reminders SET status = :status, takenAt = :takenAt WHERE id = :id")
     suspend fun updateReminderStatus(id: String, status: ReminderStatus, takenAt: String?)
+
+    @Query("UPDATE reminders SET status = :status, missReason = :reason WHERE id = :id")
+    suspend fun updateReminderStatusWithMissReason(id: String, status: ReminderStatus, reason: MissReason)
 
     @Query("SELECT * FROM reminders WHERE status = 'PENDING'")
     suspend fun getAllPendingReminders(): List<ReminderEntity>

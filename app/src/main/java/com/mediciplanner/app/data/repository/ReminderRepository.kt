@@ -1,6 +1,7 @@
 package com.mediciplanner.app.data.repository
 
 import com.mediciplanner.app.data.local.dao.ReminderDao
+import com.mediciplanner.app.data.local.entity.MissReason
 import com.mediciplanner.app.data.local.entity.ReminderEntity
 import com.mediciplanner.app.data.local.entity.ReminderStatus
 import com.mediciplanner.app.data.util.ReminderIdGenerator
@@ -61,8 +62,8 @@ class ReminderRepository(
         reminderDao.updateReminderStatus(id, ReminderStatus.TAKEN, takenAt)
     }
 
-    suspend fun markAsMissed(id: String) {
-        reminderDao.updateReminderStatus(id, ReminderStatus.MISSED, null)
+    suspend fun markAsMissed(id: String, reason: MissReason) {
+        reminderDao.updateReminderStatusWithMissReason(id, ReminderStatus.MISSED, reason)
     }
 
     suspend fun deleteReminder(reminder: ReminderEntity) {
