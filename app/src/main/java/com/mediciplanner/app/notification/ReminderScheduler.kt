@@ -249,13 +249,13 @@ class ReminderScheduler(
                     slotReminderStateDao.insertOrUpdate(newState)
 
                     val intent = Intent(context, ReminderReceiver::class.java).apply {
-                        action = ACTION_FIRE_SLOT_GROUP_REMINDER
+                        action = ReminderConstants.ACTION_FIRE_SLOT_GROUP_REMINDER
                         if (patientId != null) {
-                            putExtra(EXTRA_PATIENT_ID, patientId)
+                            putExtra(ReminderConstants.EXTRA_PATIENT_ID, patientId)
                         }
-                        putExtra(EXTRA_DATE, date)
-                        putExtra(EXTRA_SLOT, slot.name)
-                        putExtra("notification_type", "slot_group")
+                        putExtra(ReminderConstants.EXTRA_DATE, date)
+                        putExtra(ReminderConstants.EXTRA_SLOT, slot.name)
+                        putExtra(ReminderConstants.EXTRA_NOTIFICATION_TYPE, ReminderConstants.TYPE_SLOT_GROUP)
                     }
 
                     val pendingIntent = PendingIntent.getBroadcast(
@@ -313,7 +313,7 @@ class ReminderScheduler(
 
     private fun cancelSlotGroupAlarm(context: Context, patientId: Long?, date: String, slot: DoseSlot) {
         val intent = Intent(context, ReminderReceiver::class.java).apply {
-            action = ACTION_FIRE_SLOT_GROUP_REMINDER
+            action = ReminderConstants.ACTION_FIRE_SLOT_GROUP_REMINDER
         }
         val pendingIntent = PendingIntent.getBroadcast(
             context,
@@ -333,10 +333,10 @@ class ReminderScheduler(
     }
 
     companion object {
-        const val ACTION_FIRE_SLOT_GROUP_REMINDER = "com.mediciplanner.app.ACTION_FIRE_SLOT_GROUP_REMINDER"
-        const val EXTRA_PATIENT_ID = "extra_patient_id"
-        const val EXTRA_DATE = "extra_date"
-        const val EXTRA_SLOT = "extra_slot"
+        const val ACTION_FIRE_SLOT_GROUP_REMINDER = ReminderConstants.ACTION_FIRE_SLOT_GROUP_REMINDER
+        const val EXTRA_PATIENT_ID = ReminderConstants.EXTRA_PATIENT_ID
+        const val EXTRA_DATE = ReminderConstants.EXTRA_DATE
+        const val EXTRA_SLOT = ReminderConstants.EXTRA_SLOT
         private const val SLOT_GROUP_REQUEST_CODE_OFFSET = 1_000_000
     }
 

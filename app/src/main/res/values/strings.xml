@@ -423,6 +423,7 @@
     <string name="notification_channel_desc">সময়মতো ওষুধ খাওয়ার জন্য নোটিফিকেশন</string>
     <string name="notification_low_stock_title">ওষুধের স্টক প্রায় শেষ</string>
     <string name="notification_low_stock_body">আপনার %1$s ওষুধ প্রায় শেষ। রিফিল করুন।</string>
+    <string name="notification_slot_group_body">আপনার %1$s ওষুধ সেবনের সময় হয়ে গেছে</string>
     <!-- Error Strings -->
     <string name="error_generic">কিছু একটা ভুল হয়েছে</string>
 
