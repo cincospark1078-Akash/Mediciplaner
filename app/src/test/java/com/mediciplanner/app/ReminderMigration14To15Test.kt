@@ -202,7 +202,10 @@ class ReminderMigration14To15Test {
         openHelper.close()
 
         val db = Room.databaseBuilder(context, MediciDatabase::class.java, dbFile.name)
-            .addMigrations(MediciDatabase.MIGRATION_14_15)
+            .addMigrations(
+                MediciDatabase.MIGRATION_14_15,
+                MediciDatabase.MIGRATION_15_16
+            )
             .allowMainThreadQueries()
             .build()
         migratedDb = db

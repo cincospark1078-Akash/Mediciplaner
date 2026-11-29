@@ -13,12 +13,14 @@ import com.mediciplanner.app.data.local.dao.FollowUpDao
 import com.mediciplanner.app.data.local.dao.PatientDao
 import com.mediciplanner.app.data.local.dao.PrescriptionDao
 import com.mediciplanner.app.data.local.dao.ReminderDao
+import com.mediciplanner.app.data.local.dao.SlotReminderStateDao
 import com.mediciplanner.app.data.local.entity.DoseScheduleEntity
 import com.mediciplanner.app.data.local.entity.FollowUpEntity
 import com.mediciplanner.app.data.local.entity.MedicineEntity
 import com.mediciplanner.app.data.local.entity.PatientEntity
 import com.mediciplanner.app.data.local.entity.PrescriptionEntity
 import com.mediciplanner.app.data.local.entity.ReminderEntity
+import com.mediciplanner.app.data.local.entity.SlotReminderState
 
 @Database(
     entities = [
@@ -27,9 +29,10 @@ import com.mediciplanner.app.data.local.entity.ReminderEntity
         DoseScheduleEntity::class,
         ReminderEntity::class,
         FollowUpEntity::class,
-        PatientEntity::class
+        PatientEntity::class,
+        SlotReminderState::class
     ],
-    version = 15,
+    version = 17,
     exportSchema = false
 )
 @TypeConverters(Converters::class, ListConverter::class)
@@ -39,6 +42,7 @@ abstract class MediciDatabase : RoomDatabase() {
     abstract fun reminderDao(): ReminderDao
     abstract fun followUpDao(): FollowUpDao
     abstract fun patientDao(): PatientDao
+    abstract fun slotReminderStateDao(): SlotReminderStateDao
 
     companion object {
         const val DATABASE_NAME = "medici.db"
@@ -184,6 +188,33 @@ abstract class MediciDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_15_16 = object : Migration(15, 16) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE reminders ADD COLUMN missReason TEXT DEFAULT NULL")
+            }
+        }
+
+        val MIGRATION_16_17 = object : Migration(16, 17) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS slot_reminder_states (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        patientId INTEGER,
+                        date TEXT NOT NULL,
+                        slot TEXT NOT NULL,
+                        repeatCount INTEGER NOT NULL DEFAULT 0,
+                        nextRepeatAt INTEGER,
+                        lastNotifiedAt INTEGER
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS index_slot_reminder_states_patientId_date_slot ON slot_reminder_states(patientId, date, slot)"
+                )
+            }
+        }
+
         @Volatile
         private var INSTANCE: MediciDatabase? = null
 
@@ -218,7 +249,9 @@ abstract class MediciDatabase : RoomDatabase() {
                     MIGRATION_11_12,
                     MIGRATION_12_13,
                     MIGRATION_13_14,
-                    MIGRATION_14_15
+                    MIGRATION_14_15,
+                    MIGRATION_15_16,
+                    MIGRATION_16_17
                 )
                 .build()
                 INSTANCE = instance

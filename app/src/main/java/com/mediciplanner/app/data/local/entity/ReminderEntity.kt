@@ -12,6 +12,11 @@ enum class ReminderStatus {
     MISSED
 }
 
+enum class MissReason {
+    UNAVAILABLE,   // ওষুধ হাতে নেই
+    SKIPPED        // ইচ্ছাকৃত/ভুলে বাদ
+}
+
 @Entity(
     tableName = "reminders",
     foreignKeys = [
@@ -34,7 +39,8 @@ data class ReminderEntity(
     val scheduledAt: String,
     val status: ReminderStatus = ReminderStatus.PENDING,
     val takenAt: String? = null,
-    val patientId: Long? = null   // nullable for now — existing rows will have null
+    val patientId: Long? = null,   // nullable for now — existing rows will have null
+    val missReason: MissReason? = null
 ) {
     companion object {
         /**

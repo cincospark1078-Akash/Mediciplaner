@@ -6,6 +6,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
+import com.mediciplanner.app.data.local.entity.DoseSlot
 import com.mediciplanner.app.data.local.entity.ReminderEntity
 import com.mediciplanner.app.data.local.entity.ReminderStatus
 import kotlinx.coroutines.flow.Flow
@@ -82,4 +83,14 @@ interface ReminderDao {
 
     @Query("DELETE FROM reminders WHERE id IN (:ids)")
     suspend fun deleteRemindersByIds(ids: List<String>)
+
+    @Query("""
+        SELECT COUNT(*) FROM reminders
+        INNER JOIN dose_schedules ON reminders.doseScheduleId = dose_schedules.id
+        WHERE reminders.patientId IS :patientId
+        AND substr(reminders.scheduledAt, 1, 10) = :date
+        AND dose_schedules.slot = :slot
+        AND reminders.status = 'PENDING'
+    """)
+    suspend fun countPendingInSlot(patientId: Long?, date: String, slot: DoseSlot): Int
 }
