@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.util.Log
+import com.mediciplanner.app.data.local.entity.DoseSlot
 import com.mediciplanner.app.data.local.entity.ReminderEntity
 import java.text.SimpleDateFormat
 import java.time.LocalDateTime
@@ -191,6 +192,10 @@ class ReminderScheduler(private val context: Context) {
             medicineId = medicineId,
             medicineName = medicineName
         )
+    }
+
+    fun scheduleSlotGroupAlarm(context: Context, patientId: Long?, date: String, slot: DoseSlot) {
+        // TODO: implemented in a later step — intentionally empty for now
     }
 
     private fun parseScheduledAtToMillis(scheduledAt: String): Long? {
