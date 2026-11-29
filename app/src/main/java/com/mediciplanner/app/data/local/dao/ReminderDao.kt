@@ -104,4 +104,14 @@ interface ReminderDao {
         LIMIT 1
     """)
     suspend fun earliestScheduledAtForSlots(patientId: Long?, date: String, candidateSlots: List<DoseSlot>): String?
+
+    @Query("""
+        SELECT reminders.id FROM reminders
+        INNER JOIN dose_schedules ON reminders.doseScheduleId = dose_schedules.id
+        WHERE reminders.patientId IS :patientId
+        AND substr(reminders.scheduledAt, 1, 10) = :date
+        AND dose_schedules.slot = :slot
+        AND reminders.status = 'PENDING'
+    """)
+    suspend fun getPendingReminderIdsInSlot(patientId: Long?, date: String, slot: DoseSlot): List<String>
 }

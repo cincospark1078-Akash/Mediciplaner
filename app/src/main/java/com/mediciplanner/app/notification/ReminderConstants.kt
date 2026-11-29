@@ -4,6 +4,7 @@ object ReminderConstants {
     const val ACTION_FIRE_REMINDER = "com.mediciplanner.app.ACTION_FIRE_REMINDER"
     const val ACTION_FIRE_SLOT_GROUP_REMINDER = "com.mediciplanner.app.ACTION_FIRE_SLOT_GROUP_REMINDER"
     const val ACTION_MARK_TAKEN = "com.mediciplanner.app.ACTION_MARK_TAKEN"
+    const val ACTION_MARK_SLOT_GROUP_TAKEN = "com.mediciplanner.app.ACTION_MARK_SLOT_GROUP_TAKEN"
     const val ACTION_NOTIFICATION_TAP = "com.mediciplanner.app.ACTION_NOTIFICATION_TAP"
 
     const val EXTRA_REMINDER_ID = "extra_reminder_id"

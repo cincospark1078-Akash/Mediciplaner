@@ -34,6 +34,9 @@ class ReminderReceiver : BroadcastReceiver() {
             ReminderConstants.ACTION_MARK_TAKEN -> {
                 handleMarkTakenAction(context, intent)
             }
+            ReminderConstants.ACTION_MARK_SLOT_GROUP_TAKEN -> {
+                handleMarkSlotGroupTakenAction(context, intent)
+            }
             ReminderConstants.ACTION_FIRE_SLOT_GROUP_REMINDER -> {
                 handleFireSlotGroupReminder(context, intent)
             }
@@ -237,6 +240,26 @@ class ReminderReceiver : BroadcastReceiver() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
 
+            val markAllTakenIntent = Intent(context, ReminderReceiver::class.java).apply {
+                this.action = ReminderConstants.ACTION_MARK_SLOT_GROUP_TAKEN
+                putExtra(ReminderConstants.EXTRA_NOTIFICATION_ID, notificationId)
+                putExtra(ReminderConstants.EXTRA_NOTIFICATION_TYPE, ReminderConstants.TYPE_SLOT_GROUP)
+                if (patientId != null) {
+                    putExtra(ReminderConstants.EXTRA_PATIENT_ID, patientId)
+                }
+                putExtra(ReminderConstants.EXTRA_DATE, date)
+                putExtra(ReminderConstants.EXTRA_SLOT, slot.name)
+            }
+
+            val markAllTakenPendingIntent = PendingIntent.getBroadcast(
+                context,
+                notificationId + 1,
+                markAllTakenIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+
+            val markAllTakenLabel = context.getString(R.string.action_mark_all_taken)
+
             val slotLabel = context.getString(getDoseSlotResId(slot))
             val notificationTitle = context.getString(R.string.notification_reminder_title)
             val notificationBody = context.getString(R.string.notification_slot_group_body, slotLabel)
@@ -253,6 +276,11 @@ class ReminderReceiver : BroadcastReceiver() {
                 .setAutoCancel(true)
                 .setColor(0xFF8BB8D6.toInt())
                 .setContentIntent(contentPendingIntent)
+                .addAction(
+                    R.drawable.ic_launcher_foreground,
+                    markAllTakenLabel,
+                    markAllTakenPendingIntent
+                )
 
             val notificationManager = NotificationManagerCompat.from(context)
             try {
@@ -264,5 +292,50 @@ class ReminderReceiver : BroadcastReceiver() {
         }
 
         scheduler.scheduleSlotGroupAlarm(context, patientId, date, slot)
+    }
+
+    private fun handleMarkSlotGroupTakenAction(context: Context, intent: Intent) {
+        val patientId = if (intent.hasExtra(ReminderConstants.EXTRA_PATIENT_ID)) {
+            intent.getLongExtra(ReminderConstants.EXTRA_PATIENT_ID, -1L).takeIf { it >= 0L }
+        } else {
+            null
+        }
+        val date = intent.getStringExtra(ReminderConstants.EXTRA_DATE) ?: return
+        val slotName = intent.getStringExtra(ReminderConstants.EXTRA_SLOT) ?: return
+        val slot = runCatching { DoseSlot.valueOf(slotName) }.getOrNull() ?: return
+        val defaultNotificationId = "slot_group_${patientId ?: "null"}_${date}_${slot.name}".hashCode()
+        val notificationId = intent.getIntExtra(ReminderConstants.EXTRA_NOTIFICATION_ID, defaultNotificationId)
+
+        val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        notificationManager.cancel(notificationId)
+
+        runBlocking(Dispatchers.IO) {
+            try {
+                val db = MediciDatabase.getDatabase(context)
+                val reminderDao = db.reminderDao()
+                val prescriptionDao = db.prescriptionDao()
+                val pendingIds = reminderDao.getPendingReminderIdsInSlot(patientId, date, slot)
+                val nowIso = LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+                for (reminderId in pendingIds) {
+                    val existing = reminderDao.getReminderById(reminderId)
+                    reminderDao.updateReminderStatus(reminderId, ReminderStatus.TAKEN, nowIso)
+                    if (existing != null && existing.status != ReminderStatus.TAKEN) {
+                        val stockResult = prescriptionDao.decrementStockForSchedule(existing.doseScheduleId)
+                        if (stockResult != null && stockResult.crossedLowStockThreshold) {
+                            NotificationHelper.showLowStockNotification(
+                                context,
+                                stockResult.medicine.id,
+                                stockResult.medicine.name
+                            )
+                        }
+                    }
+                }
+                Log.d("ReminderReceiver", "Marked ${pendingIds.size} reminders as TAKEN in slot=${slot.name} date=$date")
+            } catch (e: Exception) {
+                Log.e("ReminderReceiver", "Error updating slot-group reminder statuses in database", e)
+            }
+        }
+
+        ReminderScheduler(context).scheduleSlotGroupAlarm(context, patientId, date, slot)
     }
 }
