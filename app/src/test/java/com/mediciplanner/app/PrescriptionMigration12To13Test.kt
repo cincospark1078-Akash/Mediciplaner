@@ -174,7 +174,8 @@ class PrescriptionMigration12To13Test {
         val db = Room.databaseBuilder(context, MediciDatabase::class.java, dbFile.name)
             .addMigrations(
                 MediciDatabase.MIGRATION_12_13,
-                MediciDatabase.MIGRATION_13_14
+                MediciDatabase.MIGRATION_13_14,
+                MediciDatabase.MIGRATION_14_15
             )
             .allowMainThreadQueries()
             .build()

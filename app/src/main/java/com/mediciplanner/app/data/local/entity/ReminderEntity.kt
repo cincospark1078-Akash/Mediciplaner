@@ -33,7 +33,8 @@ data class ReminderEntity(
     val doseScheduleId: String,
     val scheduledAt: String,
     val status: ReminderStatus = ReminderStatus.PENDING,
-    val takenAt: String? = null
+    val takenAt: String? = null,
+    val patientId: Long? = null   // nullable for now — existing rows will have null
 ) {
     companion object {
         /**

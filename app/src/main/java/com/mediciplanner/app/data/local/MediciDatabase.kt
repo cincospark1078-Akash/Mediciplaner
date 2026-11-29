@@ -29,7 +29,7 @@ import com.mediciplanner.app.data.local.entity.ReminderEntity
         FollowUpEntity::class,
         PatientEntity::class
     ],
-    version = 14,
+    version = 15,
     exportSchema = false
 )
 @TypeConverters(Converters::class, ListConverter::class)
@@ -178,6 +178,12 @@ abstract class MediciDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_14_15 = object : Migration(14, 15) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE reminders ADD COLUMN patientId INTEGER DEFAULT NULL")
+            }
+        }
+
         @Volatile
         private var INSTANCE: MediciDatabase? = null
 
@@ -211,7 +217,8 @@ abstract class MediciDatabase : RoomDatabase() {
                     MIGRATION_10_11,
                     MIGRATION_11_12,
                     MIGRATION_12_13,
-                    MIGRATION_13_14
+                    MIGRATION_13_14,
+                    MIGRATION_14_15
                 )
                 .build()
                 INSTANCE = instance

@@ -174,7 +174,10 @@ class FollowUpMigration13To14Test {
         openHelper.close()
 
         val db = Room.databaseBuilder(context, MediciDatabase::class.java, dbFile.name)
-            .addMigrations(MediciDatabase.MIGRATION_13_14)
+            .addMigrations(
+                MediciDatabase.MIGRATION_13_14,
+                MediciDatabase.MIGRATION_14_15
+            )
             .allowMainThreadQueries()
             .build()
         migratedDb = db
