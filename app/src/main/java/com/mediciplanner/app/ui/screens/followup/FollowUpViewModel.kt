@@ -483,8 +483,9 @@ class FollowUpViewModel(
             }
 
             clearDraft()
-            onSavedWithEditFlag?.invoke(isEdit)
             onSaved()
+            runCatching { onSavedWithEditFlag?.invoke(isEdit) }
+                .onFailure { e -> android.util.Log.w("FollowUpViewModel", "Failed to run post-save callback", e) }
         }
     }
 
