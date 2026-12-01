@@ -9,14 +9,19 @@ import androidx.lifecycle.viewmodel.CreationExtras
 import com.mediciplanner.app.data.local.entity.FollowUpEntity
 import com.mediciplanner.app.data.local.entity.FollowUpType
 import com.mediciplanner.app.data.preferences.ThemePreferences
+import com.mediciplanner.app.data.repository.ActivePatientRepository
 import com.mediciplanner.app.data.repository.FollowUpRepository
 import com.mediciplanner.app.notification.ReminderScheduler
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -87,7 +92,8 @@ class FollowUpViewModel(
     private val followUpRepository: FollowUpRepository,
     private val reminderScheduler: ReminderScheduler? = null,
     private val savedStateHandle: SavedStateHandle = SavedStateHandle(),
-    private val themePreferences: ThemePreferences? = null
+    private val themePreferences: ThemePreferences? = null,
+    private val activePatientRepository: ActivePatientRepository? = null
 ) : ViewModel() {
 
     companion object {
@@ -126,12 +132,18 @@ class FollowUpViewModel(
     private val _editingFollowUp = MutableStateFlow<FollowUpEntity?>(null)
     val editingFollowUp: StateFlow<FollowUpEntity?> = _editingFollowUp.asStateFlow()
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val scopedFollowUps: Flow<List<FollowUpEntity>> =
+        activePatientRepository?.activePatientId?.flatMapLatest { patientId ->
+            followUpRepository.followUpsForPatient(patientId)
+        } ?: followUpRepository.allFollowUps
+
     init {
         restoreDraftFromSavedStateHandle()
         val editingId = savedStateHandle.get<String>(KEY_EDITING_ID)
         if (!editingId.isNullOrBlank()) {
             viewModelScope.launch {
-                followUpRepository.allFollowUps.collect { list ->
+                scopedFollowUps.collect { list ->
                     if (_editingFollowUp.value == null && savedStateHandle.get<String>(KEY_EDITING_ID) == editingId) {
                         _editingFollowUp.value = list.firstOrNull { it.id == editingId }
                     }
@@ -207,7 +219,7 @@ class FollowUpViewModel(
     }
 
     val uiState: StateFlow<FollowUpUiState> = combine(
-        followUpRepository.allFollowUps,
+        scopedFollowUps,
         _selectedTab,
         _isLoading,
         _draftFollowUp,
@@ -234,7 +246,7 @@ class FollowUpViewModel(
     )
 
     // Legacy getter if any screen component accesses allFollowUps directly
-    val allFollowUps: StateFlow<List<FollowUpEntity>> = followUpRepository.allFollowUps
+    val allFollowUps: StateFlow<List<FollowUpEntity>> = scopedFollowUps
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
@@ -451,10 +463,16 @@ class FollowUpViewModel(
             val editingId = _editingFollowUp.value?.id ?: savedStateHandle.get<String>(KEY_EDITING_ID)
             val editing = _editingFollowUp.value
                 ?: editingId?.let { id -> allFollowUps.value.firstOrNull { it.id == id } }
+                ?: editingId?.let { id -> followUpRepository.getFollowUpById(id) }
             val draft = _draftFollowUp.value
             if (draft.title.isBlank() || draft.date.isBlank()) return@launch
 
             val isEdit = editing != null || editingId != null
+            val resolvedPatientId = if (isEdit) {
+                editing?.patientId
+            } else {
+                activePatientRepository?.activePatientId?.first()
+            }
 
             val entity = FollowUpEntity(
                 id = editing?.id ?: editingId ?: UUID.randomUUID().toString(),
@@ -467,7 +485,8 @@ class FollowUpViewModel(
                 isCompleted = editing?.isCompleted ?: false,
                 reminderTime = draft.time.trim().ifBlank { "09:00" },
                 completedAt = editing?.completedAt,
-                documentPaths = draft.documentPaths
+                documentPaths = draft.documentPaths,
+                patientId = resolvedPatientId
             )
 
             if (isEdit) {
@@ -513,6 +532,7 @@ class FollowUpViewModel(
         completedAt: String? = null
     ) {
         viewModelScope.launch {
+            val resolvedPatientId = activePatientRepository?.activePatientId?.first()
             val entity = FollowUpEntity(
                 id = UUID.randomUUID().toString(),
                 title = title,
@@ -523,7 +543,8 @@ class FollowUpViewModel(
                 location = location,
                 isCompleted = isCompleted,
                 reminderTime = reminderTime,
-                completedAt = completedAt
+                completedAt = completedAt,
+                patientId = resolvedPatientId
             )
             followUpRepository.insertFollowUp(entity)
             if (reminderEnabled && !isCompleted) {
@@ -595,16 +616,29 @@ class FollowUpViewModel(
 class FollowUpViewModelFactory(
     private val followUpRepository: FollowUpRepository,
     private val reminderScheduler: ReminderScheduler? = null,
-    private val themePreferences: ThemePreferences? = null
+    private val themePreferences: ThemePreferences? = null,
+    private val activePatientRepository: ActivePatientRepository? = null
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
         val savedStateHandle = extras.createSavedStateHandle()
-        return FollowUpViewModel(followUpRepository, reminderScheduler, savedStateHandle, themePreferences) as T
+        return FollowUpViewModel(
+            followUpRepository,
+            reminderScheduler,
+            savedStateHandle,
+            themePreferences,
+            activePatientRepository
+        ) as T
     }
 
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
-        return FollowUpViewModel(followUpRepository, reminderScheduler, SavedStateHandle(), themePreferences) as T
+        return FollowUpViewModel(
+            followUpRepository,
+            reminderScheduler,
+            SavedStateHandle(),
+            themePreferences,
+            activePatientRepository
+        ) as T
     }
 }

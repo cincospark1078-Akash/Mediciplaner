@@ -12,6 +12,10 @@ class FollowUpRepository(
     val upcomingFollowUps: Flow<List<FollowUpEntity>> = followUpDao.getUpcomingFollowUps()
     val completedFollowUps: Flow<List<FollowUpEntity>> = followUpDao.getCompletedFollowUps()
 
+    fun followUpsForPatient(patientId: Long?): Flow<List<FollowUpEntity>> {
+        return followUpDao.getFollowUpsForPatient(patientId)
+    }
+
     suspend fun setCompletionStatus(id: String, isCompleted: Boolean, completedAt: String? = null) {
         followUpDao.setCompletionStatus(id, isCompleted, completedAt)
     }

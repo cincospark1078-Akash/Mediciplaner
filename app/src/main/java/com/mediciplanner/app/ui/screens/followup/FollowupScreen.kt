@@ -118,7 +118,8 @@ fun FollowupScreen(
             factory = FollowUpViewModelFactory(
                 followUpRepository = app.followUpRepository,
                 reminderScheduler = app.reminderScheduler,
-                themePreferences = app.themePreferences
+                themePreferences = app.themePreferences,
+                activePatientRepository = app.activePatientRepository
             )
         )
     }

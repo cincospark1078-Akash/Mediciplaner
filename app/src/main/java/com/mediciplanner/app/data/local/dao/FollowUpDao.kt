@@ -33,6 +33,9 @@ interface FollowUpDao {
     @Query("SELECT * FROM follow_ups ORDER BY date ASC")
     fun getAllFollowUps(): Flow<List<FollowUpEntity>>
 
+    @Query("SELECT * FROM follow_ups WHERE patientId IS :patientId ORDER BY date ASC")
+    fun getFollowUpsForPatient(patientId: Long?): Flow<List<FollowUpEntity>>
+
     @Query("SELECT * FROM follow_ups WHERE isCompleted = 0 ORDER BY date ASC")
     fun getUpcomingFollowUps(): Flow<List<FollowUpEntity>>
 
