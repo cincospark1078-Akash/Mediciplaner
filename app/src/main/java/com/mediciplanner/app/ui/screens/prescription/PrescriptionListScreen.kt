@@ -59,7 +59,10 @@ import com.mediciplanner.app.ui.components.FrostedCard
 import com.mediciplanner.app.ui.screens.home.toBengaliDigits
 import com.mediciplanner.app.ui.screens.prescription.components.PrescriptionDetailBottomSheet
 import com.mediciplanner.app.ui.screens.prescription.components.formatBengaliPrescriptionDate
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flatMapLatest
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @Composable
 fun PrescriptionListScreen(
     modifier: Modifier = Modifier
@@ -83,7 +86,11 @@ fun PrescriptionListScreen(
     var showAddPrescriptionList by remember { mutableStateOf(false) }
     var selectedPrescriptionForDetail by remember { mutableStateOf<PrescriptionWithMedicines?>(null) }
 
-    val prescriptionsWithMedicines by repository.allPrescriptionsWithMedicines.collectAsStateWithLifecycle(initialValue = emptyList())
+    val prescriptionsWithMedicines by remember(app, repository) {
+        app.activePatientRepository.activePatientId.flatMapLatest { patientId ->
+            repository.prescriptionsWithMedicinesForPatient(patientId)
+        }
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
 
     val backgroundGradient = Brush.verticalGradient(
         colors = listOf(

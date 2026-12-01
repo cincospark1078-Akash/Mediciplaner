@@ -20,6 +20,10 @@ class PrescriptionRepository(
     val allPrescriptionsWithMedicineCount: Flow<List<com.mediciplanner.app.data.local.relation.PrescriptionWithMedicineCount>> =
         prescriptionDao.getAllPrescriptionsWithMedicineCount()
 
+    fun prescriptionsWithMedicinesForPatient(patientId: Long?): Flow<List<PrescriptionWithMedicines>> {
+        return prescriptionDao.getPrescriptionsWithMedicinesForPatient(patientId)
+    }
+
     suspend fun getPrescriptionById(id: String): PrescriptionEntity? {
         return prescriptionDao.getPrescriptionById(id)
     }

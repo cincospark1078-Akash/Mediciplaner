@@ -93,6 +93,10 @@ interface PrescriptionDao {
     fun getAllPrescriptionsWithMedicines(): Flow<List<PrescriptionWithMedicines>>
 
     @Transaction
+    @Query("SELECT * FROM prescriptions WHERE isLatest = 1 AND patientId IS :patientId ORDER BY date DESC")
+    fun getPrescriptionsWithMedicinesForPatient(patientId: Long?): Flow<List<PrescriptionWithMedicines>>
+
+    @Transaction
     @Query("SELECT * FROM prescriptions WHERE parentId = :parentId ORDER BY versionNumber DESC")
     fun getPrescriptionVersionsWithMedicines(parentId: String): Flow<List<PrescriptionWithMedicines>>
 
