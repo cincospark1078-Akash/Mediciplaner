@@ -4,6 +4,7 @@ import android.app.Application
 import com.mediciplanner.app.core.util.OcrHelper
 import com.mediciplanner.app.data.local.MediciDatabase
 import com.mediciplanner.app.data.preferences.ThemePreferences
+import com.mediciplanner.app.data.repository.ActivePatientRepository
 import com.mediciplanner.app.data.repository.FollowUpRepository
 import com.mediciplanner.app.data.repository.PrescriptionRepository
 import com.mediciplanner.app.data.repository.ReminderRepository
@@ -29,6 +30,10 @@ class MediciApplication : Application() {
 
     val followUpRepository: FollowUpRepository by lazy {
         FollowUpRepository(database.followUpDao())
+    }
+
+    val activePatientRepository: ActivePatientRepository by lazy {
+        ActivePatientRepository(this, database.patientDao())
     }
 
     val reminderScheduler: ReminderScheduler by lazy {
