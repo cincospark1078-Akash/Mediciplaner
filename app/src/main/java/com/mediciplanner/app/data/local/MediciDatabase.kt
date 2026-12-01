@@ -32,7 +32,7 @@ import com.mediciplanner.app.data.local.entity.SlotReminderState
         PatientEntity::class,
         SlotReminderState::class
     ],
-    version = 17,
+    version = 18,
     exportSchema = false
 )
 @TypeConverters(Converters::class, ListConverter::class)
@@ -215,6 +215,68 @@ abstract class MediciDatabase : RoomDatabase() {
             }
         }
 
+        private fun insertDefaultPatientIfEmpty(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                INSERT INTO patients (name, relation, photoPath, createdAt)
+                SELECT ?, ?, NULL, ?
+                WHERE NOT EXISTS (SELECT 1 FROM patients)
+                """.trimIndent(),
+                arrayOf<Any>("নিজে", "নিজে", System.currentTimeMillis())
+            )
+        }
+
+        val MIGRATION_17_18 = object : Migration(17, 18) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                insertDefaultPatientIfEmpty(db)
+
+                var defaultPatientId: Long? = null
+                db.query("SELECT id FROM patients ORDER BY id ASC LIMIT 1").use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        defaultPatientId = cursor.getLong(0)
+                    }
+                }
+                val patientId = defaultPatientId ?: return
+
+                db.execSQL(
+                    "UPDATE prescriptions SET patientId = ? WHERE patientId IS NULL",
+                    arrayOf<Any>(patientId)
+                )
+                db.execSQL(
+                    "UPDATE follow_ups SET patientId = ? WHERE patientId IS NULL",
+                    arrayOf<Any>(patientId)
+                )
+                db.execSQL(
+                    "UPDATE reminders SET patientId = ? WHERE patientId IS NULL",
+                    arrayOf<Any>(patientId)
+                )
+                db.execSQL(
+                    """
+                    DELETE FROM slot_reminder_states
+                    WHERE patientId IS NULL
+                      AND EXISTS (
+                          SELECT 1 FROM slot_reminder_states s2
+                          WHERE s2.patientId = ?
+                            AND s2.date = slot_reminder_states.date
+                            AND s2.slot = slot_reminder_states.slot
+                      )
+                    """.trimIndent(),
+                    arrayOf<Any>(patientId)
+                )
+                db.execSQL(
+                    "UPDATE slot_reminder_states SET patientId = ? WHERE patientId IS NULL",
+                    arrayOf<Any>(patientId)
+                )
+            }
+        }
+
+        private val DEFAULT_PATIENT_CALLBACK = object : RoomDatabase.Callback() {
+            override fun onCreate(db: SupportSQLiteDatabase) {
+                super.onCreate(db)
+                insertDefaultPatientIfEmpty(db)
+            }
+        }
+
         @Volatile
         private var INSTANCE: MediciDatabase? = null
 
@@ -251,8 +313,10 @@ abstract class MediciDatabase : RoomDatabase() {
                     MIGRATION_13_14,
                     MIGRATION_14_15,
                     MIGRATION_15_16,
-                    MIGRATION_16_17
+                    MIGRATION_16_17,
+                    MIGRATION_17_18
                 )
+                .addCallback(DEFAULT_PATIENT_CALLBACK)
                 .build()
                 INSTANCE = instance
                 instance

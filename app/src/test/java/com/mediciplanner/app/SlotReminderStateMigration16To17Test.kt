@@ -162,7 +162,10 @@ class SlotReminderStateMigration16To17Test {
         openHelper.close()
 
         val db = Room.databaseBuilder(context, MediciDatabase::class.java, dbFile.name)
-            .addMigrations(MediciDatabase.MIGRATION_16_17)
+            .addMigrations(
+                MediciDatabase.MIGRATION_16_17,
+                MediciDatabase.MIGRATION_17_18
+            )
             .allowMainThreadQueries()
             .build()
         migratedDb = db

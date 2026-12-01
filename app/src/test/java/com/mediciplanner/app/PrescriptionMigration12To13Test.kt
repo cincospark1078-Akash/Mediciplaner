@@ -12,7 +12,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -175,7 +174,10 @@ class PrescriptionMigration12To13Test {
             .addMigrations(
                 MediciDatabase.MIGRATION_12_13,
                 MediciDatabase.MIGRATION_13_14,
-                MediciDatabase.MIGRATION_14_15
+                MediciDatabase.MIGRATION_14_15,
+                MediciDatabase.MIGRATION_15_16,
+                MediciDatabase.MIGRATION_16_17,
+                MediciDatabase.MIGRATION_17_18
             )
             .allowMainThreadQueries()
             .build()
@@ -186,7 +188,17 @@ class PrescriptionMigration12To13Test {
         val legacy = dao.getPrescriptionById("pres-legacy-1")
         assertNotNull(legacy)
         assertEquals("ডা. করিম", legacy?.doctorName)
-        assertNull(legacy?.patientId)
+
+        val sqliteDb = db.openHelper.writableDatabase
+        val smallestPatientId = sqliteDb.query("SELECT id FROM patients ORDER BY id ASC LIMIT 1").use { cursor ->
+            if (cursor.moveToFirst()) cursor.getLong(0) else null
+        }
+        assertNotNull(smallestPatientId)
+        val nijeCount = sqliteDb.query("SELECT COUNT(*) FROM patients WHERE name = 'নিজে'").use { cursor ->
+            if (cursor.moveToFirst()) cursor.getInt(0) else 0
+        }
+        assertEquals(1, nijeCount)
+        assertEquals(smallestPatientId, legacy?.patientId)
 
         val newPrescription = PrescriptionEntity(
             id = "pres-patient-2",
