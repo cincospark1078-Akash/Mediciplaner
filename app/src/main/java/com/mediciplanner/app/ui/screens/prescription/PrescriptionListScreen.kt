@@ -75,7 +75,8 @@ fun PrescriptionListScreen(
             reminderRepository = app.reminderRepository,
             reminderScheduler = app.reminderScheduler,
             themePreferences = app.themePreferences,
-            ocrHelper = app.ocrHelper
+            ocrHelper = app.ocrHelper,
+            activePatientRepository = app.activePatientRepository
         )
     )
 

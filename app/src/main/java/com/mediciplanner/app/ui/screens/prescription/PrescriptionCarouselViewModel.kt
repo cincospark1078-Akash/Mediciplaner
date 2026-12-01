@@ -20,6 +20,7 @@ import com.mediciplanner.app.data.local.entity.ReminderEntity
 import com.mediciplanner.app.data.local.entity.ReminderStatus
 import com.mediciplanner.app.data.local.relation.PrescriptionWithMedicines
 import com.mediciplanner.app.data.preferences.ThemePreferences
+import com.mediciplanner.app.data.repository.ActivePatientRepository
 import com.mediciplanner.app.data.repository.PrescriptionRepository
 import com.mediciplanner.app.data.repository.ReminderRepository
 import com.mediciplanner.app.notification.ReminderScheduler
@@ -28,6 +29,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -267,7 +269,8 @@ class PrescriptionCarouselViewModel(
     private val reminderRepository: ReminderRepository? = null,
     private val reminderScheduler: ReminderScheduler? = null,
     private val themePreferences: ThemePreferences? = null,
-    private val ocrHelper: OcrHelper? = null
+    private val ocrHelper: OcrHelper? = null,
+    private val activePatientRepository: ActivePatientRepository? = null
 ) : ViewModel() {
 
     val timeFormat: StateFlow<String> = (themePreferences?.timeFormatFlow ?: flowOf(ThemePreferences.TIME_FORMAT_12H))
@@ -1419,6 +1422,12 @@ class PrescriptionCarouselViewModel(
                     newPrescriptionId to 1
                 }
 
+                val resolvedPatientId = if (isEditMode && existingPres != null) {
+                    existingPres.patientId
+                } else {
+                    activePatientRepository?.activePatientId?.first()
+                }
+
                 val prescriptionEntity = PrescriptionEntity(
                     id = newPrescriptionId,
                     parentId = parentId,
@@ -1429,7 +1438,8 @@ class PrescriptionCarouselViewModel(
                     location = _draftPrescription.value.location.ifBlank { null },
                     note = _draftPrescription.value.note.ifBlank { null },
                     createdAt = nowIso,
-                    prescriptionImagePaths = _draftPrescription.value.prescriptionImagePaths
+                    prescriptionImagePaths = _draftPrescription.value.prescriptionImagePaths,
+                    patientId = resolvedPatientId
                 )
 
                 val medicineEntities = mutableListOf<MedicineEntity>()
@@ -1936,7 +1946,8 @@ class PrescriptionCarouselViewModelFactory(
     private val reminderRepository: ReminderRepository? = null,
     private val reminderScheduler: ReminderScheduler? = null,
     private val themePreferences: ThemePreferences? = null,
-    private val ocrHelper: OcrHelper? = null
+    private val ocrHelper: OcrHelper? = null,
+    private val activePatientRepository: ActivePatientRepository? = null
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -1945,7 +1956,8 @@ class PrescriptionCarouselViewModelFactory(
             reminderRepository = reminderRepository,
             reminderScheduler = reminderScheduler,
             themePreferences = themePreferences,
-            ocrHelper = ocrHelper
+            ocrHelper = ocrHelper,
+            activePatientRepository = activePatientRepository
         ) as T
     }
 }
