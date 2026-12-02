@@ -90,17 +90,17 @@ data class DraftPrescription(
     val note: String = ""
 )
 
-fun computeTotalMedicineSummary(
+fun computeTotalMedicineQuantity(
     duration: Int,
     interval: Int,
     schedules: List<DraftSchedule>
-): String {
-    if (duration <= 0 || schedules.isEmpty()) return ""
+): Pair<Double, String>? {
+    if (duration <= 0 || schedules.isEmpty()) return null
     val safeInterval = maxOf(1, interval)
     val activeDays = (duration + safeInterval - 1) / safeInterval
-    if (activeDays <= 0) return ""
+    if (activeDays <= 0) return null
 
-    val primaryUnit = schedules.firstOrNull { it.doseUnit.isNotBlank() }?.doseUnit?.trim() ?: return ""
+    val primaryUnit = schedules.firstOrNull { it.doseUnit.isNotBlank() }?.doseUnit?.trim() ?: return null
 
     val perDayTotal = when (primaryUnit) {
         "mL", "tsp" -> schedules.sumOf { sched ->
@@ -116,7 +116,18 @@ fun computeTotalMedicineSummary(
     }
 
     val totalQuantity = activeDays * perDayTotal
-    if (totalQuantity <= 0.0) return ""
+    if (totalQuantity <= 0.0) return null
+
+    return totalQuantity to primaryUnit
+}
+
+fun computeTotalMedicineSummary(
+    duration: Int,
+    interval: Int,
+    schedules: List<DraftSchedule>
+): String {
+    val (totalQuantity, primaryUnit) = computeTotalMedicineQuantity(duration, interval, schedules)
+        ?: return ""
 
     val formattedQuantity = if (totalQuantity % 1.0 == 0.0) {
         totalQuantity.toLong().toString()

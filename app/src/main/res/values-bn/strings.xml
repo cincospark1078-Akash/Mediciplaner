@@ -181,6 +181,7 @@
     <string name="field_stock_placeholder">যেমন: 30</string>
     <string name="stock_decrement">কমান</string>
     <string name="stock_increment">বাড়ান</string>
+    <string name="stock_shortfall">আরও %1$s টি দরকার</string>
     <string name="field_interval_label">কত দিন পর পর খাবেন? *</string>
     <string name="interval_everyday">প্রতিদিন</string>
     <string name="interval_daily">প্রতি ১ দিন পর</string>

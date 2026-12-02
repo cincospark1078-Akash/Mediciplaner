@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
@@ -39,6 +40,7 @@ import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Medication
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -47,11 +49,13 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
@@ -75,10 +79,12 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
@@ -91,9 +97,13 @@ import com.mediciplanner.app.data.local.entity.MedicineType
 import com.mediciplanner.app.ui.components.AccessibleTimeInputDialog
 import com.mediciplanner.app.ui.screens.home.toBengaliDigits
 import com.mediciplanner.app.ui.screens.prescription.DraftMedicine
+import com.mediciplanner.app.ui.screens.prescription.computeTotalMedicineQuantity
+import com.mediciplanner.app.ui.screens.prescription.computeTotalMedicineSummary
 import com.mediciplanner.app.ui.screens.prescription.getDoseSlotResId
 import com.mediciplanner.app.ui.screens.prescription.getMedicineTypeResId
 import java.io.File
+import java.math.BigDecimal
+import java.math.RoundingMode
 import java.util.Locale
 import java.util.UUID
 
@@ -716,24 +726,49 @@ fun MedicineFormCard(
                         modifier = Modifier.testTag("medicine_form_${index}_header_duration_stock")
                     )
 
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    // মেয়াদ (দিন) stepper
+                    Text(
+                        text = stringResource(R.string.field_duration_days),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MediciTheme.colors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+
                     Spacer(modifier = Modifier.height(6.dp))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.Top
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        FilledIconButton(
+                            onClick = {
+                                val currentDays = medicine.durationDays.toIntOrNull() ?: 1
+                                val nextDays = if (currentDays > 1) currentDays - 1 else 1
+                                onDurationChanged(nextDays.toString())
+                            },
+                            shape = RoundedCornerShape(20.dp),
+                            colors = IconButtonDefaults.filledIconButtonColors(
+                                containerColor = MediciTheme.colors.primaryContainer,
+                                contentColor = MediciTheme.colors.primary
+                            ),
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("medicine_form_${index}_duration_decrement")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Remove,
+                                contentDescription = stringResource(R.string.duration_decrement)
+                            )
+                        }
+
                         OutlinedTextField(
                             value = medicine.durationDays,
                             onValueChange = { input ->
                                 onDurationChanged(input.filter { it.isDigit() })
-                            },
-                            label = {
-                                Text(
-                                    text = stringResource(R.string.field_duration_days),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
                             },
                             placeholder = {
                                 Text(
@@ -759,18 +794,82 @@ fun MedicineFormCard(
                                 .testTag("medicine_form_${index}_duration_input")
                         )
 
+                        FilledIconButton(
+                            onClick = {
+                                val currentDays = medicine.durationDays.toIntOrNull() ?: 0
+                                onDurationChanged((currentDays + 1).toString())
+                            },
+                            shape = RoundedCornerShape(20.dp),
+                            colors = IconButtonDefaults.filledIconButtonColors(
+                                containerColor = MediciTheme.colors.primaryContainer,
+                                contentColor = MediciTheme.colors.primary
+                            ),
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("medicine_form_${index}_duration_increment")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = stringResource(R.string.duration_increment)
+                            )
+                        }
+                    }
+
+                    if (isDurationInvalid) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = stringResource(R.string.error_duration_required),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MediciTheme.colors.warning,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.testTag("medicine_form_${index}_error_duration")
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // স্টক (Stock Quantity) stepper
+                    Text(
+                        text = stringResource(R.string.field_stock_quantity),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MediciTheme.colors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilledIconButton(
+                            onClick = {
+                                val currentStock = maxOf(0, medicine.stockCount)
+                                onStockChanged(if (currentStock > 0) currentStock - 1 else 0)
+                            },
+                            shape = RoundedCornerShape(20.dp),
+                            colors = IconButtonDefaults.filledIconButtonColors(
+                                containerColor = MediciTheme.colors.primaryContainer,
+                                contentColor = MediciTheme.colors.primary
+                            ),
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("medicine_form_${index}_stock_decrement")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Remove,
+                                contentDescription = stringResource(R.string.stock_decrement)
+                            )
+                        }
+
                         OutlinedTextField(
                             value = if (medicine.stockCount > 0) medicine.stockCount.toString() else "",
                             onValueChange = { input ->
                                 val digits = input.filter { it.isDigit() }
                                 onStockChanged(digits.toIntOrNull() ?: 0)
-                            },
-                            label = {
-                                Text(
-                                    text = stringResource(R.string.field_stock_quantity),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
                             },
                             placeholder = {
                                 Text(
@@ -794,18 +893,108 @@ fun MedicineFormCard(
                                 .weight(1f)
                                 .testTag("medicine_form_${index}_stock_input")
                         )
+
+                        FilledIconButton(
+                            onClick = {
+                                onStockChanged(maxOf(0, medicine.stockCount) + 1)
+                            },
+                            shape = RoundedCornerShape(20.dp),
+                            colors = IconButtonDefaults.filledIconButtonColors(
+                                containerColor = MediciTheme.colors.primaryContainer,
+                                contentColor = MediciTheme.colors.primary
+                            ),
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("medicine_form_${index}_stock_increment")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = stringResource(R.string.stock_increment)
+                            )
+                        }
                     }
 
-                    if (isDurationInvalid) {
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = stringResource(R.string.error_duration_required),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MediciTheme.colors.warning,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.testTag("medicine_form_${index}_error_duration")
-                        )
+                    // Total Medicine Calculation Summary & Stock Shortfall
+                    val durationInt = parsedDuration ?: 0
+                    val totalQuantityPair = computeTotalMedicineQuantity(
+                        duration = durationInt,
+                        interval = medicine.intervalDays,
+                        schedules = medicine.schedules
+                    )
+                    val calculatedSummary = computeTotalMedicineSummary(
+                        duration = durationInt,
+                        interval = medicine.intervalDays,
+                        schedules = medicine.schedules
+                    )
+
+                    if (durationInt > 0 && calculatedSummary.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    color = MediciTheme.colors.primaryContainer,
+                                    shape = RoundedCornerShape(20.dp)
+                                )
+                                .padding(horizontal = 16.dp, vertical = 12.dp)
+                                .semantics(mergeDescendants = true) {}
+                                .testTag("medicine_form_${index}_total_summary")
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Medication,
+                                    contentDescription = null,
+                                    tint = MediciTheme.colors.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = calculatedSummary,
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = MediciTheme.colors.primary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+
+                        if (medicine.stockCount > 0 && totalQuantityPair != null) {
+                            val (totalQuantity, primaryUnit) = totalQuantityPair
+                            if (primaryUnit == "pcs" || primaryUnit == "টি") {
+                                val shortfallBd = BigDecimal.valueOf(totalQuantity)
+                                    .subtract(BigDecimal.valueOf(medicine.stockCount.toLong()))
+                                if (shortfallBd > BigDecimal.ZERO) {
+                                    val normalizedShortfall = shortfallBd
+                                        .setScale(2, RoundingMode.HALF_UP)
+                                        .stripTrailingZeros()
+                                    if (normalizedShortfall > BigDecimal.ZERO) {
+                                        val formattedShortfall = if (normalizedShortfall.scale() <= 0) {
+                                            normalizedShortfall.toLong().toString()
+                                        } else {
+                                            normalizedShortfall.toPlainString()
+                                        }
+                                        val bengaliShortfall = toBengaliDigits(formattedShortfall)
+                                        Spacer(modifier = Modifier.height(6.dp))
+                                        Text(
+                                            text = stringResource(R.string.stock_shortfall, bengaliShortfall),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MediciTheme.colors.warning,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier
+                                                .padding(start = 4.dp)
+                                                .testTag("medicine_form_${index}_stock_shortfall")
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
