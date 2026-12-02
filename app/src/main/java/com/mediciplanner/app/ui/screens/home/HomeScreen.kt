@@ -99,7 +99,8 @@ fun HomeScreen(
             prescriptionRepository = app.prescriptionRepository,
             reminderRepository = app.reminderRepository,
             themePreferences = app.themePreferences,
-            reminderScheduler = app.reminderScheduler
+            reminderScheduler = app.reminderScheduler,
+            activePatientRepository = app.activePatientRepository
         )
     )
 

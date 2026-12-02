@@ -113,7 +113,8 @@ fun TrackScreen(
             prescriptionRepository = app.prescriptionRepository,
             reminderRepository = app.reminderRepository,
             reminderScheduler = app.reminderScheduler,
-            themePreferences = app.themePreferences
+            themePreferences = app.themePreferences,
+            activePatientRepository = app.activePatientRepository
         )
     )
 

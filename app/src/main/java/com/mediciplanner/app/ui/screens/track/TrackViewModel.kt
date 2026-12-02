@@ -10,15 +10,20 @@ import com.mediciplanner.app.data.local.entity.DoseSlot
 import com.mediciplanner.app.data.local.entity.MedicineEntity
 import com.mediciplanner.app.data.local.entity.ReminderEntity
 import com.mediciplanner.app.data.local.entity.ReminderStatus
+import com.mediciplanner.app.data.local.relation.PrescriptionWithMedicines
 import com.mediciplanner.app.data.preferences.ThemePreferences
+import com.mediciplanner.app.data.repository.ActivePatientRepository
 import com.mediciplanner.app.data.repository.PrescriptionRepository
 import com.mediciplanner.app.data.repository.ReminderRepository
 import com.mediciplanner.app.notification.ReminderScheduler
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -74,7 +79,8 @@ class TrackViewModel(
     private val prescriptionRepository: PrescriptionRepository,
     private val reminderRepository: ReminderRepository,
     private val reminderScheduler: ReminderScheduler? = null,
-    private val themePreferences: ThemePreferences? = null
+    private val themePreferences: ThemePreferences? = null,
+    private val activePatientRepository: ActivePatientRepository? = null
 ) : ViewModel() {
 
     private val _selectedDate = MutableStateFlow(LocalDate.now())
@@ -90,9 +96,15 @@ class TrackViewModel(
         _toastMessage.value = null
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val scopedPrescriptionsWithMedicines: Flow<List<PrescriptionWithMedicines>> =
+        activePatientRepository?.activePatientId?.flatMapLatest { patientId ->
+            prescriptionRepository.prescriptionsWithMedicinesForPatient(patientId)
+        } ?: prescriptionRepository.allPrescriptionsWithMedicines
+
     val uiState: StateFlow<TrackUiState> = combine(
         _selectedDate,
-        prescriptionRepository.allPrescriptionsWithMedicines,
+        scopedPrescriptionsWithMedicines,
         reminderRepository.allReminders,
         themePreferences?.timeFormatFlow ?: flowOf(ThemePreferences.TIME_FORMAT_12H),
         _selectedSlot
@@ -339,10 +351,17 @@ class TrackViewModelFactory(
     private val prescriptionRepository: PrescriptionRepository,
     private val reminderRepository: ReminderRepository,
     private val reminderScheduler: ReminderScheduler? = null,
-    private val themePreferences: ThemePreferences? = null
+    private val themePreferences: ThemePreferences? = null,
+    private val activePatientRepository: ActivePatientRepository? = null
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
-        return TrackViewModel(prescriptionRepository, reminderRepository, reminderScheduler, themePreferences) as T
+        return TrackViewModel(
+            prescriptionRepository,
+            reminderRepository,
+            reminderScheduler,
+            themePreferences,
+            activePatientRepository
+        ) as T
     }
 }

@@ -309,12 +309,14 @@ class SlotFilterTest {
             val medId = "track-ui-med-${UUID.randomUUID()}"
 
             val dao = app.database.prescriptionDao()
+            val defaultPatientId = app.database.patientDao().getAllPatients().first().minOfOrNull { it.id }
             dao.insertPrescription(
                 PrescriptionEntity(
                     id = prescId,
                     date = todayIso,
                     doctorName = "ডা. তানভীর",
-                    createdAt = nowIso
+                    createdAt = nowIso,
+                    patientId = defaultPatientId
                 )
             )
             dao.insertMedicine(

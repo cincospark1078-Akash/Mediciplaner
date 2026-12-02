@@ -11,18 +11,23 @@ import com.mediciplanner.app.data.local.entity.MedicineEntity
 import com.mediciplanner.app.data.local.entity.MissReason
 import com.mediciplanner.app.data.local.entity.ReminderEntity
 import com.mediciplanner.app.data.local.entity.ReminderStatus
+import com.mediciplanner.app.data.local.relation.PrescriptionWithMedicines
 import com.mediciplanner.app.data.preferences.ThemePreferences
+import com.mediciplanner.app.data.repository.ActivePatientRepository
 import com.mediciplanner.app.data.repository.PrescriptionRepository
 import com.mediciplanner.app.data.repository.ReminderRepository
 import com.mediciplanner.app.notification.ReminderScheduler
 import androidx.annotation.StringRes
 import com.mediciplanner.app.R
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -182,7 +187,8 @@ class HomeViewModel(
     private val prescriptionRepository: PrescriptionRepository,
     private val reminderRepository: ReminderRepository,
     private val themePreferences: ThemePreferences,
-    private val reminderScheduler: ReminderScheduler? = null
+    private val reminderScheduler: ReminderScheduler? = null,
+    private val activePatientRepository: ActivePatientRepository? = null
 ) : ViewModel() {
 
     private val today: LocalDate get() = LocalDate.now()
@@ -206,8 +212,14 @@ class HomeViewModel(
         }
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val scopedPrescriptionsWithMedicines: Flow<List<PrescriptionWithMedicines>> =
+        activePatientRepository?.activePatientId?.flatMapLatest { patientId ->
+            prescriptionRepository.prescriptionsWithMedicinesForPatient(patientId)
+        } ?: prescriptionRepository.allPrescriptionsWithMedicines
+
     val uiState: StateFlow<HomeUiState> = combine(
-        prescriptionRepository.allPrescriptionsWithMedicines,
+        scopedPrescriptionsWithMedicines,
         reminderRepository.allReminders,
         combine(
             combine(
@@ -572,7 +584,8 @@ class HomeViewModelFactory(
     private val prescriptionRepository: PrescriptionRepository,
     private val reminderRepository: ReminderRepository,
     private val themePreferences: ThemePreferences,
-    private val reminderScheduler: ReminderScheduler? = null
+    private val reminderScheduler: ReminderScheduler? = null,
+    private val activePatientRepository: ActivePatientRepository? = null
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -580,7 +593,8 @@ class HomeViewModelFactory(
             prescriptionRepository = prescriptionRepository,
             reminderRepository = reminderRepository,
             themePreferences = themePreferences,
-            reminderScheduler = reminderScheduler
+            reminderScheduler = reminderScheduler,
+            activePatientRepository = activePatientRepository
         ) as T
     }
 }
