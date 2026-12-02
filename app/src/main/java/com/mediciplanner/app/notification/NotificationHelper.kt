@@ -64,7 +64,8 @@ object NotificationHelper {
         type: String,
         itemName: String,
         scheduledAt: String?,
-        is24Hour: Boolean
+        is24Hour: Boolean,
+        patientName: String? = null
     ): Pair<String, String> {
         val formattedTime = formatNotificationTime(scheduledAt, is24Hour)
         val title = if (type == "followup") {
@@ -72,7 +73,7 @@ object NotificationHelper {
         } else {
             context.getString(R.string.notification_reminder_title)
         }
-        val body = if (formattedTime.isNotBlank()) {
+        val baseBody = if (formattedTime.isNotBlank()) {
             if (type == "followup") {
                 context.getString(R.string.notification_followup_body_with_time, itemName, formattedTime)
             } else {
@@ -85,13 +86,19 @@ object NotificationHelper {
                 context.getString(R.string.notification_reminder_body, itemName)
             }
         }
+        val body = if (!patientName.isNullOrBlank()) {
+            context.getString(R.string.notification_body_with_patient, patientName, baseBody)
+        } else {
+            baseBody
+        }
         return title to body
     }
 
     fun showLowStockNotification(
         context: Context,
         medicineId: String,
-        medicineName: String
+        medicineName: String,
+        patientName: String? = null
     ) {
         createNotificationChannel(context)
         val notificationId = "low_stock_$medicineId".hashCode()
@@ -106,7 +113,12 @@ object NotificationHelper {
         )
 
         val title = context.getString(R.string.notification_low_stock_title)
-        val body = context.getString(R.string.notification_low_stock_body, medicineName)
+        val baseBody = context.getString(R.string.notification_low_stock_body, medicineName)
+        val body = if (!patientName.isNullOrBlank()) {
+            context.getString(R.string.notification_body_with_patient, patientName, baseBody)
+        } else {
+            baseBody
+        }
 
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_foreground)

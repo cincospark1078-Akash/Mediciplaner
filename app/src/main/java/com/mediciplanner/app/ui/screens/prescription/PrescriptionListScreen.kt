@@ -57,6 +57,7 @@ import com.mediciplanner.app.ui.components.EmptyStateIllustrationStyle
 import com.mediciplanner.app.ui.components.EmptyStateView
 import com.mediciplanner.app.ui.components.FrostedCard
 import com.mediciplanner.app.ui.screens.home.toBengaliDigits
+import com.mediciplanner.app.ui.screens.patient.ActivePatientLabel
 import com.mediciplanner.app.ui.screens.prescription.components.PrescriptionDetailBottomSheet
 import com.mediciplanner.app.ui.screens.prescription.components.formatBengaliPrescriptionDate
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -178,6 +179,7 @@ fun PrescriptionListScreen(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
+                    ActivePatientLabel()
                 }
 
                 if (prescriptionsWithMedicines.isEmpty()) {

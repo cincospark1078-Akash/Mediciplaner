@@ -92,10 +92,21 @@ class ReminderReceiver : BroadcastReceiver() {
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val reminder = MediciDatabase.getDatabase(context).reminderDao().getReminderById(reminderId)
-                if (reminder == null || reminder.status != ReminderStatus.PENDING) {
-                    Log.d("ReminderReceiver", "skipping notification: reminder $reminderId no longer pending")
-                    return@launch
+                val db = MediciDatabase.getDatabase(context)
+                val patientId: Long? = if (type == "followup") {
+                    val followUp = db.followUpDao().getFollowUpById(reminderId)
+                    if (followUp == null || followUp.isCompleted || !followUp.reminderEnabled) {
+                        Log.d("ReminderReceiver", "skipping notification: follow-up $reminderId inactive or missing")
+                        return@launch
+                    }
+                    followUp.patientId
+                } else {
+                    val reminder = db.reminderDao().getReminderById(reminderId)
+                    if (reminder == null || reminder.status != ReminderStatus.PENDING) {
+                        Log.d("ReminderReceiver", "skipping notification: reminder $reminderId no longer pending")
+                        return@launch
+                    }
+                    reminder.patientId
                 }
 
                 val prefs = ThemePreferences(context)
@@ -111,12 +122,14 @@ class ReminderReceiver : BroadcastReceiver() {
 
                 val soundEnabled = prefs.notificationSoundEnabledFlow.first()
                 val is24Hour = NotificationHelper.is24HourPreferred(context)
+                val patientName = PatientNotificationLabel.resolve(context, patientId)
                 val (notificationTitle, notificationBody) = NotificationHelper.buildReminderNotificationText(
                     context = context,
                     type = type,
                     itemName = medicineName,
                     scheduledAt = scheduledAt,
-                    is24Hour = is24Hour
+                    is24Hour = is24Hour,
+                    patientName = patientName
                 )
 
                 val builder = NotificationCompat.Builder(context, NotificationHelper.CHANNEL_ID)
@@ -148,7 +161,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     Log.e("ReminderReceiver", "SecurityException posting notification", e)
                 }
             } finally {
-                pendingResult.finish()
+                pendingResult?.finish()
             }
         }
     }
@@ -176,10 +189,12 @@ class ReminderReceiver : BroadcastReceiver() {
                 if (existing != null && existing.status != ReminderStatus.TAKEN) {
                     val stockResult = db.prescriptionDao().decrementStockForSchedule(existing.doseScheduleId)
                     if (stockResult != null && stockResult.crossedLowStockThreshold) {
+                        val patientName = PatientNotificationLabel.resolve(context, existing.patientId)
                         NotificationHelper.showLowStockNotification(
                             context,
                             stockResult.medicine.id,
-                            stockResult.medicine.name
+                            stockResult.medicine.name,
+                            patientName = patientName
                         )
                     }
                 }
@@ -187,7 +202,7 @@ class ReminderReceiver : BroadcastReceiver() {
             } catch (e: Exception) {
                 Log.e("ReminderReceiver", "Error updating reminder status in database", e)
             } finally {
-                pendingResult.finish()
+                pendingResult?.finish()
             }
         }
     }
@@ -202,12 +217,16 @@ class ReminderReceiver : BroadcastReceiver() {
         val slotName = intent.getStringExtra(ReminderConstants.EXTRA_SLOT) ?: return
         val slot = runCatching { DoseSlot.valueOf(slotName) }.getOrNull() ?: return
 
+        var patientName: String? = null
         val (pendingCount, isEnabled, soundEnabled) = runBlocking(Dispatchers.IO) {
             val db = MediciDatabase.getDatabase(context)
             val count = db.reminderDao().countPendingInSlot(patientId, date, slot)
             val prefs = ThemePreferences(context)
             val enabled = prefs.medicineRemindersEnabledFlow.first()
             val sound = prefs.notificationSoundEnabledFlow.first()
+            if (count > 0 && enabled) {
+                patientName = PatientNotificationLabel.resolve(context, patientId)
+            }
             Triple(count, enabled, sound)
         }
 
@@ -262,7 +281,12 @@ class ReminderReceiver : BroadcastReceiver() {
 
             val slotLabel = context.getString(getDoseSlotResId(slot))
             val notificationTitle = context.getString(R.string.notification_reminder_title)
-            val notificationBody = context.getString(R.string.notification_slot_group_body, slotLabel)
+            val baseBody = context.getString(R.string.notification_slot_group_body, slotLabel)
+            val notificationBody = if (!patientName.isNullOrBlank()) {
+                context.getString(R.string.notification_body_with_patient, patientName, baseBody)
+            } else {
+                baseBody
+            }
 
             val builder = NotificationCompat.Builder(context, NotificationHelper.CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_launcher_foreground)
@@ -316,6 +340,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 val prescriptionDao = db.prescriptionDao()
                 val pendingIds = reminderDao.getPendingReminderIdsInSlot(patientId, date, slot)
                 val nowIso = LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+                val patientName = PatientNotificationLabel.resolve(context, patientId)
                 for (reminderId in pendingIds) {
                     val existing = reminderDao.getReminderById(reminderId)
                     reminderDao.updateReminderStatus(reminderId, ReminderStatus.TAKEN, nowIso)
@@ -325,7 +350,8 @@ class ReminderReceiver : BroadcastReceiver() {
                             NotificationHelper.showLowStockNotification(
                                 context,
                                 stockResult.medicine.id,
-                                stockResult.medicine.name
+                                stockResult.medicine.name,
+                                patientName = patientName
                             )
                         }
                     }

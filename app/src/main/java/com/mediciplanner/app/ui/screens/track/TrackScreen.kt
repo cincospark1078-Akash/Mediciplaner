@@ -81,6 +81,7 @@ import com.mediciplanner.app.ui.components.EmptyStateIllustrationStyle
 import com.mediciplanner.app.ui.components.EmptyStateView
 import com.mediciplanner.app.ui.components.SlotFilterRow
 import com.mediciplanner.app.ui.screens.home.toBengaliDigits
+import com.mediciplanner.app.ui.screens.patient.ActivePatientLabel
 import com.mediciplanner.app.ui.screens.prescription.getDoseSlotResId
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
@@ -178,6 +179,7 @@ fun TrackScreen(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
+            ActivePatientLabel()
         }
 
         // 1. TOP SECTION: HORIZONTAL DATE STRIP (Past 7 days + Today + Next 6 days)

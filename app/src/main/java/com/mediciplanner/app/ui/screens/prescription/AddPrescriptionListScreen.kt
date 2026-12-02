@@ -63,6 +63,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import com.mediciplanner.app.ui.screens.patient.ActivePatientLabel
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -359,58 +360,64 @@ fun AddPrescriptionListScreen(
             color = MediciTheme.colors.surface,
             shadowElevation = 2.dp
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                IconButton(
-                    onClick = onDismiss,
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
                     modifier = Modifier
-                        .size(48.dp)
-                        .testTag("add_prescription_close_button")
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = stringResource(R.string.add_prescription_close_desc),
-                        tint = MediciTheme.colors.textPrimary
-                    )
-                }
-
-                Text(
-                    text = stringResource(R.string.add_prescription_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MediciTheme.colors.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("add_prescription_title")
-                )
-
-                if (isEditMode) {
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = MediciTheme.colors.warning.copy(alpha = 0.16f),
-                        border = BorderStroke(1.dp, MediciTheme.colors.warning),
+                    IconButton(
+                        onClick = onDismiss,
                         modifier = Modifier
-                            .padding(end = 8.dp)
-                            .testTag("add_prescription_edit_badge")
+                            .size(48.dp)
+                            .testTag("add_prescription_close_button")
                     ) {
-                        Text(
-                            text = stringResource(R.string.carousel_edit_mode_badge),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MediciTheme.colors.warning,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = stringResource(R.string.add_prescription_close_desc),
+                            tint = MediciTheme.colors.textPrimary
                         )
                     }
+
+                    Text(
+                        text = stringResource(R.string.add_prescription_title),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MediciTheme.colors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("add_prescription_title")
+                    )
+
+                    if (isEditMode) {
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = MediciTheme.colors.warning.copy(alpha = 0.16f),
+                            border = BorderStroke(1.dp, MediciTheme.colors.warning),
+                            modifier = Modifier
+                                .padding(end = 8.dp)
+                                .testTag("add_prescription_edit_badge")
+                        ) {
+                            Text(
+                                text = stringResource(R.string.carousel_edit_mode_badge),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MediciTheme.colors.warning,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
                 }
+
+                ActivePatientLabel(
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+                )
             }
         }
 

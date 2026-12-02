@@ -6,6 +6,7 @@ import com.mediciplanner.app.data.local.MediciDatabase
 import com.mediciplanner.app.data.preferences.ThemePreferences
 import com.mediciplanner.app.data.repository.ActivePatientRepository
 import com.mediciplanner.app.data.repository.FollowUpRepository
+import com.mediciplanner.app.data.repository.PatientRepository
 import com.mediciplanner.app.data.repository.PrescriptionRepository
 import com.mediciplanner.app.data.repository.ReminderRepository
 import com.mediciplanner.app.notification.NotificationHelper
@@ -34,6 +35,10 @@ class MediciApplication : Application() {
 
     val activePatientRepository: ActivePatientRepository by lazy {
         ActivePatientRepository(this, database.patientDao())
+    }
+
+    val patientRepository: PatientRepository by lazy {
+        PatientRepository(database.patientDao())
     }
 
     val reminderScheduler: ReminderScheduler by lazy {

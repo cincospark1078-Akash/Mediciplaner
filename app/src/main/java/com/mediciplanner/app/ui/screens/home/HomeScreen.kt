@@ -80,6 +80,12 @@ import com.mediciplanner.app.ui.screens.home.components.MedicineCard
 import com.mediciplanner.app.ui.screens.home.components.NextReminderCard
 import com.mediciplanner.app.ui.screens.home.components.ProgressRing
 import com.mediciplanner.app.ui.screens.home.components.SlotHeader
+import com.mediciplanner.app.data.repository.AddPatientResult
+import com.mediciplanner.app.ui.screens.patient.ActivePatientChip
+import com.mediciplanner.app.ui.screens.patient.AddPatientDialog
+import com.mediciplanner.app.ui.screens.patient.PatientSwitcherSheet
+import com.mediciplanner.app.ui.screens.patient.PatientSwitcherViewModel
+import com.mediciplanner.app.ui.screens.patient.PatientSwitcherViewModelFactory
 
 @Composable
 fun HomeScreen(
@@ -118,6 +124,34 @@ fun HomeScreen(
     val uiState by homeViewModel.uiState.collectAsStateWithLifecycle()
     val isRefreshing by homeViewModel.isRefreshing.collectAsStateWithLifecycle()
     val homeToastMessage by homeViewModel.toastMessage.collectAsStateWithLifecycle()
+
+    val patientSwitcherViewModel: PatientSwitcherViewModel = viewModel(
+        factory = PatientSwitcherViewModelFactory(
+            patientRepository = app.patientRepository,
+            activePatientRepository = app.activePatientRepository
+        )
+    )
+    val patientUiState by patientSwitcherViewModel.uiState.collectAsStateWithLifecycle()
+    var showPatientSwitcherSheet by remember { mutableStateOf(false) }
+    var showAddPatientDialog by remember { mutableStateOf(false) }
+    var pendingAddedPatientName by remember { mutableStateOf("") }
+
+    LaunchedEffect(patientUiState.lastAddResult, patientUiState.patients) {
+        val result = patientUiState.lastAddResult
+        if (result is AddPatientResult.Success) {
+            val addedName = patientUiState.patients.firstOrNull { it.id == result.id }?.name
+                ?: pendingAddedPatientName
+            Toast.makeText(
+                context,
+                context.getString(R.string.msg_patient_added, addedName),
+                Toast.LENGTH_SHORT
+            ).show()
+            pendingAddedPatientName = ""
+            showAddPatientDialog = false
+            showPatientSwitcherSheet = false
+            patientSwitcherViewModel.consumeAddResult()
+        }
+    }
 
     LaunchedEffect(homeToastMessage) {
         homeToastMessage?.let { msg ->
@@ -204,6 +238,15 @@ fun HomeScreen(
                             .padding(horizontal = MediciTheme.spacing.medium),
                         verticalArrangement = Arrangement.spacedBy(MediciTheme.spacing.medium)
                     ) {
+
+                    val activePatient = patientUiState.patients.firstOrNull {
+                        it.id == patientUiState.activePatientId
+                    } ?: patientUiState.patients.firstOrNull()
+
+                    ActivePatientChip(
+                        patientName = activePatient?.name.orEmpty(),
+                        onClick = { showPatientSwitcherSheet = true }
+                    )
 
                     if (uiState.isLoading) {
                         Box(
@@ -682,6 +725,40 @@ fun HomeScreen(
             if (showAboutDialog) {
                 AboutAppDialog(
                     onDismiss = { showAboutDialog = false }
+                )
+            }
+
+            if (showPatientSwitcherSheet) {
+                PatientSwitcherSheet(
+                    patients = patientUiState.patients,
+                    activePatientId = patientUiState.activePatientId,
+                    onSelectPatient = { patientId ->
+                        patientSwitcherViewModel.selectPatient(patientId)
+                        showPatientSwitcherSheet = false
+                    },
+                    onAddPatientClick = {
+                        patientSwitcherViewModel.consumeAddResult()
+                        showAddPatientDialog = true
+                    },
+                    onDismiss = { showPatientSwitcherSheet = false }
+                )
+            }
+
+            if (showAddPatientDialog) {
+                AddPatientDialog(
+                    addResult = patientUiState.lastAddResult,
+                    onSave = { name, relation ->
+                        pendingAddedPatientName = name.trim()
+                        patientSwitcherViewModel.addPatient(name, relation)
+                    },
+                    onClearError = {
+                        patientSwitcherViewModel.consumeAddResult()
+                    },
+                    onDismiss = {
+                        pendingAddedPatientName = ""
+                        patientSwitcherViewModel.consumeAddResult()
+                        showAddPatientDialog = false
+                    }
                 )
             }
         }

@@ -88,6 +88,7 @@ import com.mediciplanner.app.ui.components.StaggeredEntryItem
 import java.io.File
 import com.mediciplanner.app.ui.screens.home.formatBengaliDate
 import com.mediciplanner.app.ui.screens.home.toBengaliDigits
+import com.mediciplanner.app.ui.screens.patient.ActivePatientLabel
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -210,6 +211,7 @@ fun FollowupScreen(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
+                ActivePatientLabel()
             }
 
             // 1.5. Incomplete Draft Section (shown when hasDraft == true)

@@ -429,6 +429,7 @@
     <string name="notification_low_stock_title">ওষুধের স্টক প্রায় শেষ</string>
     <string name="notification_low_stock_body">আপনার %1$s ওষুধ প্রায় শেষ। রিফিল করুন।</string>
     <string name="notification_slot_group_body">আপনার %1$s ওষুধ সেবনের সময় হয়ে গেছে</string>
+    <string name="notification_body_with_patient">%1$s: %2$s</string>
     <!-- Error Strings -->
     <string name="error_generic">কিছু একটা ভুল হয়েছে</string>
 
@@ -662,4 +663,31 @@
     <string name="msg_slot_switched_evening">আপনি এখন সন্ধ্যার ওষুধে আছেন।</string>
     <string name="msg_slot_switched_night">আপনি এখন রাতের ওষুধে আছেন।</string>
     <string name="msg_slot_switched_custom">আপনি এখন কাস্টম সময়ের ওষুধে আছেন।</string>
+
+    <!-- Patient Switcher & Management Strings -->
+    <string name="patient_chip_desc">সক্রিয় ব্যক্তি পরিবর্তন করুন</string>
+    <string name="patient_sheet_title">কার ওষুধ দেখছেন?</string>
+    <string name="patient_add_button">নতুন ব্যক্তি যোগ করুন</string>
+    <string name="patient_add_title">নতুন ব্যক্তি যোগ করুন</string>
+    <string name="patient_name_label">নাম</string>
+    <string name="patient_relation_label">সম্পর্ক (ঐচ্ছিক)</string>
+    <string name="patient_save">সংরক্ষণ</string>
+    <string name="patient_cancel">বাতিল</string>
+    <string name="patient_error_blank">নাম লিখুন</string>
+    <string name="patient_error_too_long">নাম সর্বোচ্চ ৩০ অক্ষরের হতে হবে</string>
+    <string name="patient_error_duplicate">এই নামে আগেই একজন আছেন</string>
+    <string name="msg_patient_added">%1$s-এর প্রোফাইল তৈরি হয়েছে।</string>
+    <string name="patient_label_for">%1$s-এর জন্য</string>
+    <string name="patient_selected_desc">নির্বাচিত</string>
+    <string-array name="patient_relation_options">
+        <item>নিজে</item>
+        <item>মা</item>
+        <item>বাবা</item>
+        <item>দাদা</item>
+        <item>দাদি</item>
+        <item>নানা</item>
+        <item>নানি</item>
+        <item>সন্তান</item>
+        <item>অন্যান্য</item>
+    </string-array>
 </resources>
