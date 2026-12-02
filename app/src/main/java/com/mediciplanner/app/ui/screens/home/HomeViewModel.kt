@@ -45,7 +45,8 @@ data class MedicineScheduleInfo(
     val medicine: MedicineEntity,
     val schedule: DoseScheduleEntity,
     val reminder: ReminderEntity?,
-    val isSlotActive: Boolean = SlotActivationHelper.isSlotActive(schedule.time)
+    val isSlotActive: Boolean = SlotActivationHelper.isSlotActive(schedule.time),
+    val patientId: Long? = null
 )
 
 enum class HomeEmptyState {
@@ -252,9 +253,10 @@ class HomeViewModel(
         val formattedTodayBengali = formatBengaliDate(today)
 
         // Filter active prescriptions & medicines strictly for TODAY using java.time.LocalDate
-        val activeMedicinesWithSchedules = mutableListOf<Pair<MedicineEntity, List<DoseScheduleEntity>>>()
+        val activeMedicinesWithSchedules = mutableListOf<Triple<MedicineEntity, List<DoseScheduleEntity>, Long?>>()
 
         for (presWithMeds in prescriptionsWithMeds) {
+            val presPatientId = presWithMeds.prescription.patientId
             val createdAtStr = presWithMeds.prescription.createdAt
             val prescriptionDate = try {
                 if (createdAtStr.length >= 10) {
@@ -285,16 +287,16 @@ class HomeViewModel(
                 if (isActiveToday) {
                     val schedules = medWithScheds.doseSchedules.map { it.doseSchedule }
                     if (schedules.isNotEmpty()) {
-                        activeMedicinesWithSchedules.add(med to schedules)
+                        activeMedicinesWithSchedules.add(Triple(med, schedules, presPatientId))
                     }
                 }
             }
         }
 
-        val activeSchedulesWithMeds = mutableListOf<Pair<MedicineEntity, DoseScheduleEntity>>()
-        for ((med, schedules) in activeMedicinesWithSchedules) {
+        val activeSchedulesWithMeds = mutableListOf<Triple<MedicineEntity, DoseScheduleEntity, Long?>>()
+        for ((med, schedules, presPatientId) in activeMedicinesWithSchedules) {
             for (schedule in schedules) {
-                activeSchedulesWithMeds.add(med to schedule)
+                activeSchedulesWithMeds.add(Triple(med, schedule, presPatientId))
             }
         }
 
@@ -306,7 +308,7 @@ class HomeViewModel(
         val groupedMap = mutableMapOf<String, MutableList<MedicineEntity>>()
 
         val nowDateTime = LocalDateTime.now()
-        for ((med, schedule) in activeSchedulesWithMeds) {
+        for ((med, schedule, presPatientId) in activeSchedulesWithMeds) {
             val slotKey = schedule.slot.name
             val list = groupedMap.getOrPut(slotKey) { mutableListOf() }
             if (!list.any { it.id == med.id }) {
@@ -328,7 +330,8 @@ class HomeViewModel(
                     medicine = med,
                     schedule = schedule,
                     reminder = reminder,
-                    isSlotActive = SlotActivationHelper.isSlotActive(schedule.time, nowDateTime)
+                    isSlotActive = SlotActivationHelper.isSlotActive(schedule.time, nowDateTime),
+                    patientId = presPatientId
                 )
             )
         }
@@ -509,7 +512,8 @@ class HomeViewModel(
                         doseScheduleId = targetInfo.schedule.id,
                         scheduledAt = scheduledAt,
                         status = ReminderStatus.TAKEN,
-                        takenAt = nowIso
+                        takenAt = nowIso,
+                        patientId = targetInfo.patientId
                     )
                 )
             }

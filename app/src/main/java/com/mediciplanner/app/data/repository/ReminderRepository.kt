@@ -40,7 +40,8 @@ class ReminderRepository(
         doseScheduleId: String,
         scheduledDate: String,
         scheduledAt: String,
-        status: ReminderStatus = ReminderStatus.PENDING
+        status: ReminderStatus = ReminderStatus.PENDING,
+        patientId: Long? = null
     ): ReminderEntity {
         val reminderId = ReminderIdGenerator.generate(doseScheduleId, scheduledDate)
         val reminder = ReminderEntity(
@@ -48,7 +49,8 @@ class ReminderRepository(
             doseScheduleId = doseScheduleId,
             scheduledAt = scheduledAt,
             status = status,
-            takenAt = null
+            takenAt = null,
+            patientId = patientId
         )
         reminderDao.insertReminder(reminder)
         return reminder

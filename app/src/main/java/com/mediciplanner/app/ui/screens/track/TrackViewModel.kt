@@ -43,7 +43,8 @@ data class TrackDoseItem(
     val schedule: DoseScheduleEntity,
     val status: ReminderStatus,
     val scheduledTime: String,
-    val takenAt: String? = null
+    val takenAt: String? = null,
+    val patientId: Long? = null
 )
 
 data class TrackUiState(
@@ -171,7 +172,8 @@ class TrackViewModel(
                                 schedule = sched,
                                 status = resolvedStatus,
                                 scheduledTime = sched.time,
-                                takenAt = matchingReminder?.takenAt
+                                takenAt = matchingReminder?.takenAt,
+                                patientId = prescWithMeds.prescription.patientId
                             )
                         )
                     }
@@ -266,7 +268,8 @@ class TrackViewModel(
                     doseScheduleId = doseItem.schedule.id,
                     scheduledDate = dateIso,
                     scheduledAt = "$dateIso ${doseItem.schedule.time}:00",
-                    status = ReminderStatus.TAKEN
+                    status = ReminderStatus.TAKEN,
+                    patientId = doseItem.patientId
                 )
                 reminderRepository.markAsTaken(reminder.id, nowIso)
                 reminder.id
@@ -314,7 +317,8 @@ class TrackViewModel(
                         doseScheduleId = doseItem.schedule.id,
                         scheduledDate = dateIso,
                         scheduledAt = "$dateIso ${doseItem.schedule.time}:00",
-                        status = ReminderStatus.TAKEN
+                        status = ReminderStatus.TAKEN,
+                        patientId = doseItem.patientId
                     )
                     reminderRepository.markAsTaken(reminder.id, nowIso)
                     reminder.id
