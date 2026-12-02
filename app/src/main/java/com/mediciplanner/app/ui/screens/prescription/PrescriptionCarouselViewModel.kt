@@ -1546,7 +1546,8 @@ class PrescriptionCarouselViewModel(
                                     doseScheduleId = sched.id,
                                     scheduledDate = scheduledDate,
                                     scheduledAt = scheduledAt,
-                                    status = ReminderStatus.PENDING
+                                    status = ReminderStatus.PENDING,
+                                    patientId = resolvedPatientId
                                 )
                                 generatedReminders.add(reminder to medEntity.name)
                             }

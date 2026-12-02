@@ -52,7 +52,8 @@ data class ReminderEntity(
             scheduledDate: String,
             scheduledAt: String,
             status: ReminderStatus = ReminderStatus.PENDING,
-            takenAt: String? = null
+            takenAt: String? = null,
+            patientId: Long? = null
         ): ReminderEntity {
             val id = ReminderIdGenerator.generate(doseScheduleId, scheduledDate)
             return ReminderEntity(
@@ -60,7 +61,8 @@ data class ReminderEntity(
                 doseScheduleId = doseScheduleId,
                 scheduledAt = scheduledAt,
                 status = status,
-                takenAt = takenAt
+                takenAt = takenAt,
+                patientId = patientId
             )
         }
     }

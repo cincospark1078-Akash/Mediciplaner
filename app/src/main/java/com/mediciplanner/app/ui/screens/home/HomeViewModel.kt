@@ -321,7 +321,8 @@ class HomeViewModel(
                     doseScheduleId = schedule.id,
                     scheduledDate = todayPrefix,
                     scheduledAt = scheduledAt,
-                    status = ReminderStatus.PENDING
+                    status = ReminderStatus.PENDING,
+                    patientId = presPatientId
                 )
             }
 
