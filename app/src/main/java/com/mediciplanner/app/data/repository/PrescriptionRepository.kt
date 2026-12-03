@@ -171,9 +171,11 @@ class PrescriptionRepository(
         for (medicine in medicines) {
             val medicineSchedules = schedulesByMedicine[medicine.id] ?: emptyList()
 
-            // Validation Rule 2: A Medicine MUST have at least 1 DoseSchedule
-            require(medicineSchedules.isNotEmpty()) {
-                "Medicine '${medicine.name}' must have at least 1 DoseSchedule to be saved."
+            // Validation Rule 2: A regular Medicine MUST have at least 1 DoseSchedule
+            if (!medicine.isAsNeeded) {
+                require(medicineSchedules.isNotEmpty()) {
+                    "Medicine '${medicine.name}' must have at least 1 DoseSchedule to be saved."
+                }
             }
 
             // Validation Rule 3: Unit validation for each medicine and its schedules

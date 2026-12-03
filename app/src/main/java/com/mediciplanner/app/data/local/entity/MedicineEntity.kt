@@ -53,5 +53,6 @@ data class MedicineEntity(
     val imagePath: String? = null,
     val lineageId: String = id,
     val stockCount: Int = 0,
-    val initialStock: Int = 0
+    val initialStock: Int = 0,
+    val isAsNeeded: Boolean = false
 )

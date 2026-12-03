@@ -164,7 +164,8 @@ class SlotReminderStateMigration16To17Test {
         val db = Room.databaseBuilder(context, MediciDatabase::class.java, dbFile.name)
             .addMigrations(
                 MediciDatabase.MIGRATION_16_17,
-                MediciDatabase.MIGRATION_17_18
+                MediciDatabase.MIGRATION_17_18,
+                MediciDatabase.MIGRATION_18_19
             )
             .allowMainThreadQueries()
             .build()

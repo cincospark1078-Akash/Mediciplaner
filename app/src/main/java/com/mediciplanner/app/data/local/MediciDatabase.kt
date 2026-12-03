@@ -32,7 +32,7 @@ import com.mediciplanner.app.data.local.entity.SlotReminderState
         PatientEntity::class,
         SlotReminderState::class
     ],
-    version = 18,
+    version = 19,
     exportSchema = false
 )
 @TypeConverters(Converters::class, ListConverter::class)
@@ -270,6 +270,12 @@ abstract class MediciDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_18_19 = object : Migration(18, 19) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE medicines ADD COLUMN isAsNeeded INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         private val DEFAULT_PATIENT_CALLBACK = object : RoomDatabase.Callback() {
             override fun onCreate(db: SupportSQLiteDatabase) {
                 super.onCreate(db)
@@ -314,7 +320,8 @@ abstract class MediciDatabase : RoomDatabase() {
                     MIGRATION_14_15,
                     MIGRATION_15_16,
                     MIGRATION_16_17,
-                    MIGRATION_17_18
+                    MIGRATION_17_18,
+                    MIGRATION_18_19
                 )
                 .addCallback(DEFAULT_PATIENT_CALLBACK)
                 .build()

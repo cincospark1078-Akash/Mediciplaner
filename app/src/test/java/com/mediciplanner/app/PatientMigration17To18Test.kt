@@ -241,7 +241,10 @@ class PatientMigration17To18Test {
 
     private fun openMigratedV18Database(): MediciDatabase {
         return Room.databaseBuilder(context, MediciDatabase::class.java, dbFile.name)
-            .addMigrations(MediciDatabase.MIGRATION_17_18)
+            .addMigrations(
+                MediciDatabase.MIGRATION_17_18,
+                MediciDatabase.MIGRATION_18_19
+            )
             .allowMainThreadQueries()
             .build()
             .also { migratedDb = it }
