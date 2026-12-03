@@ -21,10 +21,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -51,7 +53,8 @@ fun PatientSwitcherSheet(
     onSelectPatient: (Long) -> Unit,
     onAddPatientClick: () -> Unit,
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onEditPatientClick: (PatientEntity) -> Unit = {}
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -172,6 +175,20 @@ fun PatientSwitcherSheet(
                                 imageVector = Icons.Default.Check,
                                 contentDescription = stringResource(R.string.patient_selected_desc),
                                 tint = MediciTheme.colors.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+
+                        IconButton(
+                            onClick = { onEditPatientClick(patient) },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("patient_edit_${patient.id}")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Edit,
+                                contentDescription = stringResource(R.string.patient_edit_desc, patient.name),
+                                tint = MediciTheme.colors.textSecondary,
                                 modifier = Modifier.size(20.dp)
                             )
                         }

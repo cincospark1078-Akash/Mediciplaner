@@ -2,6 +2,7 @@ package com.mediciplanner.app
 
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
@@ -9,6 +10,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import com.mediciplanner.app.core.theme.MediciTheme
@@ -294,5 +296,120 @@ class PatientSwitcherUiTest {
         composeTestRule.onNodeWithTag("active_patient_label")
             .assertIsDisplayed()
             .assertTextEquals("রহিমা বেগম-এর জন্য")
+    }
+
+    @Test
+    fun tappingEditIcon_opensDialogPrefilledWithPatientNameAndRelation() {
+        ensureSingleDefaultPatient()
+        val targetPatient = runBlocking {
+            val id = app.database.patientDao().insertPatient(
+                PatientEntity(name = "করিম উদ্দিন", relation = "বাবা", createdAt = 2000L)
+            )
+            app.database.patientDao().getPatientById(id).first()!!
+        }
+
+        composeTestRule.setContent {
+            MediciTheme {
+                HomeScreen(onNavigateToThemePicker = {})
+            }
+        }
+
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.tagHasText("active_patient_chip", "নিজে")
+        }
+        composeTestRule.onNodeWithTag("active_patient_chip").performClick()
+
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasTag("patient_edit_${targetPatient.id}")
+        }
+        composeTestRule.onNodeWithTag("patient_edit_${targetPatient.id}").performClick()
+
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasTag("add_patient_name_input")
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("add_patient_name_input")
+            .assertIsDisplayed()
+            .assertTextContains("করিম উদ্দিন")
+        composeTestRule.onNodeWithTag("relation_chip_2").assertIsSelected()
+    }
+
+    @Test
+    fun editingActivePatientName_updatesSheetRowAndActivePatientChip() {
+        val activePatient = ensureSingleDefaultPatient()
+
+        composeTestRule.setContent {
+            MediciTheme {
+                HomeScreen(onNavigateToThemePicker = {})
+            }
+        }
+
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.tagHasText("active_patient_chip", "নিজে")
+        }
+        composeTestRule.onNodeWithTag("active_patient_chip").performClick()
+
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasTag("patient_edit_${activePatient.id}")
+        }
+        composeTestRule.onNodeWithTag("patient_edit_${activePatient.id}").performClick()
+
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasTag("add_patient_name_input")
+        }
+        composeTestRule.onNodeWithTag("add_patient_name_input").performTextClearance()
+        composeTestRule.onNodeWithTag("add_patient_name_input").performTextInput("রহিমা বেগম")
+        composeTestRule.onNodeWithTag("add_patient_save").performClick()
+
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            !composeTestRule.hasTag("add_patient_name_input") &&
+                composeTestRule.tagHasText("patient_row_${activePatient.id}", "রহিমা বেগম") &&
+                composeTestRule.tagHasText("active_patient_chip", "রহিমা বেগম")
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("patient_row_${activePatient.id}")
+            .assertIsDisplayed()
+            .assertTextContains("রহিমা বেগম", substring = true)
+        composeTestRule.onNodeWithTag("active_patient_chip")
+            .assertIsDisplayed()
+            .assertTextContains("রহিমা বেগম", substring = true)
+    }
+
+    @Test
+    fun editingPatientWithBlankName_showsErrorAndPreservesOriginalName() {
+        val activePatient = ensureSingleDefaultPatient()
+
+        composeTestRule.setContent {
+            MediciTheme {
+                HomeScreen(onNavigateToThemePicker = {})
+            }
+        }
+
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.tagHasText("active_patient_chip", "নিজে")
+        }
+        composeTestRule.onNodeWithTag("active_patient_chip").performClick()
+
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasTag("patient_edit_${activePatient.id}")
+        }
+        composeTestRule.onNodeWithTag("patient_edit_${activePatient.id}").performClick()
+
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasTag("add_patient_name_input")
+        }
+        composeTestRule.onNodeWithTag("add_patient_name_input").performTextClearance()
+        composeTestRule.onNodeWithTag("add_patient_save").performClick()
+
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasTag("add_patient_error_text")
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("add_patient_error_text")
+            .assertIsDisplayed()
+            .assertTextEquals(context.getString(R.string.patient_error_blank))
+
+        val storedPatient = runBlocking { app.database.patientDao().getPatientById(activePatient.id).first()!! }
+        assertEquals("নিজে", storedPatient.name)
     }
 }

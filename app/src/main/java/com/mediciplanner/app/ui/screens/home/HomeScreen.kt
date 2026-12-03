@@ -59,6 +59,7 @@ import com.mediciplanner.app.MediciApplication
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -66,6 +67,7 @@ import com.mediciplanner.app.core.util.SlotActivationHelper
 import com.mediciplanner.app.data.local.entity.DoseScheduleEntity
 import com.mediciplanner.app.data.local.entity.DoseSlot
 import com.mediciplanner.app.data.local.entity.MedicineEntity
+import com.mediciplanner.app.data.local.entity.PatientEntity
 import com.mediciplanner.app.data.local.entity.ReminderStatus
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
@@ -135,6 +137,8 @@ fun HomeScreen(
     var showPatientSwitcherSheet by remember { mutableStateOf(false) }
     var showAddPatientDialog by remember { mutableStateOf(false) }
     var pendingAddedPatientName by remember { mutableStateOf("") }
+    var editingPatient by remember { mutableStateOf<PatientEntity?>(null) }
+    var pendingUpdatedPatientName by remember { mutableStateOf("") }
 
     LaunchedEffect(patientUiState.lastAddResult, patientUiState.patients) {
         val result = patientUiState.lastAddResult
@@ -150,6 +154,22 @@ fun HomeScreen(
             showAddPatientDialog = false
             showPatientSwitcherSheet = false
             patientSwitcherViewModel.consumeAddResult()
+        }
+    }
+
+    LaunchedEffect(patientUiState.lastUpdateResult, patientUiState.patients) {
+        val result = patientUiState.lastUpdateResult
+        if (result is AddPatientResult.Success) {
+            val updatedName = patientUiState.patients.firstOrNull { it.id == result.id }?.name
+                ?: pendingUpdatedPatientName
+            Toast.makeText(
+                context,
+                context.getString(R.string.msg_patient_updated, updatedName),
+                Toast.LENGTH_SHORT
+            ).show()
+            pendingUpdatedPatientName = ""
+            editingPatient = null
+            patientSwitcherViewModel.consumeUpdateResult()
         }
     }
 
@@ -740,6 +760,10 @@ fun HomeScreen(
                         patientSwitcherViewModel.consumeAddResult()
                         showAddPatientDialog = true
                     },
+                    onEditPatientClick = { patient ->
+                        patientSwitcherViewModel.consumeUpdateResult()
+                        editingPatient = patient
+                    },
                     onDismiss = { showPatientSwitcherSheet = false }
                 )
             }
@@ -760,6 +784,34 @@ fun HomeScreen(
                         showAddPatientDialog = false
                     }
                 )
+            }
+
+            val currentEditingPatient = editingPatient
+            if (currentEditingPatient != null) {
+                key(currentEditingPatient.id) {
+                    AddPatientDialog(
+                        addResult = patientUiState.lastUpdateResult,
+                        onSave = { name, relation ->
+                            pendingUpdatedPatientName = name.trim()
+                            patientSwitcherViewModel.updatePatient(
+                                id = currentEditingPatient.id,
+                                name = name,
+                                relation = relation
+                            )
+                        },
+                        onClearError = {
+                            patientSwitcherViewModel.consumeUpdateResult()
+                        },
+                        onDismiss = {
+                            pendingUpdatedPatientName = ""
+                            patientSwitcherViewModel.consumeUpdateResult()
+                            editingPatient = null
+                        },
+                        title = stringResource(R.string.patient_edit_title),
+                        initialName = currentEditingPatient.name,
+                        initialRelation = currentEditingPatient.relation
+                    )
+                }
             }
         }
     }

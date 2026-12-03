@@ -18,7 +18,8 @@ data class PatientSwitcherUiState(
     val patients: List<PatientEntity> = emptyList(),
     val activePatientId: Long? = null,
     val hasMultiplePatients: Boolean = false,
-    val lastAddResult: AddPatientResult? = null
+    val lastAddResult: AddPatientResult? = null,
+    val lastUpdateResult: AddPatientResult? = null
 )
 
 class PatientSwitcherViewModel(
@@ -27,17 +28,20 @@ class PatientSwitcherViewModel(
 ) : ViewModel() {
 
     private val _lastAddResult = MutableStateFlow<AddPatientResult?>(null)
+    private val _lastUpdateResult = MutableStateFlow<AddPatientResult?>(null)
 
     val uiState: StateFlow<PatientSwitcherUiState> = combine(
         patientRepository.allPatients,
         activePatientRepository.activePatientId,
-        _lastAddResult
-    ) { patients, activePatientId, lastAddResult ->
+        _lastAddResult,
+        _lastUpdateResult
+    ) { patients, activePatientId, lastAddResult, lastUpdateResult ->
         PatientSwitcherUiState(
             patients = patients,
             activePatientId = activePatientId,
             hasMultiplePatients = patients.size > 1,
-            lastAddResult = lastAddResult
+            lastAddResult = lastAddResult,
+            lastUpdateResult = lastUpdateResult
         )
     }.stateIn(
         scope = viewModelScope,
@@ -61,8 +65,19 @@ class PatientSwitcherViewModel(
         }
     }
 
+    fun updatePatient(id: Long, name: String, relation: String?) {
+        viewModelScope.launch {
+            val result = patientRepository.updatePatient(id, name, relation)
+            _lastUpdateResult.value = result
+        }
+    }
+
     fun consumeAddResult() {
         _lastAddResult.value = null
+    }
+
+    fun consumeUpdateResult() {
+        _lastUpdateResult.value = null
     }
 }
 

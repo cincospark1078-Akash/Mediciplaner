@@ -237,4 +237,154 @@ class PatientManagementTest {
             collectorJob.cancel()
         }
     }
+
+    @Test
+    fun updatePatient_success_trimsNameAndRelation() = runBlocking {
+        val id = patientDao.insertPatient(
+            PatientEntity(name = "রহিমা", relation = "মা", createdAt = 1500L)
+        )
+
+        val result = patientRepository.updatePatient(
+            id = id,
+            name = "  রহিমা বেগম  ",
+            relation = " দাদি "
+        )
+
+        assertEquals(AddPatientResult.Success(id), result)
+        val updated = patientDao.getPatientById(id).first()!!
+        assertEquals("রহিমা বেগম", updated.name)
+        assertEquals("দাদি", updated.relation)
+    }
+
+    @Test
+    fun updatePatient_sameNameChangedRelationOnly_returnsSuccess() = runBlocking {
+        val id = patientDao.insertPatient(
+            PatientEntity(name = "করিম উদ্দিন", relation = "বাবা", createdAt = 1500L)
+        )
+
+        val result = patientRepository.updatePatient(
+            id = id,
+            name = "করিম উদ্দিন",
+            relation = "সন্তান"
+        )
+
+        assertEquals(AddPatientResult.Success(id), result)
+        val updated = patientDao.getPatientById(id).first()!!
+        assertEquals("করিম উদ্দিন", updated.name)
+        assertEquals("সন্তান", updated.relation)
+    }
+
+    @Test
+    fun updatePatient_otherPatientNameCaseInsensitive_returnsDuplicate() = runBlocking {
+        val firstId = patientDao.insertPatient(
+            PatientEntity(name = "Rina", relation = "মা", createdAt = 1000L)
+        )
+        val secondId = patientDao.insertPatient(
+            PatientEntity(name = "করিম", relation = "বাবা", createdAt = 2000L)
+        )
+
+        val result = patientRepository.updatePatient(
+            id = secondId,
+            name = "  rina ",
+            relation = "বোন"
+        )
+
+        assertEquals(AddPatientResult.Duplicate, result)
+        val second = patientDao.getPatientById(secondId).first()!!
+        assertEquals("করিম", second.name)
+        assertEquals("বাবা", second.relation)
+        assertEquals("Rina", patientDao.getPatientById(firstId).first()!!.name)
+    }
+
+    @Test
+    fun updatePatient_blankOrOver30Chars_returnsBlankOrTooLong() = runBlocking {
+        val id = patientDao.insertPatient(
+            PatientEntity(name = "নিজে", relation = "নিজে", createdAt = 1000L)
+        )
+
+        val blankResult = patientRepository.updatePatient(id, "   \t ", "মা")
+        val tooLongResult = patientRepository.updatePatient(id, "x".repeat(31), "মা")
+
+        assertEquals(AddPatientResult.Blank, blankResult)
+        assertEquals(AddPatientResult.TooLong, tooLongResult)
+        val unchanged = patientDao.getPatientById(id).first()!!
+        assertEquals("নিজে", unchanged.name)
+        assertEquals("নিজে", unchanged.relation)
+    }
+
+    @Test
+    fun updatePatient_nonExistentId_returnsNotFound() = runBlocking {
+        patientDao.insertPatient(
+            PatientEntity(name = "নিজে", relation = "নিজে", createdAt = 1000L)
+        )
+
+        val result = patientRepository.updatePatient(
+            id = 99999L,
+            name = "নতুন নাম",
+            relation = "বাবা"
+        )
+
+        assertEquals(AddPatientResult.NotFound, result)
+    }
+
+    @Test
+    fun updatePatient_preservesCreatedAtAndPhotoPath() = runBlocking {
+        val originalCreatedAt = 123456789L
+        val originalPhotoPath = "patient_photo.jpg"
+        val id = patientDao.insertPatient(
+            PatientEntity(
+                name = "আনোয়ার",
+                relation = "দাদা",
+                photoPath = originalPhotoPath,
+                createdAt = originalCreatedAt
+            )
+        )
+
+        val result = patientRepository.updatePatient(
+            id = id,
+            name = "আনোয়ার হোসেন",
+            relation = "নানা"
+        )
+
+        assertEquals(AddPatientResult.Success(id), result)
+        val updated = patientDao.getPatientById(id).first()!!
+        assertEquals(originalCreatedAt, updated.createdAt)
+        assertEquals(originalPhotoPath, updated.photoPath)
+        assertEquals("আনোয়ার হোসেন", updated.name)
+        assertEquals("নানা", updated.relation)
+    }
+
+    @Test
+    fun viewModel_updatePatient_updatesPatientsListWithoutChangingActivePatientId() = runBlocking {
+        val firstId = patientDao.insertPatient(
+            PatientEntity(name = "নিজে", relation = "নিজে", createdAt = 1000L)
+        )
+        val secondId = patientDao.insertPatient(
+            PatientEntity(name = "করিম", relation = "বাবা", createdAt = 2000L)
+        )
+        val viewModel = PatientSwitcherViewModel(patientRepository, activePatientRepository)
+
+        val collectorJob = launch { viewModel.uiState.collect {} }
+        try {
+            awaitUiState(viewModel) { it.activePatientId == firstId && it.patients.size == 2 }
+
+            viewModel.updatePatient(secondId, "করিম উদ্দিন", "দাদা")
+
+            val updatedState = awaitUiState(viewModel) { state ->
+                state.lastUpdateResult == AddPatientResult.Success(secondId) &&
+                    state.patients.any { it.id == secondId && it.name == "করিম উদ্দিন" }
+            }
+            assertEquals(firstId, updatedState.activePatientId)
+            val updatedSecond = updatedState.patients.first { it.id == secondId }
+            assertEquals("করিম উদ্দিন", updatedSecond.name)
+            assertEquals("দাদা", updatedSecond.relation)
+
+            viewModel.consumeUpdateResult()
+            val consumed = awaitUiState(viewModel) { it.lastUpdateResult == null }
+            assertNull(consumed.lastUpdateResult)
+            assertEquals(firstId, consumed.activePatientId)
+        } finally {
+            collectorJob.cancel()
+        }
+    }
 }

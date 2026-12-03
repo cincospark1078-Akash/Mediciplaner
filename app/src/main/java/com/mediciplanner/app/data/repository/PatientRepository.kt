@@ -10,6 +10,7 @@ sealed interface AddPatientResult {
     object Blank : AddPatientResult
     object TooLong : AddPatientResult
     object Duplicate : AddPatientResult
+    object NotFound : AddPatientResult
 }
 
 class PatientRepository(
@@ -46,5 +47,35 @@ class PatientRepository(
             )
         )
         return AddPatientResult.Success(newId)
+    }
+
+    suspend fun updatePatient(id: Long, name: String, relation: String?): AddPatientResult {
+        val trimmedName = name.trim()
+        if (trimmedName.isEmpty()) {
+            return AddPatientResult.Blank
+        }
+        if (trimmedName.length > MAX_NAME_LENGTH) {
+            return AddPatientResult.TooLong
+        }
+
+        val existingPatients = patientDao.getAllPatients().first()
+        val targetPatient = existingPatients.firstOrNull { it.id == id }
+            ?: return AddPatientResult.NotFound
+
+        val isDuplicate = existingPatients.any { existing ->
+            existing.id != id && existing.name.trim().equals(trimmedName, ignoreCase = true)
+        }
+        if (isDuplicate) {
+            return AddPatientResult.Duplicate
+        }
+
+        val normalizedRelation = relation?.trim()?.takeIf { it.isNotEmpty() }
+        patientDao.updatePatient(
+            targetPatient.copy(
+                name = trimmedName,
+                relation = normalizedRelation
+            )
+        )
+        return AddPatientResult.Success(id)
     }
 }

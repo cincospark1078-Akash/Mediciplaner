@@ -50,10 +50,17 @@ fun AddPatientDialog(
     onSave: (name: String, relation: String?) -> Unit,
     onClearError: () -> Unit,
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    title: String = stringResource(R.string.patient_add_title),
+    initialName: String = "",
+    initialRelation: String? = null
 ) {
-    var name by remember { mutableStateOf("") }
-    var selectedRelation by remember { mutableStateOf<String?>(null) }
+    var name by remember(initialName) {
+        mutableStateOf(initialName.take(PatientRepository.MAX_NAME_LENGTH))
+    }
+    var selectedRelation by remember(initialRelation) {
+        mutableStateOf(initialRelation?.trim()?.takeIf { it.isNotEmpty() })
+    }
     val relationOptions = stringArrayResource(R.array.patient_relation_options)
 
     val errorText = when (addResult) {
@@ -87,7 +94,7 @@ fun AddPatientDialog(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Text(
-                    text = stringResource(R.string.patient_add_title),
+                    text = title,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MediciTheme.colors.textPrimary,
