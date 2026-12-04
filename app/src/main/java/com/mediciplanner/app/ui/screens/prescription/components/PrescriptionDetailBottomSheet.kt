@@ -339,7 +339,8 @@ fun PrescriptionDetailBottomSheet(
             medicines
         } else {
             medicines.filter { medWithSched ->
-                medWithSched.doseSchedules.any { it.doseSchedule.slot == slot }
+                !medWithSched.medicine.isAsNeeded &&
+                    medWithSched.doseSchedules.any { it.doseSchedule.slot == slot }
             }
         }
     }
@@ -912,7 +913,9 @@ fun PrescriptionDetailBottomSheet(
                     modifier = Modifier.testTag("detail_medicines_list")
                 ) {
                     filteredMedicines.forEachIndexed { index, medWithSched ->
-                        val activeSchedule = if (selectedSlot != null) {
+                        val activeSchedule = if (medWithSched.medicine.isAsNeeded) {
+                            null
+                        } else if (selectedSlot != null) {
                             medWithSched.doseSchedules.firstOrNull {
                                 it.doseSchedule.slot == selectedSlot
                             }?.doseSchedule ?: medWithSched.doseSchedules.firstOrNull()?.doseSchedule
@@ -1236,7 +1239,7 @@ fun PrescriptionDetailBottomSheet(
     if (medForDetail != null) {
         MedicineDetailBottomSheet(
             medicine = medForDetail.medicine,
-            schedules = medForDetail.doseSchedules.map { it.doseSchedule },
+            schedules = if (medForDetail.medicine.isAsNeeded) emptyList() else medForDetail.doseSchedules.map { it.doseSchedule },
             isTaken = false,
             isReadOnly = true,
             is24Hour = is24Hour,

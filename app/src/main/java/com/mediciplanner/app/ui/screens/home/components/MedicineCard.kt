@@ -50,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -123,6 +124,7 @@ fun MedicineCard(
     }
 
     val slotTitle = when {
+        medicine.isAsNeeded -> ""
         parsedSlotEnum != null -> stringResource(getDoseSlotResId(parsedSlotEnum))
         !slotName.isNullOrBlank() -> slotName
         else -> ""
@@ -388,72 +390,102 @@ fun MedicineCard(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // === 2. CHIPS ROW: Unified design (same surface background, subtle border, textSecondary) ===
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // Dose Chip
+                if (medicine.isAsNeeded) {
                     Box(
                         modifier = Modifier
                             .background(
-                                color = MediciTheme.colors.surface,
+                                color = MediciTheme.colors.primaryContainer,
                                 shape = RoundedCornerShape(20.dp)
                             )
                             .border(
                                 width = 1.dp,
-                                color = MediciTheme.colors.outline.copy(alpha = 0.25f),
+                                color = MediciTheme.colors.primary.copy(alpha = 0.28f),
                                 shape = RoundedCornerShape(20.dp)
                             )
                             .padding(horizontal = 10.dp, vertical = 4.dp)
+                            .semantics(mergeDescendants = true) {}
                     ) {
                         Text(
-                            text = doseAmountText,
+                            text = stringResource(R.string.as_needed_badge),
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontSize = 13.sp,
                                 lineHeight = 18.sp,
-                                fontWeight = FontWeight.Medium
+                                fontWeight = FontWeight.SemiBold
                             ),
-                            color = MediciTheme.colors.textSecondary,
+                            color = MediciTheme.colors.primary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.testTag("medicine_card_dose_chip_${medicine.id}")
+                            modifier = Modifier.testTag("medicine_card_as_needed_badge_${medicine.id}")
                         )
                     }
-
-                    // Food Rule Chip
-                    Box(
-                        modifier = Modifier
-                            .weight(1f, fill = false)
-                            .background(
-                                color = MediciTheme.colors.surface,
-                                shape = RoundedCornerShape(20.dp)
-                            )
-                            .border(
-                                width = 1.dp,
-                                color = MediciTheme.colors.outline.copy(alpha = 0.25f),
-                                shape = RoundedCornerShape(20.dp)
-                            )
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                } else {
+                    // === 2. CHIPS ROW: Unified design (same surface background, subtle border, textSecondary) ===
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = foodRuleText,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 13.sp,
-                                lineHeight = 18.sp,
-                                fontWeight = FontWeight.Medium
-                            ),
-                            color = MediciTheme.colors.textSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.testTag("medicine_card_food_chip_${medicine.id}")
-                        )
+                        // Dose Chip
+                        Box(
+                            modifier = Modifier
+                                .background(
+                                    color = MediciTheme.colors.surface,
+                                    shape = RoundedCornerShape(20.dp)
+                                )
+                                .border(
+                                    width = 1.dp,
+                                    color = MediciTheme.colors.outline.copy(alpha = 0.25f),
+                                    shape = RoundedCornerShape(20.dp)
+                                )
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = doseAmountText,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 13.sp,
+                                    lineHeight = 18.sp,
+                                    fontWeight = FontWeight.Medium
+                                ),
+                                color = MediciTheme.colors.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.testTag("medicine_card_dose_chip_${medicine.id}")
+                            )
+                        }
+
+                        // Food Rule Chip
+                        Box(
+                            modifier = Modifier
+                                .weight(1f, fill = false)
+                                .background(
+                                    color = MediciTheme.colors.surface,
+                                    shape = RoundedCornerShape(20.dp)
+                                )
+                                .border(
+                                    width = 1.dp,
+                                    color = MediciTheme.colors.outline.copy(alpha = 0.25f),
+                                    shape = RoundedCornerShape(20.dp)
+                                )
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = foodRuleText,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 13.sp,
+                                    lineHeight = 18.sp,
+                                    fontWeight = FontWeight.Medium
+                                ),
+                                color = MediciTheme.colors.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.testTag("medicine_card_food_chip_${medicine.id}")
+                            )
+                        }
                     }
                 }
 
-                // === 2b. STOCK CHIP (Shown only if stockCount > 0) ===
-                if (medicine.stockCount > 0) {
+                // === 2b. STOCK CHIP (Shown only if stockCount > 0 and regular medicine) ===
+                if (!medicine.isAsNeeded && medicine.stockCount > 0) {
                     val isLowStock = medicine.stockCount <= 5
                     val stockTextColor = if (isLowStock) {
                         MediciTheme.colors.warning
@@ -547,7 +579,7 @@ fun MedicineCard(
                 }
 
                 // === 4. TAKE ACTION BUTTON WITH 30-MIN SLOT ACTIVATION ===
-                if (showTakeButton && !isReadOnly && !isTaken) {
+                if (showTakeButton && !isReadOnly && !isTaken && !medicine.isAsNeeded) {
                     Spacer(modifier = Modifier.height(10.dp))
                     Column(
                         modifier = Modifier.fillMaxWidth(),

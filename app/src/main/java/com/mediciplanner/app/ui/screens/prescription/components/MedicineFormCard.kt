@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Medication
 import androidx.compose.material.icons.filled.Remove
@@ -117,6 +118,7 @@ fun MedicineFormCard(
     onDelete: () -> Unit,
     onNameChanged: (String) -> Unit = {},
     onTypeChanged: (MedicineType) -> Unit = {},
+    onAsNeededChanged: (Boolean) -> Unit = {},
     onStrengthChanged: (String) -> Unit = {},
     onStrengthUnitChanged: (String) -> Unit = {},
     onToggleSlot: (DoseSlot) -> Unit = {},
@@ -176,10 +178,10 @@ fun MedicineFormCard(
         medicine.strength.isNotBlank() &&
         availableStrengthUnits.isNotEmpty() &&
         medicine.strengthUnit.isBlank()
-    val isSlotsMissing = showErrors && medicine.schedules.isEmpty()
+    val isSlotsMissing = showErrors && !medicine.isAsNeeded && medicine.schedules.isEmpty()
     val parsedDuration = medicine.durationDays.toIntOrNull()
-    val isDurationInvalid = showErrors && (parsedDuration == null || parsedDuration < 1)
-    val isIntervalExceeded = parsedDuration != null && medicine.intervalDays > parsedDuration
+    val isDurationInvalid = showErrors && !medicine.isAsNeeded && (parsedDuration == null || parsedDuration < 1)
+    val isIntervalExceeded = !medicine.isAsNeeded && parsedDuration != null && medicine.intervalDays > parsedDuration
 
     Card(
         modifier = modifier
@@ -234,15 +236,46 @@ fun MedicineFormCard(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    Text(
-                        text = cardTitle,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MediciTheme.colors.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.testTag("medicine_form_card_title_$index")
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = cardTitle,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MediciTheme.colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.testTag("medicine_form_card_title_$index")
+                        )
+                        if (!isExpanded && medicine.isAsNeeded) {
+                            Box(
+                                modifier = Modifier
+                                    .background(
+                                        color = MediciTheme.colors.primaryContainer,
+                                        shape = RoundedCornerShape(20.dp)
+                                    )
+                                    .border(
+                                        width = 1.dp,
+                                        color = MediciTheme.colors.primary.copy(alpha = 0.25f),
+                                        shape = RoundedCornerShape(20.dp)
+                                    )
+                                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                                    .semantics(mergeDescendants = true) {}
+                                    .testTag("medicine_form_card_as_needed_badge_$index")
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.as_needed_badge),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MediciTheme.colors.primary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
                     if (medicine.name.isNotBlank()) {
                         Text(
                             text = medicine.name,
@@ -407,6 +440,54 @@ fun MedicineFormCard(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
+                    // ২খ. নিয়মিত নাকি প্রয়োজনে (Regular vs As-Needed mode FilterChips)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("medicine_form_${index}_mode_row"),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val isRegularSelected = !medicine.isAsNeeded
+                        FilterChip(
+                            selected = isRegularSelected,
+                            onClick = { onAsNeededChanged(false) },
+                            label = {
+                                Text(
+                                    text = stringResource(R.string.medicine_mode_regular),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            shape = RoundedCornerShape(20.dp),
+                            colors = medicineFilterChipColors(),
+                            border = medicineFilterChipBorder(isRegularSelected),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("medicine_form_${index}_mode_regular")
+                        )
+                        val isAsNeededSelected = medicine.isAsNeeded
+                        FilterChip(
+                            selected = isAsNeededSelected,
+                            onClick = { onAsNeededChanged(true) },
+                            label = {
+                                Text(
+                                    text = stringResource(R.string.medicine_mode_as_needed),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            shape = RoundedCornerShape(20.dp),
+                            colors = medicineFilterChipColors(),
+                            border = medicineFilterChipBorder(isAsNeededSelected),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("medicine_form_${index}_mode_as_needed")
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
                     // 3. মাত্রা (Numeric Strength + Unit Dropdown synced with Type)
                     FormSectionHeader(
                         text = stringResource(R.string.section_header_strength),
@@ -542,11 +623,48 @@ fun MedicineFormCard(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    // 4. সময়সূচি ও ডোজ (Slot FilterChips + Time + Dose Amount + Dose Unit + Food Rule Chips)
-                    FormSectionHeader(
-                        text = stringResource(R.string.section_header_schedule_dose),
-                        modifier = Modifier.testTag("medicine_form_${index}_header_schedule_dose")
-                    )
+                    if (medicine.isAsNeeded) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    color = MediciTheme.colors.primaryContainer.copy(alpha = 0.6f),
+                                    shape = RoundedCornerShape(20.dp)
+                                )
+                                .border(
+                                    width = 1.dp,
+                                    color = MediciTheme.colors.primary.copy(alpha = 0.25f),
+                                    shape = RoundedCornerShape(20.dp)
+                                )
+                                .padding(horizontal = 16.dp, vertical = 14.dp)
+                                .semantics(mergeDescendants = true) {}
+                                .testTag("medicine_form_${index}_as_needed_info")
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Info,
+                                    contentDescription = null,
+                                    tint = MediciTheme.colors.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.as_needed_info),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MediciTheme.colors.textPrimary,
+                                    maxLines = 3,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    } else {
+                        // 4. সময়সূচি ও ডোজ (Slot FilterChips + Time + Dose Amount + Dose Unit + Food Rule Chips)
+                        FormSectionHeader(
+                            text = stringResource(R.string.section_header_schedule_dose),
+                            modifier = Modifier.testTag("medicine_form_${index}_header_schedule_dose")
+                        )
 
                     Spacer(modifier = Modifier.height(8.dp))
 
@@ -995,6 +1113,7 @@ fun MedicineFormCard(
                                 }
                             }
                         }
+                    }
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))

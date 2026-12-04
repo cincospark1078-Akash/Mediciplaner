@@ -694,4 +694,10 @@
         <item>সন্তান</item>
         <item>অন্যান্য</item>
     </string-array>
+
+    <!-- As-needed (প্রয়োজনে) medicine strings -->
+    <string name="medicine_mode_regular">নিয়মিত</string>
+    <string name="medicine_mode_as_needed">প্রয়োজনে</string>
+    <string name="as_needed_info">প্রয়োজন হলে খাবেন। এর জন্য অ্যালার্ম বা ডোজের হিসাব থাকবে না।</string>
+    <string name="as_needed_badge">প্রয়োজনে</string>
 </resources>

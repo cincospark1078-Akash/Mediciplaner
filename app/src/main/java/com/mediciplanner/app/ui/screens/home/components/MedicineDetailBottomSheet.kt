@@ -51,6 +51,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -361,6 +362,33 @@ private fun MedicineDetailPageContent(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    if (medicine.isAsNeeded) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Box(
+                            modifier = Modifier
+                                .background(
+                                    color = MediciTheme.colors.primaryContainer,
+                                    shape = RoundedCornerShape(20.dp)
+                                )
+                                .border(
+                                    width = 1.dp,
+                                    color = MediciTheme.colors.primary.copy(alpha = 0.28f),
+                                    shape = RoundedCornerShape(20.dp)
+                                )
+                                .padding(horizontal = 10.dp, vertical = 2.dp)
+                                .semantics(mergeDescendants = true) {}
+                        ) {
+                            Text(
+                                text = stringResource(R.string.as_needed_badge),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MediciTheme.colors.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.testTag("medicine_detail_as_needed_badge")
+                            )
+                        }
+                    }
                 }
             }
 
@@ -390,8 +418,16 @@ private fun MedicineDetailPageContent(
             )
         }
 
-        // 2. Schedule & Doses (Per-slot Emoji + Food Rule)
-        if (schedules.isNotEmpty()) {
+        // 2. As-Needed Info OR Schedule & Doses
+        if (medicine.isAsNeeded) {
+            DetailRow(
+                icon = Icons.Default.Info,
+                label = stringResource(R.string.as_needed_badge),
+                value = stringResource(R.string.as_needed_info),
+                maxLines = 3,
+                modifier = Modifier.testTag("medicine_detail_as_needed_info")
+            )
+        } else if (schedules.isNotEmpty()) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(MediciTheme.spacing.medium),
@@ -467,32 +503,34 @@ private fun MedicineDetailPageContent(
             }
         }
 
-        // 3. Consumption / Administration Rule (Dynamic label by MedicineType)
-        val distinctRules = schedules.map { it.foodRuleOverride ?: it.foodRule }.distinct()
-        val ruleValue = when {
-            schedules.isEmpty() -> stringResource(getFoodRuleResId(medicine.foodRule))
-            distinctRules.size == 1 -> stringResource(getFoodRuleResId(distinctRules.first()))
-            else -> schedules.joinToString("\n") { sched ->
-                val slotName = context.getString(getDoseSlotResId(sched.slot))
-                val ruleText = context.getString(getFoodRuleResId(sched.foodRuleOverride ?: sched.foodRule))
-                "$slotName: $ruleText"
+        if (!medicine.isAsNeeded) {
+            // 3. Consumption / Administration Rule (Dynamic label by MedicineType)
+            val distinctRules = schedules.map { it.foodRuleOverride ?: it.foodRule }.distinct()
+            val ruleValue = when {
+                schedules.isEmpty() -> stringResource(getFoodRuleResId(medicine.foodRule))
+                distinctRules.size == 1 -> stringResource(getFoodRuleResId(distinctRules.first()))
+                else -> schedules.joinToString("\n") { sched ->
+                    val slotName = context.getString(getDoseSlotResId(sched.slot))
+                    val ruleText = context.getString(getFoodRuleResId(sched.foodRuleOverride ?: sched.foodRule))
+                    "$slotName: $ruleText"
+                }
             }
-        }
-        DetailRow(
-            icon = Icons.Default.Info,
-            label = stringResource(getFoodRuleLabelResId(medicine.type)),
-            value = ruleValue,
-            maxLines = if (distinctRules.size <= 1) 2 else schedules.size + 1,
-            modifier = Modifier.testTag("medicine_detail_food_rule")
-        )
-
-        // 4. Duration
-        if (medicine.durationDays != null) {
             DetailRow(
-                icon = Icons.Default.DateRange,
-                label = stringResource(R.string.field_duration_days),
-                value = stringResource(R.string.medicine_detail_duration, toBengaliDigits(medicine.durationDays.toString()))
+                icon = Icons.Default.Info,
+                label = stringResource(getFoodRuleLabelResId(medicine.type)),
+                value = ruleValue,
+                maxLines = if (distinctRules.size <= 1) 2 else schedules.size + 1,
+                modifier = Modifier.testTag("medicine_detail_food_rule")
             )
+
+            // 4. Duration
+            if (medicine.durationDays != null) {
+                DetailRow(
+                    icon = Icons.Default.DateRange,
+                    label = stringResource(R.string.field_duration_days),
+                    value = stringResource(R.string.medicine_detail_duration, toBengaliDigits(medicine.durationDays.toString()))
+                )
+            }
         }
 
         // 5. Note
@@ -504,7 +542,7 @@ private fun MedicineDetailPageContent(
             )
         }
 
-        if (!isReadOnly) {
+        if (!isReadOnly && !medicine.isAsNeeded) {
             Spacer(modifier = Modifier.height(MediciTheme.spacing.small))
 
             val isButtonEnabled = !isTaken && isSlotActive

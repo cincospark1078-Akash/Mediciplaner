@@ -665,6 +665,7 @@ fun AddPrescriptionListScreen(
                         },
                         onNameChanged = { viewModel.updateMedicineNameAt(index, it) },
                         onTypeChanged = { viewModel.updateMedicineTypeAt(index, it) },
+                        onAsNeededChanged = { viewModel.updateMedicineAsNeededAt(index, it) },
                         onStrengthChanged = { viewModel.updateStrengthAt(index, it) },
                         onStrengthUnitChanged = { viewModel.updateStrengthUnitAt(index, it) },
                         onToggleSlot = { viewModel.toggleSlotAt(index, it) },
@@ -753,12 +754,12 @@ fun AddPrescriptionListScreen(
                             val hasStrengthUnitError = med.strength.isNotBlank() &&
                                 UnitHelper.getStrengthUnitsForType(med.type).isNotEmpty() &&
                                 med.strengthUnit.isBlank()
-                            val hasSlotError = med.schedules.isEmpty() || med.schedules.any { sched ->
+                            val hasSlotError = !med.isAsNeeded && (med.schedules.isEmpty() || med.schedules.any { sched ->
                                 DoseAmountHelper.parseDoseAmount(sched.doseAmount) == null ||
                                     sched.doseUnit.isBlank()
-                            }
-                            val hasDurationError = parsedDuration == null || parsedDuration < 1
-                            val hasIntervalError = parsedDuration != null &&
+                            })
+                            val hasDurationError = !med.isAsNeeded && (parsedDuration == null || parsedDuration < 1)
+                            val hasIntervalError = !med.isAsNeeded && parsedDuration != null &&
                                 maxOf(1, med.intervalDays) > parsedDuration
                             val hasAnyMedError = med.name.isBlank() ||
                                 med.type == null ||
