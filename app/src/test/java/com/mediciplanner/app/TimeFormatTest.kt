@@ -386,6 +386,8 @@ class TimeFormatTest {
                 )
             }
         }
-        composeTestRule.onNodeWithText("07:45 PM").assertIsDisplayed()
+        composeTestRule.waitForIdle()
+        composeTestRule.mainClock.advanceTimeBy(300)
+        composeTestRule.onNodeWithText("07:45 PM").performScrollTo().assertIsDisplayed()
     }
 }

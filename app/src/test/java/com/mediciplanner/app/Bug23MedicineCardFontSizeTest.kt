@@ -1,5 +1,8 @@
 package com.mediciplanner.app
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.getOrNull
@@ -7,6 +10,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.sp
 import com.mediciplanner.app.core.theme.MediciTheme
@@ -182,24 +186,29 @@ class Bug23MedicineCardFontSizeTest {
 
         composeTestRule.setContent {
             MediciTheme {
-                androidx.compose.foundation.layout.Column {
+                androidx.compose.foundation.layout.Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState())
+                ) {
                     MedicineCard(
                         medicine = baseMed.copy(stockCount = 0),
                         schedule = schedule,
                         isTaken = false,
-                        slotName = "MORNING"
+                        slotName = "MORNING",
+                        isSlotActive = true
                     )
                     MedicineCard(
                         medicine = medNormalStock,
                         schedule = schedule,
                         isTaken = false,
-                        slotName = "MORNING"
+                        slotName = "MORNING",
+                        isSlotActive = true
                     )
                     MedicineCard(
                         medicine = medLowStock,
                         schedule = schedule,
                         isTaken = false,
-                        slotName = "MORNING"
+                        slotName = "MORNING",
+                        isSlotActive = true
                     )
                 }
             }
@@ -214,6 +223,7 @@ class Bug23MedicineCardFontSizeTest {
 
         // stockCount == 10 -> displayed in 12.sp with textSecondary
         val normalNode = composeTestRule.onNodeWithTag("medicine_card_stock_med-stock-normal", useUnmergedTree = true)
+            .performScrollTo()
             .assertIsDisplayed()
             .assertTextEquals("স্টক: ১০ পিস")
             .fetchSemanticsNode()
@@ -224,6 +234,7 @@ class Bug23MedicineCardFontSizeTest {
 
         // stockCount <= 5 -> displayed in WarningAmber
         val lowNode = composeTestRule.onNodeWithTag("medicine_card_stock_med-stock-low", useUnmergedTree = true)
+            .performScrollTo()
             .assertIsDisplayed()
             .assertTextEquals("স্টক: ৫ পিস")
             .fetchSemanticsNode()

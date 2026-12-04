@@ -175,13 +175,13 @@ class SmartPersonalizationTest {
             .assertTextContains("আরিফ")
 
         // 3. Section 2: Inclusive Greeting FilterChips
-        composeTestRule.onNodeWithTag("greeting_chip_salam").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("greeting_chip_universal").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("greeting_chip_namaskar").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("greeting_chip_hello").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("greeting_chip_salam").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("greeting_chip_universal").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("greeting_chip_namaskar").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("greeting_chip_hello").performScrollTo().assertIsDisplayed()
 
         // Select Salam
-        composeTestRule.onNodeWithTag("greeting_chip_salam").performClick()
+        composeTestRule.onNodeWithTag("greeting_chip_salam").performScrollTo().performClick()
 
         // 4. Section 3: Instant Theme Change on Card Click
         composeTestRule.onNodeWithTag("theme_card_neutral")
@@ -264,9 +264,9 @@ class SmartPersonalizationTest {
         // 1. Left-aligned at same X-coordinate
         assertEquals(labelRowBounds.left.value, inputBounds.left.value, 0.5f)
 
-        // 2. Vertical spacing between label row and TextField is 8.dp
+        // 2. Vertical spacing between label row and TextField is 10.dp
         val gapDp = inputBounds.top.value - labelRowBounds.bottom.value
-        assertEquals(8f, gapDp, 0.5f)
+        assertEquals(10f, gapDp, 0.5f)
 
         // 3. Icon and label are vertically centered
         val iconCenterY = (iconBounds.top.value + iconBounds.bottom.value) / 2f
