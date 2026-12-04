@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.mediciplanner.app.core.theme.MediciTheme
@@ -24,6 +25,7 @@ import com.mediciplanner.app.ui.screens.followup.FollowUpViewModel
 import com.mediciplanner.app.ui.screens.followup.FollowupScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -51,10 +53,12 @@ class Bug25FollowUpDraftTest {
     private lateinit var database: MediciDatabase
     private lateinit var followUpRepository: FollowUpRepository
     private lateinit var reminderScheduler: ReminderScheduler
+    private val createdViewModels = mutableListOf<FollowUpViewModel>()
 
     @Before
     fun setup() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
+        createdViewModels.clear()
         val context = ApplicationProvider.getApplicationContext<Context>()
         database = Room.inMemoryDatabaseBuilder(context, MediciDatabase::class.java)
             .allowMainThreadQueries()
@@ -65,6 +69,8 @@ class Bug25FollowUpDraftTest {
 
     @After
     fun tearDown() {
+        createdViewModels.forEach { it.viewModelScope.cancel() }
+        createdViewModels.clear()
         Dispatchers.resetMain()
         database.close()
     }
@@ -73,6 +79,7 @@ class Bug25FollowUpDraftTest {
     fun testHasDraftReflectsSavedFieldsAndClearsOnSaveOrCancel() = runTest {
         val handle = SavedStateHandle()
         val vm = FollowUpViewModel(followUpRepository, reminderScheduler, handle)
+            .also { createdViewModels.add(it) }
 
         assertFalse(vm.uiState.value.hasDraft)
 
@@ -97,6 +104,7 @@ class Bug25FollowUpDraftTest {
         vm.updateDraft(FollowUpDraftField.DOCUMENT_PATHS, listOf("report.jpg"))
 
         val recreatedVm = FollowUpViewModel(followUpRepository, reminderScheduler, handle)
+            .also { createdViewModels.add(it) }
         assertTrue(recreatedVm.uiState.value.hasDraft)
         assertEquals("Thyroid Profile", recreatedVm.uiState.value.draftFollowUp.title)
         assertEquals("10:15", recreatedVm.uiState.value.draftFollowUp.time)
@@ -115,6 +123,7 @@ class Bug25FollowUpDraftTest {
     fun testMidwayCloseShowsDraftCardAndClickRestoresAndCancelClears() {
         val handle = SavedStateHandle()
         val vm = FollowUpViewModel(followUpRepository, reminderScheduler, handle)
+            .also { createdViewModels.add(it) }
 
         composeTestRule.setContent {
             MediciTheme {
@@ -170,6 +179,7 @@ class Bug25FollowUpDraftTest {
     fun testDraftCardResumesAndSaveClearsDraft() {
         val handle = SavedStateHandle()
         val vm = FollowUpViewModel(followUpRepository, reminderScheduler, handle)
+            .also { createdViewModels.add(it) }
 
         // Pre-populate draft (simulating midway exit before returning to screen)
         vm.updateDraft(FollowUpDraftField.TITLE, "ডা. শামীম")
