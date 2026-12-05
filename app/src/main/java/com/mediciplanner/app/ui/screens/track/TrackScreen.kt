@@ -33,6 +33,7 @@ import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Medication
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material3.AlertDialog
@@ -42,11 +43,15 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -80,6 +85,8 @@ import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
 import com.mediciplanner.app.core.util.formatTime
 import com.mediciplanner.app.data.local.entity.DoseSlot
+import com.mediciplanner.app.data.local.entity.FoodRule
+import com.mediciplanner.app.data.local.entity.MedicineType
 import com.mediciplanner.app.data.local.entity.ReminderStatus
 import com.mediciplanner.app.ui.components.EmptyStateIllustrationStyle
 import com.mediciplanner.app.ui.components.EmptyStateView
@@ -87,6 +94,8 @@ import com.mediciplanner.app.ui.components.SlotFilterRow
 import com.mediciplanner.app.ui.screens.home.toBengaliDigits
 import com.mediciplanner.app.ui.screens.patient.ActivePatientLabel
 import com.mediciplanner.app.ui.screens.prescription.getDoseSlotResId
+import com.mediciplanner.app.ui.screens.prescription.getFoodRuleResId
+import com.mediciplanner.app.ui.screens.prescription.getMedicineTypeResId
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -276,6 +285,199 @@ fun TrackScreen(
             onSlotSelected = { trackViewModel.selectSlot(it) },
             modifier = Modifier.fillMaxWidth()
         )
+
+        // Independent multi-filters (Name search, MedicineType, FoodRule)
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(MediciTheme.spacing.small)
+        ) {
+            OutlinedTextField(
+                value = uiState.nameQuery,
+                onValueChange = { trackViewModel.updateNameQuery(it) },
+                singleLine = true,
+                maxLines = 1,
+                shape = RoundedCornerShape(20.dp),
+                placeholder = {
+                    Text(
+                        text = stringResource(R.string.track_name_filter_placeholder),
+                        color = MediciTheme.colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Default.Search,
+                        contentDescription = null,
+                        tint = MediciTheme.colors.textSecondary
+                    )
+                },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = MediciTheme.colors.primary,
+                    unfocusedBorderColor = MediciTheme.colors.outline,
+                    focusedTextColor = MediciTheme.colors.textPrimary,
+                    unfocusedTextColor = MediciTheme.colors.textPrimary,
+                    cursorColor = MediciTheme.colors.primary,
+                    focusedContainerColor = MediciTheme.colors.card,
+                    unfocusedContainerColor = MediciTheme.colors.card
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp)
+                    .testTag("track_name_filter_input")
+            )
+
+            Text(
+                text = stringResource(R.string.track_filter_type_label),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MediciTheme.colors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            LazyRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("track_type_filter_row"),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                items(
+                    items = MedicineType.entries,
+                    key = { it.name }
+                ) { type ->
+                    val isSelected = type in uiState.selectedTypes
+                    FilterChip(
+                        selected = isSelected,
+                        onClick = { trackViewModel.toggleTypeFilter(type) },
+                        label = {
+                            Text(
+                                text = stringResource(getMedicineTypeResId(type)),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        leadingIcon = if (isSelected) {
+                            {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(FilterChipDefaults.IconSize)
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MediciTheme.colors.primary,
+                            selectedLabelColor = MediciTheme.colors.onPrimary,
+                            selectedLeadingIconColor = MediciTheme.colors.onPrimary,
+                            containerColor = MediciTheme.colors.surface,
+                            labelColor = MediciTheme.colors.textPrimary
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = isSelected,
+                            borderColor = MediciTheme.colors.outlineVariant,
+                            selectedBorderColor = MediciTheme.colors.primary
+                        ),
+                        shape = RoundedCornerShape(20.dp),
+                        modifier = Modifier
+                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                            .testTag("track_type_filter_${type.name.lowercase()}")
+                    )
+                }
+            }
+
+            Text(
+                text = stringResource(R.string.track_filter_food_rule_label),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MediciTheme.colors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            LazyRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("track_food_rule_filter_row"),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                items(
+                    items = FoodRule.entries,
+                    key = { it.name }
+                ) { rule ->
+                    val isSelected = rule in uiState.selectedFoodRules
+                    FilterChip(
+                        selected = isSelected,
+                        onClick = { trackViewModel.toggleFoodRuleFilter(rule) },
+                        label = {
+                            Text(
+                                text = stringResource(getFoodRuleResId(rule)),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        leadingIcon = if (isSelected) {
+                            {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(FilterChipDefaults.IconSize)
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MediciTheme.colors.primary,
+                            selectedLabelColor = MediciTheme.colors.onPrimary,
+                            selectedLeadingIconColor = MediciTheme.colors.onPrimary,
+                            containerColor = MediciTheme.colors.surface,
+                            labelColor = MediciTheme.colors.textPrimary
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = isSelected,
+                            borderColor = MediciTheme.colors.outlineVariant,
+                            selectedBorderColor = MediciTheme.colors.primary
+                        ),
+                        shape = RoundedCornerShape(20.dp),
+                        modifier = Modifier
+                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                            .testTag("track_food_rule_filter_${rule.name.lowercase()}")
+                    )
+                }
+            }
+
+            if (uiState.hasActiveFilters) {
+                OutlinedButton(
+                    onClick = { trackViewModel.clearAllFilters() },
+                    shape = RoundedCornerShape(20.dp),
+                    border = BorderStroke(1.dp, MediciTheme.colors.primary),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = MediciTheme.colors.primary
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("track_clear_filters")
+                ) {
+                    Text(
+                        text = stringResource(R.string.track_clear_filters),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
 
         // History Content
         if (uiState.isLoading) {

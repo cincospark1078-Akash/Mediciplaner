@@ -595,6 +595,10 @@
     <!-- Slot Filter Strings -->
     <string name="filter_slot_all">সব</string>
     <string name="filter_slot_empty">এই সময়ের জন্য কোনো ওষুধ নেই</string>
+    <string name="track_filter_type_label">ধরন</string>
+    <string name="track_filter_food_rule_label">খাবারের নিয়ম</string>
+    <string name="track_name_filter_placeholder">ওষুধের নাম খুঁজুন</string>
+    <string name="track_clear_filters">সব মুছুন</string>
 
     <!-- Slot Activation Window -->
     <string name="slot_not_time_yet">সময় হয়নি</string>
