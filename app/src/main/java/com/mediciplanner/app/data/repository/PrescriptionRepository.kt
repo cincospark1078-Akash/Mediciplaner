@@ -145,6 +145,10 @@ class PrescriptionRepository(
         return prescriptionDao.decrementStockForSchedule(doseScheduleId)
     }
 
+    suspend fun restoreStockCapped(medicineId: String, doseAmount: Double): Int? {
+        return prescriptionDao.restoreStockCapped(medicineId, doseAmount)
+    }
+
     /**
      * Saves a full prescription with its medicines and their corresponding dose schedules.
      * Enforces the following business validation rules:

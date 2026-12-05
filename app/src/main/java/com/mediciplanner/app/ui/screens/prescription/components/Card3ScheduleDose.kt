@@ -490,6 +490,19 @@ private fun ScheduleSectionItem(
                                 )
                             }
                         }
+
+                        if (showError && schedule.foodRule == null) {
+                            Text(
+                                text = stringResource(R.string.food_rule_required),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MediciTheme.tokens.warning,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .padding(start = MediciTheme.spacing.extraSmall)
+                                    .testTag("error_food_rule_$slotTag")
+                            )
+                        }
                     }
                 }
             }

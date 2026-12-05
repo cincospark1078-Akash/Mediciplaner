@@ -112,6 +112,7 @@ class PrescriptionHierarchyTest {
         viewModel.toggleSlot(DoseSlot.MORNING)
         viewModel.updateScheduleDoseAmount(DoseSlot.MORNING, "1")
         viewModel.updateScheduleDoseUnit(DoseSlot.MORNING, "pcs")
+        viewModel.updateSlotFoodRule(DoseSlot.MORNING, FoodRule.AFTER)
         viewModel.updateDurationDays("5")
 
         var saved1 = false
@@ -136,6 +137,7 @@ class PrescriptionHierarchyTest {
         viewModel.toggleSlot(DoseSlot.NIGHT)
         viewModel.updateScheduleDoseAmount(DoseSlot.NIGHT, "1")
         viewModel.updateScheduleDoseUnit(DoseSlot.NIGHT, "pcs")
+        viewModel.updateSlotFoodRule(DoseSlot.NIGHT, FoodRule.AFTER)
         viewModel.updateDurationDays("7")
 
         var saved2 = false

@@ -108,6 +108,7 @@ class AsNeededMedicineLogicTest {
         viewModel.toggleSlotAt(idx1, DoseSlot.MORNING)
         viewModel.updateScheduleDoseAmountAt(idx1, DoseSlot.MORNING, "1")
         viewModel.updateScheduleDoseUnitAt(idx1, DoseSlot.MORNING, "pcs")
+        viewModel.updateSlotFoodRuleAt(idx1, DoseSlot.MORNING, FoodRule.AFTER)
         viewModel.updateDurationDaysAt(idx1, "7")
         viewModel.updateStockCountAt(idx1, 14)
 

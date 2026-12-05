@@ -175,6 +175,18 @@ interface PrescriptionDao {
         return decrementStockWithResult(schedule.medicineId, schedule.doseAmount)
     }
 
+    @Transaction
+    suspend fun restoreStockCapped(medicineId: String, doseAmount: Double): Int? {
+        val med = getMedicineById(medicineId) ?: return null
+        if (med.initialStock <= 0) return null
+        val incrementBy = kotlin.math.round(doseAmount).toInt().coerceAtLeast(1)
+        val newStock = minOf(med.initialStock, med.stockCount + incrementBy)
+        if (newStock != med.stockCount) {
+            updateMedicine(med.copy(stockCount = newStock))
+        }
+        return newStock
+    }
+
     companion object {
         const val LOW_STOCK_THRESHOLD = 5
     }

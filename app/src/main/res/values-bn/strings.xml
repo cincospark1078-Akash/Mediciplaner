@@ -632,6 +632,11 @@
 
     <string name="msg_track_missed_taken">মিসড ডোজ গ্রহণ হয়েছে।</string>
     <string name="msg_track_all_missed_taken">সব মিসড ডোজ গ্রহণ হয়েছে।</string>
+    <string name="track_undo_button">ফেরান</string>
+    <string name="track_undo_title">ডোজ ফেরাবেন?</string>
+    <string name="track_undo_message">এই ডোজটি আবার \'নেওয়া হয়নি\' হিসেবে চিহ্নিত হবে।</string>
+    <string name="track_undo_confirm">ফেরান</string>
+    <string name="msg_track_undo_done">ডোজটি ফেরানো হয়েছে।</string>
 
     <!-- Settings & Profile Feedback Messages -->
     <string name="settings_dark_mode_label">ডার্ক মোড</string>
@@ -700,4 +705,5 @@
     <string name="medicine_mode_as_needed">প্রয়োজনে</string>
     <string name="as_needed_info">প্রয়োজন হলে খাবেন। এর জন্য অ্যালার্ম বা ডোজের হিসাব থাকবে না।</string>
     <string name="as_needed_badge">প্রয়োজনে</string>
+    <string name="food_rule_required">খাবারের নিয়ম বাছুন</string>
 </resources>

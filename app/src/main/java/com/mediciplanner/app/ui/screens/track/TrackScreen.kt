@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -28,11 +29,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Medication
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -46,6 +49,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -104,12 +108,13 @@ private fun getSlotEnum(slotName: String): DoseSlot {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TrackScreen(
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    trackViewModelOverride: TrackViewModel? = null
 ) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val app = context.applicationContext as MediciApplication
-    val trackViewModel: TrackViewModel = viewModel(
+    val trackViewModel: TrackViewModel = trackViewModelOverride ?: viewModel(
         factory = TrackViewModelFactory(
             prescriptionRepository = app.prescriptionRepository,
             reminderRepository = app.reminderRepository,
@@ -135,6 +140,8 @@ fun TrackScreen(
     }
 
     var showMissedSheet by remember { mutableStateOf(false) }
+    var pendingUndoDose by remember { mutableStateOf<TrackDoseItem?>(null) }
+    val isSelectedDateToday = selectedDate == LocalDate.now()
 
     val backgroundGradient = Brush.verticalGradient(
         colors = listOf(
@@ -317,7 +324,9 @@ fun TrackScreen(
                         slot = slot,
                         doses = dosesInSlot,
                         is24Hour = uiState.is24Hour,
-                        onMarkTaken = { trackViewModel.markAsTaken(it) }
+                        canUndo = isSelectedDateToday,
+                        onMarkTaken = { trackViewModel.markAsTaken(it) },
+                        onUndoTaken = { pendingUndoDose = it }
                     )
                 }
             }
@@ -337,6 +346,68 @@ fun TrackScreen(
             onMarkAllTaken = {
                 trackViewModel.markAllMissedAsTaken()
                 showMissedSheet = false
+            }
+        )
+    }
+
+    val doseToUndo = pendingUndoDose
+    if (doseToUndo != null) {
+        AlertDialog(
+            onDismissRequest = { pendingUndoDose = null },
+            shape = RoundedCornerShape(20.dp),
+            containerColor = MediciTheme.colors.card,
+            title = {
+                Text(
+                    text = stringResource(R.string.track_undo_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MediciTheme.colors.textPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(R.string.track_undo_message),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MediciTheme.colors.textSecondary,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingUndoDose = null
+                        trackViewModel.undoTaken(doseToUndo)
+                    },
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .testTag("track_undo_confirm")
+                ) {
+                    Text(
+                        text = stringResource(R.string.track_undo_confirm),
+                        color = MediciTheme.colors.warning,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { pendingUndoDose = null },
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .testTag("track_undo_cancel")
+                ) {
+                    Text(
+                        text = stringResource(R.string.prescription_cancel),
+                        color = MediciTheme.colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         )
     }
@@ -584,7 +655,9 @@ private fun SlotGroupSection(
     slot: DoseSlot,
     doses: List<TrackDoseItem>,
     is24Hour: Boolean = false,
+    canUndo: Boolean = false,
     onMarkTaken: (TrackDoseItem) -> Unit,
+    onUndoTaken: (TrackDoseItem) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val slotTitle = stringResource(getDoseSlotResId(slot))
@@ -632,7 +705,9 @@ private fun SlotGroupSection(
                 MedicineCard(
                     doseItem = doseItem,
                     is24Hour = is24Hour,
-                    onMarkTaken = { onMarkTaken(doseItem) }
+                    canUndo = canUndo,
+                    onMarkTaken = { onMarkTaken(doseItem) },
+                    onUndoTaken = { onUndoTaken(doseItem) }
                 )
             }
         }
@@ -643,13 +718,17 @@ private fun SlotGroupSection(
 private fun MedicineCard(
     doseItem: TrackDoseItem,
     is24Hour: Boolean = false,
+    canUndo: Boolean = false,
     onMarkTaken: () -> Unit,
+    onUndoTaken: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     HistoryDoseCard(
         doseItem = doseItem,
         is24Hour = is24Hour,
+        canUndo = canUndo,
         onMarkTaken = onMarkTaken,
+        onUndoTaken = onUndoTaken,
         modifier = modifier
     )
 }
@@ -664,7 +743,9 @@ private fun MedicineCard(
 private fun HistoryDoseCard(
     doseItem: TrackDoseItem,
     is24Hour: Boolean = false,
+    canUndo: Boolean = false,
     onMarkTaken: () -> Unit,
+    onUndoTaken: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val isTaken = doseItem.status == ReminderStatus.TAKEN
@@ -762,26 +843,64 @@ private fun HistoryDoseCard(
             when {
                 isTaken -> {
                     val formattedTime = formatBengaliTime(doseItem.takenAt, is24Hour)
-                    Box(
-                        modifier = Modifier
-                            .background(
-                                color = mintGreen.copy(alpha = 0.15f),
-                                shape = CircleShape
-                            )
-                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                    Column(
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Text(
-                            text = if (formattedTime.isNotBlank()) {
-                                stringResource(R.string.status_taken_time, formattedTime)
-                            } else {
-                                stringResource(R.string.status_taken_label)
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = mintGreen,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Box(
+                            modifier = Modifier
+                                .background(
+                                    color = mintGreen.copy(alpha = 0.15f),
+                                    shape = CircleShape
+                                )
+                                .padding(horizontal = 10.dp, vertical = 5.dp)
+                        ) {
+                            Text(
+                                text = if (formattedTime.isNotBlank()) {
+                                    stringResource(R.string.status_taken_time, formattedTime)
+                                } else {
+                                    stringResource(R.string.status_taken_label)
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = mintGreen,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+
+                        if (canUndo && doseItem.reminderId != null) {
+                            val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+                            OutlinedButton(
+                                onClick = {
+                                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                    onUndoTaken()
+                                },
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    contentColor = softAmber
+                                ),
+                                border = BorderStroke(1.dp, softAmber),
+                                shape = RoundedCornerShape(20.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                modifier = Modifier
+                                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                    .testTag("track_undo_${doseItem.schedule.id}")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.Undo,
+                                    contentDescription = stringResource(R.string.track_undo_button),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = stringResource(R.string.track_undo_button),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
                     }
                 }
                 isMissed -> {

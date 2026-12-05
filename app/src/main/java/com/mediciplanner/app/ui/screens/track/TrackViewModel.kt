@@ -300,6 +300,58 @@ class TrackViewModel(
         }
     }
 
+    fun undoTaken(doseItem: TrackDoseItem) {
+        val today = LocalDate.now()
+        if (_selectedDate.value != today) return
+        if (doseItem.status != ReminderStatus.TAKEN) return
+        val reminderId = doseItem.reminderId ?: return
+
+        viewModelScope.launch {
+            val reminder = reminderRepository.getReminderById(reminderId) ?: return@launch
+            if (reminder.status != ReminderStatus.TAKEN) return@launch
+            val todayIso = today.format(DateTimeFormatter.ISO_LOCAL_DATE)
+            if (!reminder.scheduledAt.startsWith(todayIso)) return@launch
+
+            reminderRepository.updateReminderStatus(
+                id = reminderId,
+                status = ReminderStatus.PENDING,
+                takenAt = null
+            )
+
+            prescriptionRepository.restoreStockCapped(
+                medicineId = doseItem.medicine.id,
+                doseAmount = doseItem.schedule.doseAmount
+            )
+
+            val normalizedScheduledAt = reminder.scheduledAt.trim().replace(" ", "T")
+            val scheduledDateTime = try {
+                when {
+                    normalizedScheduledAt.length == 16 ->
+                        LocalDateTime.parse(normalizedScheduledAt, DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm"))
+                    normalizedScheduledAt.length == 19 ->
+                        LocalDateTime.parse(normalizedScheduledAt, DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss"))
+                    else -> LocalDateTime.parse(normalizedScheduledAt, DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+                }
+            } catch (_: Exception) {
+                try {
+                    LocalDateTime.parse("${todayIso}T${doseItem.schedule.time}:00")
+                } catch (_: Exception) {
+                    null
+                }
+            }
+
+            if (scheduledDateTime != null && scheduledDateTime.isAfter(LocalDateTime.now())) {
+                val updatedReminder = reminder.copy(
+                    status = ReminderStatus.PENDING,
+                    takenAt = null
+                )
+                reminderScheduler?.scheduleReminder(updatedReminder, doseItem.medicine.name)
+            }
+
+            _toastMessage.value = TrackToastMessage(messageResId = R.string.msg_track_undo_done)
+        }
+    }
+
     fun markAllMissedAsTaken() {
         viewModelScope.launch {
             val currentState = uiState.value

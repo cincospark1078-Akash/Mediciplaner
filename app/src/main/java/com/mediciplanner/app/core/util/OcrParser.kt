@@ -302,7 +302,7 @@ object OcrParser {
         val finalName = if (cleanName.isNotBlank()) cleanName else rawName
         val doseUnit = UnitHelper.getDoseUnitsForType(inferredType).firstOrNull() ?: "টি"
         val resolvedFoodRule = parsed.foodRule ?: FoodRule.AFTER
-        val schedules = parseSchedules(parsed.dose, doseUnit, resolvedFoodRule)
+        val schedules = parseSchedules(parsed.dose, doseUnit, parsed.foodRule)
         val durationDays = parseDurationDays(parsed.duration)
 
         return DraftMedicine(
@@ -373,7 +373,7 @@ object OcrParser {
     private fun parseSchedules(
         dosePattern: String?,
         doseUnit: String,
-        foodRule: FoodRule
+        foodRule: FoodRule?
     ): List<DraftSchedule> {
         val parsedDoses = parseDosePattern(dosePattern)
         if (parsedDoses.isEmpty()) return emptyList()

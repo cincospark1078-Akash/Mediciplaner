@@ -582,7 +582,11 @@ class AddPrescriptionListScreenTest {
         composeTestRule.onNodeWithTag("medicine_form_0_name_input").performScrollTo().performTextInput("Napa Extra")
         composeTestRule.onNodeWithTag("medicine_form_0_type_chip_tablet").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_morning").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_morning").performScrollTo().performTextInput("1")
+        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_morning_after").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_night").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_night").performScrollTo().performTextInput("1")
+        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_night_after").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("medicine_form_0_duration_input").performScrollTo().performTextInput("3")
         composeTestRule.waitForIdle()
 
@@ -698,6 +702,8 @@ class AddPrescriptionListScreenTest {
         // Card 0 is auto-expanded on edit load; add NIGHT slot & change duration to 3
         composeTestRule.onNodeWithTag("medicine_form_card_content_0").assertIsDisplayed()
         composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_night").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_night").performScrollTo().performTextInput("1")
+        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_night_after").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("medicine_form_0_duration_input").performScrollTo().performTextClearance()
         composeTestRule.onNodeWithTag("medicine_form_0_duration_input").performTextInput("3")
         composeTestRule.waitForIdle()

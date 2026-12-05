@@ -55,10 +55,10 @@ enum class PrescriptionSaveType {
 data class DraftSchedule(
     val slot: DoseSlot,
     val time: String = "08:00",
-    val doseAmount: String = "1",
+    val doseAmount: String = "",
     val doseUnit: String = "",
     val isExpanded: Boolean = true,
-    val foodRule: FoodRule = FoodRule.AFTER,
+    val foodRule: FoodRule? = null,
     val id: String = UUID.randomUUID().toString()
 ) {
     val parsedDoseAmount: Double?
@@ -268,8 +268,8 @@ fun hasPrescriptionChanged(
             if (os.time.trim() != ds.time.trim()) return true
 
             val osAmt = os.doseAmount
-            val dsAmt = DoseAmountHelper.parseDoseAmount(ds.doseAmount) ?: 1.0
-            if (abs(osAmt - dsAmt) > 1e-6) return true
+            val dsAmt = DoseAmountHelper.parseDoseAmount(ds.doseAmount)
+            if (dsAmt == null || abs(osAmt - dsAmt) > 1e-6) return true
 
             if (os.doseUnit.trim() != ds.doseUnit.trim()) return true
             if ((os.foodRuleOverride ?: os.foodRule) != ds.foodRule) return true
@@ -413,7 +413,9 @@ class PrescriptionCarouselViewModel(
         if (med.isAsNeeded) return true
         val schedules = med.schedules
         return schedules.isNotEmpty() && schedules.all {
-            DoseAmountHelper.parseDoseAmount(it.doseAmount) != null && it.doseUnit.isNotBlank()
+            DoseAmountHelper.parseDoseAmount(it.doseAmount) != null &&
+                it.doseUnit.isNotBlank() &&
+                it.foodRule != null
         }
     }
 
@@ -433,7 +435,9 @@ class PrescriptionCarouselViewModel(
             if (med.isAsNeeded) return true
             return med.schedules.isNotEmpty() &&
                     med.schedules.all {
-                        DoseAmountHelper.parseDoseAmount(it.doseAmount) != null && it.doseUnit.isNotBlank()
+                        DoseAmountHelper.parseDoseAmount(it.doseAmount) != null &&
+                            it.doseUnit.isNotBlank() &&
+                            it.foodRule != null
                     }
         }
 
@@ -493,6 +497,10 @@ class PrescriptionCarouselViewModel(
                     }
                     if (med.schedules.any { it.doseUnit.isBlank() }) {
                         _errorMessage.value = "অনুগ্রহ করে ডোজের একক সিলেক্ট করুন"
+                        return false
+                    }
+                    if (med.schedules.any { it.foodRule == null }) {
+                        _errorMessage.value = "খাবারের নিয়ম বাছুন"
                         return false
                     }
                 }
@@ -840,10 +848,8 @@ class PrescriptionCarouselViewModel(
                 current.schedules + DraftSchedule(
                     slot = slot,
                     time = defaultTime,
-                    doseAmount = "1",
                     doseUnit = defaultUnit,
-                    isExpanded = true,
-                    foodRule = FoodRule.AFTER
+                    isExpanded = true
                 )
             }
             current.copy(schedules = updatedSchedules)
@@ -890,6 +896,8 @@ class PrescriptionCarouselViewModel(
     }
 
     fun updateSlotFoodRule(slotId: String, rule: FoodRule) {
+        _errorMessage.value = null
+        _saveError.value = null
         _draftMedicine.update { current ->
             val updated = current.schedules.map {
                 if (it.id == slotId) it.copy(foodRule = rule) else it
@@ -899,6 +907,8 @@ class PrescriptionCarouselViewModel(
     }
 
     fun updateSlotFoodRule(slot: DoseSlot, rule: FoodRule) {
+        _errorMessage.value = null
+        _saveError.value = null
         _draftMedicine.update { current ->
             val updated = current.schedules.map {
                 if (it.slot == slot) it.copy(foodRule = rule) else it
@@ -1117,10 +1127,8 @@ class PrescriptionCarouselViewModel(
                 current.schedules + DraftSchedule(
                     slot = slot,
                     time = defaultTime,
-                    doseAmount = "1",
                     doseUnit = defaultUnit,
-                    isExpanded = true,
-                    foodRule = FoodRule.AFTER
+                    isExpanded = true
                 )
             }
             current.copy(schedules = updatedSchedules)
@@ -1310,6 +1318,30 @@ class PrescriptionCarouselViewModel(
                     return@launch
                 }
 
+                if (!currentMed.isAsNeeded &&
+                    currentMed.name.isNotBlank() &&
+                    currentMed.schedules.isNotEmpty() &&
+                    currentMed.schedules.any { it.doseUnit.isBlank() }
+                ) {
+                    val msg = "অনুগ্রহ করে ডোজের একক সিলেক্ট করুন"
+                    _errorMessage.value = msg
+                    _saveError.value = msg
+                    _isSaving.value = false
+                    return@launch
+                }
+
+                if (!currentMed.isAsNeeded &&
+                    currentMed.name.isNotBlank() &&
+                    currentMed.schedules.isNotEmpty() &&
+                    currentMed.schedules.any { it.foodRule == null }
+                ) {
+                    val msg = "খাবারের নিয়ম বাছুন"
+                    _errorMessage.value = msg
+                    _saveError.value = msg
+                    _isSaving.value = false
+                    return@launch
+                }
+
                 if (allMedicines.isEmpty()) {
                     val msg = when {
                         currentMed.name.isBlank() -> "কমপক্ষে একটি ওষুধ যোগ করা আবশ্যক"
@@ -1372,6 +1404,13 @@ class PrescriptionCarouselViewModel(
                         }
                         if (med.schedules.any { it.doseUnit.isBlank() }) {
                             val msg = "অনুগ্রহ করে ডোজের একক সিলেক্ট করুন"
+                            _errorMessage.value = msg
+                            _saveError.value = msg
+                            _isSaving.value = false
+                            return@launch
+                        }
+                        if (med.schedules.any { it.foodRule == null }) {
+                            val msg = "খাবারের নিয়ম বাছুন"
                             _errorMessage.value = msg
                             _saveError.value = msg
                             _isSaving.value = false
@@ -1531,7 +1570,7 @@ class PrescriptionCarouselViewModel(
                                 doseAmount = DoseAmountHelper.parseDoseAmount(sched.doseAmount) ?: 1.0,
                                 doseUnit = sched.doseUnit.trim(),
                                 foodRuleOverride = null,
-                                foodRule = sched.foodRule
+                                foodRule = sched.foodRule ?: draftMed.foodRule
                             )
                             scheduleEntities.add(schedEntity)
                         }
@@ -1993,7 +2032,8 @@ class PrescriptionCarouselViewModel(
                         time = "08:00",
                         doseAmount = "1",
                         doseUnit = defaultDoseUnit,
-                        isExpanded = true
+                        isExpanded = true,
+                        foodRule = medicine.foodRule
                     )
                 )
             },

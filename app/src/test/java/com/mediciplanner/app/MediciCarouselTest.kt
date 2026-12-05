@@ -106,6 +106,7 @@ class MediciCarouselTest {
         viewModel.toggleSlot(DoseSlot.MORNING)
         viewModel.updateScheduleDoseAmount(DoseSlot.MORNING, "1")
         viewModel.updateScheduleDoseUnit(DoseSlot.MORNING, "pcs")
+        viewModel.updateSlotFoodRule(DoseSlot.MORNING, FoodRule.AFTER)
         viewModel.updateDurationDays("7")
 
         var navigatedToCard2 = false
@@ -220,6 +221,7 @@ class MediciCarouselTest {
         assertFalse("Card 3 should be invalid if amount is empty", viewModel.isCard3Valid())
         viewModel.updateScheduleDoseAmount(DoseSlot.NIGHT, "2")
         viewModel.updateScheduleDoseUnit(DoseSlot.NIGHT, "pcs")
+        viewModel.updateSlotFoodRule(DoseSlot.NIGHT, FoodRule.AFTER)
         assertTrue("Card 3 should be valid when slot has dose and unit", viewModel.isCard3Valid())
     }
 
@@ -241,6 +243,7 @@ class MediciCarouselTest {
         viewModel.toggleSlot(DoseSlot.MORNING)
         viewModel.updateScheduleDoseAmount(DoseSlot.MORNING, "1")
         viewModel.updateScheduleDoseUnit(DoseSlot.MORNING, "pcs")
+        viewModel.updateSlotFoodRule(DoseSlot.MORNING, FoodRule.AFTER)
 
         var saved = false
         val job = viewModel.reviewAndSave(onSuccess = { saved = true })
@@ -265,6 +268,7 @@ class MediciCarouselTest {
         viewModel.updateScheduleDoseAmount(DoseSlot.MORNING, "1")
         // "টি" unit used for Tablet
         viewModel.updateScheduleDoseUnit(DoseSlot.MORNING, "টি")
+        viewModel.updateSlotFoodRule(DoseSlot.MORNING, FoodRule.AFTER)
 
         var saved = false
         val job = viewModel.reviewAndSave(onSuccess = { saved = true })
@@ -310,11 +314,12 @@ class MediciCarouselTest {
         viewModel.updateScheduleDoseUnit(DoseSlot.MORNING, "")
         assertFalse(viewModel.isNextEnabled)
 
-        // Fill dose amount and unit
+        // Fill dose amount, unit and food rule
         viewModel.updateScheduleDoseAmount(DoseSlot.MORNING, "500")
         viewModel.updateScheduleDoseUnit(DoseSlot.MORNING, "pcs")
+        viewModel.updateSlotFoodRule(DoseSlot.MORNING, FoodRule.AFTER)
 
-        // Now all required fields (Name, Type, Dose slot, amount, unit) are filled
+        // Now all required fields (Name, Type, Dose slot, amount, unit, food rule) are filled
         assertTrue(viewModel.isNextEnabled)
     }
 
@@ -367,8 +372,9 @@ class MediciCarouselTest {
         assertFalse(viewModel.validateCard(2))
         assertEquals("অনুগ্রহ করে সেবনের সময় সিলেক্ট করুন", viewModel.errorMessage.value)
 
-        // Select slot -> slot created with default doseAmount "1" and doseUnit "pcs"
+        // Select slot and set food rule
         viewModel.toggleSlot(DoseSlot.MORNING)
+        viewModel.updateSlotFoodRule(DoseSlot.MORNING, FoodRule.AFTER)
         assertNull(viewModel.errorMessage.value)
 
         // Empty dose amount
@@ -417,6 +423,7 @@ class MediciCarouselTest {
         viewModel.toggleSlot(DoseSlot.MORNING)
         viewModel.updateScheduleDoseAmount(DoseSlot.MORNING, "1")
         viewModel.updateScheduleDoseUnit(DoseSlot.MORNING, "pcs")
+        viewModel.updateSlotFoodRule(DoseSlot.MORNING, FoodRule.AFTER)
 
         // Duration is empty
         viewModel.updateDurationDays("")
@@ -624,6 +631,7 @@ class MediciCarouselTest {
         viewModel.toggleSlot(DoseSlot.MORNING)
         viewModel.updateScheduleDoseAmount(DoseSlot.MORNING, "12")
         viewModel.updateScheduleDoseUnit(DoseSlot.MORNING, "unit")
+        viewModel.updateSlotFoodRule(DoseSlot.MORNING, FoodRule.AFTER)
 
         // Start Date = Nov 9, Duration = 10 days, Interval = 2 days
         viewModel.updateDurationDays("10")
@@ -663,6 +671,12 @@ class MediciCarouselTest {
         viewModel.toggleSlot(DoseSlot.MORNING)
         viewModel.toggleSlot(DoseSlot.NOON)
         viewModel.toggleSlot(DoseSlot.NIGHT)
+        viewModel.updateScheduleDoseAmount(DoseSlot.MORNING, "1")
+        viewModel.updateScheduleDoseAmount(DoseSlot.NOON, "1")
+        viewModel.updateScheduleDoseAmount(DoseSlot.NIGHT, "1")
+        viewModel.updateSlotFoodRule(DoseSlot.MORNING, FoodRule.AFTER)
+        viewModel.updateSlotFoodRule(DoseSlot.NOON, FoodRule.AFTER)
+        viewModel.updateSlotFoodRule(DoseSlot.NIGHT, FoodRule.AFTER)
 
         val schedules = viewModel.draftMedicine.value.schedules
         val morningId = schedules.first { it.slot == DoseSlot.MORNING }.id
@@ -871,6 +885,8 @@ class MediciCarouselTest {
         viewModel.updateMedicineType(MedicineType.TABLET)
         viewModel.toggleSlot(DoseSlot.MORNING)
         viewModel.toggleSlot(DoseSlot.NIGHT)
+        viewModel.updateSlotFoodRule(DoseSlot.MORNING, FoodRule.AFTER)
+        viewModel.updateSlotFoodRule(DoseSlot.NIGHT, FoodRule.AFTER)
 
         composeTestRule.setContent {
             MediciTheme {
@@ -922,6 +938,7 @@ class MediciCarouselTest {
         viewModel.toggleSlot(DoseSlot.MORNING)
         viewModel.updateScheduleDoseAmount(DoseSlot.MORNING, "1")
         viewModel.updateScheduleDoseUnit(DoseSlot.MORNING, "টি")
+        viewModel.updateSlotFoodRule(DoseSlot.MORNING, FoodRule.AFTER)
         viewModel.updateDurationDays("7")
 
         composeTestRule.setContent {
@@ -1119,6 +1136,7 @@ class MediciCarouselTest {
         viewModel.toggleSlot(DoseSlot.MORNING)
         viewModel.updateScheduleDoseAmount(DoseSlot.MORNING, "1")
         viewModel.updateScheduleDoseUnit(DoseSlot.MORNING, "টি")
+        viewModel.updateSlotFoodRule(DoseSlot.MORNING, FoodRule.AFTER)
         viewModel.updateDurationDays("5")
 
         var newSaved = false
@@ -1174,6 +1192,7 @@ class MediciCarouselTest {
         viewModel.toggleSlot(DoseSlot.NIGHT)
         viewModel.updateScheduleDoseAmount(DoseSlot.NIGHT, "1")
         viewModel.updateScheduleDoseUnit(DoseSlot.NIGHT, "টি")
+        viewModel.updateSlotFoodRule(DoseSlot.NIGHT, FoodRule.AFTER)
         viewModel.updateDurationDays("3")
 
         var secondNewSaved = false
@@ -1218,6 +1237,7 @@ class MediciCarouselTest {
         viewModel.updateMedicineType(MedicineType.TABLET)
         viewModel.toggleSlot(DoseSlot.MORNING)
         viewModel.updateScheduleDoseUnit(DoseSlot.MORNING, "টি")
+        viewModel.updateSlotFoodRule(DoseSlot.MORNING, FoodRule.AFTER)
         viewModel.updateDurationDays("6")
 
         composeTestRule.setContent {

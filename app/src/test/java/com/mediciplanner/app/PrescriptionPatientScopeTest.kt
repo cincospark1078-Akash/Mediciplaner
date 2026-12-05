@@ -7,6 +7,7 @@ import com.mediciplanner.app.data.local.MediciDatabase
 import com.mediciplanner.app.data.local.dao.PatientDao
 import com.mediciplanner.app.data.local.dao.PrescriptionDao
 import com.mediciplanner.app.data.local.entity.DoseSlot
+import com.mediciplanner.app.data.local.entity.FoodRule
 import com.mediciplanner.app.data.local.entity.MedicineType
 import com.mediciplanner.app.data.local.entity.PatientEntity
 import com.mediciplanner.app.data.repository.ActivePatientRepository
@@ -78,6 +79,7 @@ class PrescriptionPatientScopeTest {
         viewModel.toggleSlot(DoseSlot.MORNING)
         viewModel.updateScheduleDoseAmount(DoseSlot.MORNING, "1")
         viewModel.updateScheduleDoseUnit(DoseSlot.MORNING, "pcs")
+        viewModel.updateSlotFoodRule(DoseSlot.MORNING, FoodRule.AFTER)
         viewModel.updateDurationDays("7")
     }
 

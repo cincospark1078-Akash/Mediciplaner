@@ -122,7 +122,8 @@ class Bug19Part2NoChangeTest {
             slot = sched.slot,
             time = sched.time,
             doseAmount = sched.doseAmount.toString().removeSuffix(".0"),
-            doseUnit = sched.doseUnit
+            doseUnit = sched.doseUnit,
+            foodRule = sched.foodRuleOverride ?: sched.foodRule
         )
         val draftMed = DraftMedicine(
             name = med.name,

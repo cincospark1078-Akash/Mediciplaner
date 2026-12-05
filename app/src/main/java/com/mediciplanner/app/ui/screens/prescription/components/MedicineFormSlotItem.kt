@@ -81,6 +81,7 @@ fun MedicineFormSlotItem(
     val isAmountInvalid = !isAmountEmpty && DoseAmountHelper.parseDoseAmount(schedule.doseAmount) == null
     val hasAmountError = showError && (isAmountEmpty || isAmountInvalid)
     val isUnitEmpty = showError && schedule.doseUnit.isBlank()
+    val isFoodRuleMissing = showError && schedule.foodRule == null
     val fieldShape = RoundedCornerShape(16.dp)
 
     Surface(
@@ -401,6 +402,18 @@ fun MedicineFormSlotItem(
                         modifier = Modifier.testTag("medicine_form_${medicineIndex}_food_rule_${slotTag}_${rule.name.lowercase()}")
                     )
                 }
+            }
+
+            if (isFoodRuleMissing) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = stringResource(R.string.food_rule_required),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MediciTheme.colors.warning,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("medicine_form_${medicineIndex}_error_food_rule_$slotTag")
+                )
             }
         }
     }
