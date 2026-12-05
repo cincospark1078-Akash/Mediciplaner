@@ -1,6 +1,8 @@
 package com.mediciplanner.app
 
 import android.content.Context
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.mediciplanner.app.data.local.MediciDatabase
@@ -22,6 +24,8 @@ import com.mediciplanner.app.ui.screens.home.HomeViewModel
 import com.mediciplanner.app.ui.screens.track.TrackViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -58,10 +62,12 @@ class PatientScopedHomeTrackTest {
     private lateinit var reminderRepository: ReminderRepository
     private lateinit var themePreferences: ThemePreferences
     private lateinit var activePatientRepository: ActivePatientRepository
+    private val createdViewModels = mutableListOf<ViewModel>()
 
     @Before
     fun setUp() = runBlocking {
         Dispatchers.setMain(UnconfinedTestDispatcher())
+        createdViewModels.clear()
         context = ApplicationProvider.getApplicationContext()
         database = Room.inMemoryDatabaseBuilder(context, MediciDatabase::class.java)
             .allowMainThreadQueries()
@@ -78,6 +84,11 @@ class PatientScopedHomeTrackTest {
 
     @After
     fun tearDown() = runBlocking {
+        createdViewModels.forEach { vm ->
+            vm.viewModelScope.cancel()
+            vm.viewModelScope.coroutineContext[Job]?.join()
+        }
+        createdViewModels.clear()
         activePatientRepository.clearStoredActivePatient()
         Dispatchers.resetMain()
         database.close()
@@ -149,7 +160,7 @@ class PatientScopedHomeTrackTest {
             reminderRepository = reminderRepository,
             themePreferences = themePreferences,
             activePatientRepository = activePatientRepository
-        )
+        ).also { createdViewModels.add(it) }
 
         val state = homeViewModel.uiState.first { ui ->
             !ui.isLoading && ui.todayScheduleInfoList.map { it.medicine.name } == listOf("নাপা")
@@ -178,7 +189,7 @@ class PatientScopedHomeTrackTest {
             reminderRepository = reminderRepository,
             themePreferences = themePreferences,
             activePatientRepository = activePatientRepository
-        )
+        ).also { createdViewModels.add(it) }
 
         val emissions = mutableListOf<List<String>>()
         val collectorJob = launch {
@@ -223,7 +234,7 @@ class PatientScopedHomeTrackTest {
             reminderRepository = reminderRepository,
             themePreferences = themePreferences,
             activePatientRepository = activePatientRepository
-        )
+        ).also { createdViewModels.add(it) }
         trackViewModel.selectDate(targetDate)
 
         val emissions = mutableListOf<List<String>>()
@@ -266,12 +277,12 @@ class PatientScopedHomeTrackTest {
             prescriptionRepository = prescriptionRepository,
             reminderRepository = reminderRepository,
             themePreferences = themePreferences
-        )
+        ).also { createdViewModels.add(it) }
         val trackViewModel = TrackViewModel(
             prescriptionRepository = prescriptionRepository,
             reminderRepository = reminderRepository,
             themePreferences = themePreferences
-        )
+        ).also { createdViewModels.add(it) }
         trackViewModel.selectDate(today)
 
         val homeState = homeViewModel.uiState.first { ui ->
