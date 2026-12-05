@@ -1673,6 +1673,11 @@ class PrescriptionCarouselViewModel(
                 _isSaving.value = false
                 onSuccessWithType?.invoke(completedSaveType)
                 onSuccess()
+            } catch (e: IllegalArgumentException) {
+                val genericError = "ডাটাবেজ সংরক্ষণে ত্রুটি হয়েছে"
+                _errorMessage.value = genericError
+                _saveError.value = genericError
+                _isSaving.value = false
             } catch (e: Exception) {
                 val detail = e.localizedMessage?.takeIf { it.isNotBlank() } ?: "ডাটাবেজ সংরক্ষণে ত্রুটি হয়েছে"
                 _errorMessage.value = detail
