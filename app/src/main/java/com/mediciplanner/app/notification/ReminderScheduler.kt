@@ -205,113 +205,133 @@ class ReminderScheduler(
 
     fun scheduleSlotGroupAlarm(context: Context, patientId: Long?, date: String, slot: DoseSlot) {
         runBlocking(Dispatchers.IO) {
-            val db = databaseOverride ?: MediciDatabase.getDatabase(context)
-            val reminderDao = db.reminderDao()
-            val slotReminderStateDao = db.slotReminderStateDao()
+            scheduleSlotGroupAlarmSuspend(context, patientId, date, slot)
+        }
+    }
 
-            val pendingCount = reminderDao.countPendingInSlot(patientId, date, slot)
-            if (pendingCount <= 0) {
+    suspend fun scheduleSlotGroupAlarmSuspend(
+        context: Context = this.context,
+        patientId: Long?,
+        date: String,
+        slot: DoseSlot
+    ) {
+        val db = databaseOverride ?: MediciDatabase.getDatabase(context)
+        val reminderDao = db.reminderDao()
+        val slotReminderStateDao = db.slotReminderStateDao()
+
+        if (patientId != null && db.patientDao().isPatientArchived(patientId) == true) {
+            slotReminderStateDao.deleteByPatientDateSlot(patientId, date, slot)
+            cancelSlotGroupAlarm(context, patientId, date, slot)
+            return
+        }
+
+        val pendingCount = reminderDao.countPendingInSlot(patientId, date, slot)
+        if (pendingCount <= 0) {
+            slotReminderStateDao.deleteByPatientDateSlot(patientId, date, slot)
+            cancelSlotGroupAlarm(context, patientId, date, slot)
+            return
+        }
+
+        val nextSlots = nextSlotsAfter(slot)
+        val boundaryRawTime = if (nextSlots.isEmpty()) {
+            null
+        } else {
+            reminderDao.earliestScheduledAtForSlots(patientId, date, nextSlots)
+        }
+        val boundaryTime = boundaryRawTime
+            ?.let { SlotActivationHelper.parseScheduledTime(it) }
+            ?.let { LocalDateTime.of(LocalDate.parse(date), it) }
+
+        val now = LocalDateTime.now()
+        val decision = decideNextRepeat(pendingCount, now, boundaryTime)
+
+        when (decision) {
+            is SlotRepeatDecision.StopRepeating -> {
                 slotReminderStateDao.deleteByPatientDateSlot(patientId, date, slot)
                 cancelSlotGroupAlarm(context, patientId, date, slot)
-                return@runBlocking
             }
+            is SlotRepeatDecision.RepeatAt -> {
+                val triggerTime = decision.time.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                val state = slotReminderStateDao.getByPatientDateSlot(patientId, date, slot)
+                val newState = SlotReminderState(
+                    id = state?.id ?: 0,
+                    patientId = patientId,
+                    date = date,
+                    slot = slot,
+                    repeatCount = (state?.repeatCount ?: 0) + 1,
+                    nextRepeatAt = triggerTime,
+                    lastNotifiedAt = System.currentTimeMillis()
+                )
+                slotReminderStateDao.insertOrUpdate(newState)
 
-            val nextSlots = nextSlotsAfter(slot)
-            val boundaryRawTime = if (nextSlots.isEmpty()) {
-                null
-            } else {
-                reminderDao.earliestScheduledAtForSlots(patientId, date, nextSlots)
-            }
-            val boundaryTime = boundaryRawTime
-                ?.let { SlotActivationHelper.parseScheduledTime(it) }
-                ?.let { LocalDateTime.of(LocalDate.parse(date), it) }
-
-            val now = LocalDateTime.now()
-            val decision = decideNextRepeat(pendingCount, now, boundaryTime)
-
-            when (decision) {
-                is SlotRepeatDecision.StopRepeating -> {
-                    slotReminderStateDao.deleteByPatientDateSlot(patientId, date, slot)
-                    cancelSlotGroupAlarm(context, patientId, date, slot)
-                }
-                is SlotRepeatDecision.RepeatAt -> {
-                    val triggerTime = decision.time.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-                    val state = slotReminderStateDao.getByPatientDateSlot(patientId, date, slot)
-                    val newState = SlotReminderState(
-                        id = state?.id ?: 0,
-                        patientId = patientId,
-                        date = date,
-                        slot = slot,
-                        repeatCount = (state?.repeatCount ?: 0) + 1,
-                        nextRepeatAt = triggerTime,
-                        lastNotifiedAt = System.currentTimeMillis()
-                    )
-                    slotReminderStateDao.insertOrUpdate(newState)
-
-                    val intent = Intent(context, ReminderReceiver::class.java).apply {
-                        action = ReminderConstants.ACTION_FIRE_SLOT_GROUP_REMINDER
-                        if (patientId != null) {
-                            putExtra(ReminderConstants.EXTRA_PATIENT_ID, patientId)
-                        }
-                        putExtra(ReminderConstants.EXTRA_DATE, date)
-                        putExtra(ReminderConstants.EXTRA_SLOT, slot.name)
-                        putExtra(ReminderConstants.EXTRA_NOTIFICATION_TYPE, ReminderConstants.TYPE_SLOT_GROUP)
+                val intent = Intent(context, ReminderReceiver::class.java).apply {
+                    action = ReminderConstants.ACTION_FIRE_SLOT_GROUP_REMINDER
+                    if (patientId != null) {
+                        putExtra(ReminderConstants.EXTRA_PATIENT_ID, patientId)
                     }
+                    putExtra(ReminderConstants.EXTRA_DATE, date)
+                    putExtra(ReminderConstants.EXTRA_SLOT, slot.name)
+                    putExtra(ReminderConstants.EXTRA_NOTIFICATION_TYPE, ReminderConstants.TYPE_SLOT_GROUP)
+                }
 
-                    val pendingIntent = PendingIntent.getBroadcast(
-                        context,
-                        slotGroupRequestCode(patientId, date, slot),
-                        intent,
-                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                    )
+                val pendingIntent = PendingIntent.getBroadcast(
+                    context,
+                    slotGroupRequestCode(patientId, date, slot),
+                    intent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
 
-                    try {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            if (alarmManager.canScheduleExactAlarms()) {
-                                alarmManager.setExactAndAllowWhileIdle(
-                                    AlarmManager.RTC_WAKEUP,
-                                    triggerTime,
-                                    pendingIntent
-                                )
-                            } else {
-                                alarmManager.setAndAllowWhileIdle(
-                                    AlarmManager.RTC_WAKEUP,
-                                    triggerTime,
-                                    pendingIntent
-                                )
-                            }
-                        } else {
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        if (alarmManager.canScheduleExactAlarms()) {
                             alarmManager.setExactAndAllowWhileIdle(
                                 AlarmManager.RTC_WAKEUP,
                                 triggerTime,
                                 pendingIntent
                             )
-                        }
-                        Log.d(
-                            "ReminderScheduler",
-                            "Scheduled slot-group alarm for patient=$patientId date=$date slot=${slot.name} at $triggerTime (repeatCount=${newState.repeatCount})"
-                        )
-                    } catch (e: SecurityException) {
-                        Log.w(
-                            "ReminderScheduler",
-                            "SecurityException scheduling exact slot-group alarm, falling back to inexact alarm: ${e.message}"
-                        )
-                        try {
+                        } else {
                             alarmManager.setAndAllowWhileIdle(
                                 AlarmManager.RTC_WAKEUP,
                                 triggerTime,
                                 pendingIntent
                             )
-                        } catch (fallbackEx: Exception) {
-                            Log.e("ReminderScheduler", "Failed to schedule slot-group alarm fallback", fallbackEx)
                         }
+                    } else {
+                        alarmManager.setExactAndAllowWhileIdle(
+                            AlarmManager.RTC_WAKEUP,
+                            triggerTime,
+                            pendingIntent
+                        )
+                    }
+                    Log.d(
+                        "ReminderScheduler",
+                        "Scheduled slot-group alarm for patient=$patientId date=$date slot=${slot.name} at $triggerTime (repeatCount=${newState.repeatCount})"
+                    )
+                } catch (e: SecurityException) {
+                    Log.w(
+                        "ReminderScheduler",
+                        "SecurityException scheduling exact slot-group alarm, falling back to inexact alarm: ${e.message}"
+                    )
+                    try {
+                        alarmManager.setAndAllowWhileIdle(
+                            AlarmManager.RTC_WAKEUP,
+                            triggerTime,
+                            pendingIntent
+                        )
+                    } catch (fallbackEx: Exception) {
+                        Log.e("ReminderScheduler", "Failed to schedule slot-group alarm fallback", fallbackEx)
                     }
                 }
             }
         }
     }
 
-    private fun cancelSlotGroupAlarm(context: Context, patientId: Long?, date: String, slot: DoseSlot) {
+    fun cancelSlotGroupAlarm(
+        context: Context = this.context,
+        patientId: Long?,
+        date: String,
+        slot: DoseSlot
+    ) {
         val intent = Intent(context, ReminderReceiver::class.java).apply {
             action = ReminderConstants.ACTION_FIRE_SLOT_GROUP_REMINDER
         }

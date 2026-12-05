@@ -45,6 +45,9 @@ interface FollowUpDao {
     @Query("SELECT * FROM follow_ups WHERE reminderEnabled = 1 AND isCompleted = 0")
     suspend fun getActiveReminderFollowUps(): List<FollowUpEntity>
 
+    @Query("SELECT * FROM follow_ups WHERE patientId = :patientId AND reminderEnabled = 1 AND isCompleted = 0")
+    suspend fun getActiveReminderFollowUpsByPatientId(patientId: Long): List<FollowUpEntity>
+
     @Query("UPDATE follow_ups SET isCompleted = :isCompleted, completedAt = :completedAt WHERE id = :id")
     suspend fun setCompletionStatus(id: String, isCompleted: Boolean, completedAt: String?)
 }

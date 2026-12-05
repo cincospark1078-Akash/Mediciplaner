@@ -1,9 +1,16 @@
 package com.mediciplanner.app.data.repository
 
+import com.mediciplanner.app.data.local.dao.FollowUpDao
 import com.mediciplanner.app.data.local.dao.PatientDao
+import com.mediciplanner.app.data.local.dao.ReminderDao
+import com.mediciplanner.app.data.local.dao.SlotReminderStateDao
+import com.mediciplanner.app.data.local.entity.DoseSlot
 import com.mediciplanner.app.data.local.entity.PatientEntity
+import com.mediciplanner.app.notification.ReminderScheduler
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 sealed interface AddPatientResult {
     data class Success(val id: Long) : AddPatientResult
@@ -21,7 +28,11 @@ sealed interface ArchivePatientResult {
 }
 
 class PatientRepository(
-    private val patientDao: PatientDao
+    private val patientDao: PatientDao,
+    private val reminderDao: ReminderDao? = null,
+    private val followUpDao: FollowUpDao? = null,
+    private val slotReminderStateDao: SlotReminderStateDao? = null,
+    private val reminderScheduler: ReminderScheduler? = null
 ) {
     companion object {
         const val MAX_NAME_LENGTH = 30
@@ -102,6 +113,36 @@ class PatientRepository(
         }
 
         patientDao.archivePatient(id)
+        cancelAlarmsForPatient(id)
         return ArchivePatientResult.Success
+    }
+
+    private suspend fun cancelAlarmsForPatient(patientId: Long) {
+        val scheduler = reminderScheduler ?: return
+        reminderDao?.getPendingRemindersByPatientId(patientId)?.forEach { reminder ->
+            scheduler.cancelReminder(reminder.id)
+        }
+        followUpDao?.getActiveReminderFollowUpsByPatientId(patientId)?.forEach { followUp ->
+            scheduler.cancelFollowUpReminder(followUp.id)
+        }
+        val storedStates = slotReminderStateDao?.getByPatientId(patientId).orEmpty()
+        storedStates.forEach { state ->
+            scheduler.cancelSlotGroupAlarm(
+                patientId = patientId,
+                date = state.date,
+                slot = state.slot
+            )
+        }
+        val today = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
+        DoseSlot.values().forEach { slot ->
+            if (slot != DoseSlot.CUSTOM) {
+                scheduler.cancelSlotGroupAlarm(
+                    patientId = patientId,
+                    date = today,
+                    slot = slot
+                )
+            }
+        }
+        slotReminderStateDao?.deleteByPatientId(patientId)
     }
 }

@@ -38,7 +38,13 @@ class MediciApplication : Application() {
     }
 
     val patientRepository: PatientRepository by lazy {
-        PatientRepository(database.patientDao())
+        PatientRepository(
+            patientDao = database.patientDao(),
+            reminderDao = database.reminderDao(),
+            followUpDao = database.followUpDao(),
+            slotReminderStateDao = database.slotReminderStateDao(),
+            reminderScheduler = reminderScheduler
+        )
     }
 
     val reminderScheduler: ReminderScheduler by lazy {

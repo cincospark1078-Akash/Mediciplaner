@@ -20,7 +20,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
@@ -107,6 +106,11 @@ class ReminderReceiver : BroadcastReceiver() {
                         return@launch
                     }
                     reminder.patientId
+                }
+
+                if (patientId != null && db.patientDao().isPatientArchived(patientId) == true) {
+                    Log.d("ReminderReceiver", "skipping notification: patient $patientId is archived")
+                    return@launch
                 }
 
                 val prefs = ThemePreferences(context)
@@ -217,105 +221,114 @@ class ReminderReceiver : BroadcastReceiver() {
         val slotName = intent.getStringExtra(ReminderConstants.EXTRA_SLOT) ?: return
         val slot = runCatching { DoseSlot.valueOf(slotName) }.getOrNull() ?: return
 
-        var patientName: String? = null
-        val (pendingCount, isEnabled, soundEnabled) = runBlocking(Dispatchers.IO) {
-            val db = MediciDatabase.getDatabase(context)
-            val count = db.reminderDao().countPendingInSlot(patientId, date, slot)
-            val prefs = ThemePreferences(context)
-            val enabled = prefs.medicineRemindersEnabledFlow.first()
-            val sound = prefs.notificationSoundEnabledFlow.first()
-            if (count > 0 && enabled) {
-                patientName = PatientNotificationLabel.resolve(context, patientId)
-            }
-            Triple(count, enabled, sound)
-        }
-
-        val scheduler = ReminderScheduler(context)
-        if (pendingCount <= 0) {
-            scheduler.scheduleSlotGroupAlarm(context, patientId, date, slot)
-            return
-        }
-
-        if (isEnabled) {
-            NotificationHelper.createNotificationChannel(context)
-
-            val notificationId = "slot_group_${patientId ?: "null"}_${date}_${slot.name}".hashCode()
-            val contentIntent = Intent(context, MainActivity::class.java).apply {
-                this.action = ReminderConstants.ACTION_NOTIFICATION_TAP
-                putExtra(ReminderConstants.EXTRA_NOTIFICATION_ID, notificationId)
-                putExtra(ReminderConstants.EXTRA_NOTIFICATION_TYPE, ReminderConstants.TYPE_SLOT_GROUP)
-                if (patientId != null) {
-                    putExtra(ReminderConstants.EXTRA_PATIENT_ID, patientId)
-                }
-                putExtra(ReminderConstants.EXTRA_DATE, date)
-                putExtra(ReminderConstants.EXTRA_SLOT, slot.name)
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            }
-
-            val contentPendingIntent = PendingIntent.getActivity(
-                context,
-                notificationId,
-                contentIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-
-            val markAllTakenIntent = Intent(context, ReminderReceiver::class.java).apply {
-                this.action = ReminderConstants.ACTION_MARK_SLOT_GROUP_TAKEN
-                putExtra(ReminderConstants.EXTRA_NOTIFICATION_ID, notificationId)
-                putExtra(ReminderConstants.EXTRA_NOTIFICATION_TYPE, ReminderConstants.TYPE_SLOT_GROUP)
-                if (patientId != null) {
-                    putExtra(ReminderConstants.EXTRA_PATIENT_ID, patientId)
-                }
-                putExtra(ReminderConstants.EXTRA_DATE, date)
-                putExtra(ReminderConstants.EXTRA_SLOT, slot.name)
-            }
-
-            val markAllTakenPendingIntent = PendingIntent.getBroadcast(
-                context,
-                notificationId + 1,
-                markAllTakenIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-
-            val markAllTakenLabel = context.getString(R.string.action_mark_all_taken)
-
-            val slotLabel = context.getString(getDoseSlotResId(slot))
-            val notificationTitle = context.getString(R.string.notification_reminder_title)
-            val baseBody = context.getString(R.string.notification_slot_group_body, slotLabel)
-            val notificationBody = if (!patientName.isNullOrBlank()) {
-                context.getString(R.string.notification_body_with_patient, patientName, baseBody)
-            } else {
-                baseBody
-            }
-
-            val builder = NotificationCompat.Builder(context, NotificationHelper.CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_launcher_foreground)
-                .setContentTitle(notificationTitle)
-                .setContentText(notificationBody)
-                .setStyle(NotificationCompat.BigTextStyle().bigText(notificationBody))
-                .setPriority(NotificationCompat.PRIORITY_HIGH)
-                .setCategory(NotificationCompat.CATEGORY_ALARM)
-                .setDefaults(if (soundEnabled) NotificationCompat.DEFAULT_ALL else NotificationCompat.DEFAULT_VIBRATE)
-                .setSilent(!soundEnabled)
-                .setAutoCancel(true)
-                .setColor(0xFF8BB8D6.toInt())
-                .setContentIntent(contentPendingIntent)
-                .addAction(
-                    R.drawable.ic_launcher_foreground,
-                    markAllTakenLabel,
-                    markAllTakenPendingIntent
-                )
-
-            val notificationManager = NotificationManagerCompat.from(context)
+        val pendingResult = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
             try {
-                notificationManager.notify(notificationId, builder.build())
-                Log.d("ReminderReceiver", "Displayed slot-group notification $notificationId for date=$date slot=${slot.name}")
-            } catch (e: SecurityException) {
-                Log.e("ReminderReceiver", "SecurityException posting slot-group notification", e)
+                val db = MediciDatabase.getDatabase(context)
+                val scheduler = ReminderScheduler(context)
+
+                if (patientId != null && db.patientDao().isPatientArchived(patientId) == true) {
+                    db.slotReminderStateDao().deleteByPatientDateSlot(patientId, date, slot)
+                    scheduler.cancelSlotGroupAlarm(context, patientId, date, slot)
+                    Log.d("ReminderReceiver", "skipping slot-group notification: patient $patientId is archived")
+                    return@launch
+                }
+
+                val pendingCount = db.reminderDao().countPendingInSlot(patientId, date, slot)
+                if (pendingCount <= 0) {
+                    scheduler.scheduleSlotGroupAlarmSuspend(context, patientId, date, slot)
+                    return@launch
+                }
+
+                val prefs = ThemePreferences(context)
+                val isEnabled = prefs.medicineRemindersEnabledFlow.first()
+                val soundEnabled = prefs.notificationSoundEnabledFlow.first()
+
+                if (isEnabled) {
+                    val patientName = PatientNotificationLabel.resolve(context, patientId)
+                    NotificationHelper.createNotificationChannel(context)
+
+                    val notificationId = "slot_group_${patientId ?: "null"}_${date}_${slot.name}".hashCode()
+                    val contentIntent = Intent(context, MainActivity::class.java).apply {
+                        this.action = ReminderConstants.ACTION_NOTIFICATION_TAP
+                        putExtra(ReminderConstants.EXTRA_NOTIFICATION_ID, notificationId)
+                        putExtra(ReminderConstants.EXTRA_NOTIFICATION_TYPE, ReminderConstants.TYPE_SLOT_GROUP)
+                        if (patientId != null) {
+                            putExtra(ReminderConstants.EXTRA_PATIENT_ID, patientId)
+                        }
+                        putExtra(ReminderConstants.EXTRA_DATE, date)
+                        putExtra(ReminderConstants.EXTRA_SLOT, slot.name)
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    }
+
+                    val contentPendingIntent = PendingIntent.getActivity(
+                        context,
+                        notificationId,
+                        contentIntent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+
+                    val markAllTakenIntent = Intent(context, ReminderReceiver::class.java).apply {
+                        this.action = ReminderConstants.ACTION_MARK_SLOT_GROUP_TAKEN
+                        putExtra(ReminderConstants.EXTRA_NOTIFICATION_ID, notificationId)
+                        putExtra(ReminderConstants.EXTRA_NOTIFICATION_TYPE, ReminderConstants.TYPE_SLOT_GROUP)
+                        if (patientId != null) {
+                            putExtra(ReminderConstants.EXTRA_PATIENT_ID, patientId)
+                        }
+                        putExtra(ReminderConstants.EXTRA_DATE, date)
+                        putExtra(ReminderConstants.EXTRA_SLOT, slot.name)
+                    }
+
+                    val markAllTakenPendingIntent = PendingIntent.getBroadcast(
+                        context,
+                        notificationId + 1,
+                        markAllTakenIntent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+
+                    val markAllTakenLabel = context.getString(R.string.action_mark_all_taken)
+
+                    val slotLabel = context.getString(getDoseSlotResId(slot))
+                    val notificationTitle = context.getString(R.string.notification_reminder_title)
+                    val baseBody = context.getString(R.string.notification_slot_group_body, slotLabel)
+                    val notificationBody = if (!patientName.isNullOrBlank()) {
+                        context.getString(R.string.notification_body_with_patient, patientName, baseBody)
+                    } else {
+                        baseBody
+                    }
+
+                    val builder = NotificationCompat.Builder(context, NotificationHelper.CHANNEL_ID)
+                        .setSmallIcon(R.drawable.ic_launcher_foreground)
+                        .setContentTitle(notificationTitle)
+                        .setContentText(notificationBody)
+                        .setStyle(NotificationCompat.BigTextStyle().bigText(notificationBody))
+                        .setPriority(NotificationCompat.PRIORITY_HIGH)
+                        .setCategory(NotificationCompat.CATEGORY_ALARM)
+                        .setDefaults(if (soundEnabled) NotificationCompat.DEFAULT_ALL else NotificationCompat.DEFAULT_VIBRATE)
+                        .setSilent(!soundEnabled)
+                        .setAutoCancel(true)
+                        .setColor(0xFF8BB8D6.toInt())
+                        .setContentIntent(contentPendingIntent)
+                        .addAction(
+                            R.drawable.ic_launcher_foreground,
+                            markAllTakenLabel,
+                            markAllTakenPendingIntent
+                        )
+
+                    val notificationManager = NotificationManagerCompat.from(context)
+                    try {
+                        notificationManager.notify(notificationId, builder.build())
+                        Log.d("ReminderReceiver", "Displayed slot-group notification $notificationId for date=$date slot=${slot.name}")
+                    } catch (e: SecurityException) {
+                        Log.e("ReminderReceiver", "SecurityException posting slot-group notification", e)
+                    }
+                }
+
+                scheduler.scheduleSlotGroupAlarmSuspend(context, patientId, date, slot)
+            } finally {
+                pendingResult?.finish()
             }
         }
-
-        scheduler.scheduleSlotGroupAlarm(context, patientId, date, slot)
     }
 
     private fun handleMarkSlotGroupTakenAction(context: Context, intent: Intent) {
@@ -333,35 +346,40 @@ class ReminderReceiver : BroadcastReceiver() {
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         notificationManager.cancel(notificationId)
 
-        runBlocking(Dispatchers.IO) {
+        val pendingResult = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
             try {
-                val db = MediciDatabase.getDatabase(context)
-                val reminderDao = db.reminderDao()
-                val prescriptionDao = db.prescriptionDao()
-                val pendingIds = reminderDao.getPendingReminderIdsInSlot(patientId, date, slot)
-                val nowIso = LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
-                val patientName = PatientNotificationLabel.resolve(context, patientId)
-                for (reminderId in pendingIds) {
-                    val existing = reminderDao.getReminderById(reminderId)
-                    reminderDao.updateReminderStatus(reminderId, ReminderStatus.TAKEN, nowIso)
-                    if (existing != null && existing.status != ReminderStatus.TAKEN) {
-                        val stockResult = prescriptionDao.decrementStockForSchedule(existing.doseScheduleId)
-                        if (stockResult != null && stockResult.crossedLowStockThreshold) {
-                            NotificationHelper.showLowStockNotification(
-                                context,
-                                stockResult.medicine.id,
-                                stockResult.medicine.name,
-                                patientName = patientName
-                            )
+                try {
+                    val db = MediciDatabase.getDatabase(context)
+                    val reminderDao = db.reminderDao()
+                    val prescriptionDao = db.prescriptionDao()
+                    val pendingIds = reminderDao.getPendingReminderIdsInSlot(patientId, date, slot)
+                    val nowIso = LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+                    val patientName = PatientNotificationLabel.resolve(context, patientId)
+                    for (reminderId in pendingIds) {
+                        val existing = reminderDao.getReminderById(reminderId)
+                        reminderDao.updateReminderStatus(reminderId, ReminderStatus.TAKEN, nowIso)
+                        if (existing != null && existing.status != ReminderStatus.TAKEN) {
+                            val stockResult = prescriptionDao.decrementStockForSchedule(existing.doseScheduleId)
+                            if (stockResult != null && stockResult.crossedLowStockThreshold) {
+                                NotificationHelper.showLowStockNotification(
+                                    context,
+                                    stockResult.medicine.id,
+                                    stockResult.medicine.name,
+                                    patientName = patientName
+                                )
+                            }
                         }
                     }
+                    Log.d("ReminderReceiver", "Marked ${pendingIds.size} reminders as TAKEN in slot=${slot.name} date=$date")
+                } catch (e: Exception) {
+                    Log.e("ReminderReceiver", "Error updating slot-group reminder statuses in database", e)
                 }
-                Log.d("ReminderReceiver", "Marked ${pendingIds.size} reminders as TAKEN in slot=${slot.name} date=$date")
-            } catch (e: Exception) {
-                Log.e("ReminderReceiver", "Error updating slot-group reminder statuses in database", e)
+
+                ReminderScheduler(context).scheduleSlotGroupAlarmSuspend(context, patientId, date, slot)
+            } finally {
+                pendingResult?.finish()
             }
         }
-
-        ReminderScheduler(context).scheduleSlotGroupAlarm(context, patientId, date, slot)
     }
 }

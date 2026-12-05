@@ -104,6 +104,14 @@ class SlotGroupReminderReceiverTest {
         }
     }
 
+    private suspend fun awaitCondition(timeoutMs: Long = 5_000L, predicate: suspend () -> Boolean) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            if (predicate()) return
+            Thread.sleep(20)
+        }
+    }
+
     @Test
     fun pendingCountZero_showsNoNotificationAndClearsStateViaScheduler() = runTest {
         val date = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
@@ -127,6 +135,12 @@ class SlotGroupReminderReceiverTest {
         }
 
         ReminderReceiver().onReceive(context, intent)
+        awaitCondition {
+            withContext(Dispatchers.IO) {
+                MediciDatabase.getDatabase(context).slotReminderStateDao()
+                    .getByPatientDateSlot(null, date, DoseSlot.NIGHT) == null
+            }
+        }
 
         val shadowNm = Shadows.shadowOf(notificationManager)
         assertTrue("Expected no notification when pendingCount == 0", shadowNm.allNotifications.isEmpty())
@@ -156,6 +170,16 @@ class SlotGroupReminderReceiverTest {
         ReminderReceiver().onReceive(context, intent)
 
         val shadowNm = Shadows.shadowOf(notificationManager)
+        val shadowAlarmManager = Shadows.shadowOf(alarmManager)
+        awaitCondition {
+            val state = withContext(Dispatchers.IO) {
+                MediciDatabase.getDatabase(context).slotReminderStateDao()
+                    .getByPatientDateSlot(null, date, DoseSlot.NIGHT)
+            }
+            shadowNm.allNotifications.isNotEmpty() &&
+                shadowAlarmManager.scheduledAlarms.isNotEmpty() &&
+                state != null
+        }
         assertEquals(1, shadowNm.allNotifications.size)
         val posted = shadowNm.allNotifications.first()
         assertEquals(NotificationHelper.CHANNEL_ID, posted.channelId)
@@ -172,8 +196,8 @@ class SlotGroupReminderReceiverTest {
         assertEquals(date, shadowPi.savedIntent.getStringExtra(ReminderConstants.EXTRA_DATE))
         assertEquals(DoseSlot.NIGHT.name, shadowPi.savedIntent.getStringExtra(ReminderConstants.EXTRA_SLOT))
 
-        val shadowAlarmManager = Shadows.shadowOf(alarmManager)
-        assertEquals(1, shadowAlarmManager.scheduledAlarms.size)
+        val shadowAlarmManager2 = Shadows.shadowOf(alarmManager)
+        assertEquals(1, shadowAlarmManager2.scheduledAlarms.size)
 
         val state = withContext(Dispatchers.IO) {
             MediciDatabase.getDatabase(context).slotReminderStateDao()
@@ -282,16 +306,28 @@ class SlotGroupReminderReceiverTest {
         ReminderReceiver().onReceive(context, fireIntent)
 
         val shadowNm = Shadows.shadowOf(notificationManager)
+        val shadowAlarmManager = Shadows.shadowOf(alarmManager)
+        awaitCondition {
+            shadowNm.allNotifications.isNotEmpty() && shadowAlarmManager.scheduledAlarms.isNotEmpty()
+        }
         assertEquals(1, shadowNm.allNotifications.size)
         val actionIntent = Shadows.shadowOf(shadowNm.allNotifications.first().actions.first().actionIntent).savedIntent
 
-        val shadowAlarmManager = Shadows.shadowOf(alarmManager)
         assertEquals(1, shadowAlarmManager.scheduledAlarms.size)
 
         // Tap "সব নিলাম" action
         ReminderReceiver().onReceive(context, actionIntent)
-
         val db = MediciDatabase.getDatabase(context)
+        awaitCondition {
+            val rem1 = withContext(Dispatchers.IO) { db.reminderDao().getReminderById("rem-night-1") }
+            val state = withContext(Dispatchers.IO) {
+                db.slotReminderStateDao().getByPatientDateSlot(null, date, DoseSlot.NIGHT)
+            }
+            rem1?.status == ReminderStatus.TAKEN &&
+                shadowNm.allNotifications.isEmpty() &&
+                shadowAlarmManager.scheduledAlarms.isEmpty() &&
+                state == null
+        }
         val rem1 = withContext(Dispatchers.IO) { db.reminderDao().getReminderById("rem-night-1") }
         val rem2 = withContext(Dispatchers.IO) { db.reminderDao().getReminderById("rem-night-2") }
         val otherRem = withContext(Dispatchers.IO) { db.reminderDao().getReminderById("rem-morning-other") }

@@ -30,4 +30,10 @@ interface SlotReminderStateDao {
 
     @Query("DELETE FROM slot_reminder_states WHERE patientId IS :patientId AND date = :date AND slot = :slot")
     suspend fun deleteByPatientDateSlot(patientId: Long?, date: String, slot: DoseSlot)
+
+    @Query("SELECT * FROM slot_reminder_states WHERE patientId = :patientId")
+    suspend fun getByPatientId(patientId: Long): List<SlotReminderState>
+
+    @Query("DELETE FROM slot_reminder_states WHERE patientId = :patientId")
+    suspend fun deleteByPatientId(patientId: Long)
 }

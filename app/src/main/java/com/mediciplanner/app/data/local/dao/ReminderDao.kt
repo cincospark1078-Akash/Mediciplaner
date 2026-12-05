@@ -51,6 +51,9 @@ interface ReminderDao {
     @Query("SELECT * FROM reminders WHERE status = 'PENDING'")
     suspend fun getAllPendingReminders(): List<ReminderEntity>
 
+    @Query("SELECT * FROM reminders WHERE status = 'PENDING' AND patientId = :patientId")
+    suspend fun getPendingRemindersByPatientId(patientId: Long): List<ReminderEntity>
+
     @Query("""
         SELECT r.id
         FROM reminders r
