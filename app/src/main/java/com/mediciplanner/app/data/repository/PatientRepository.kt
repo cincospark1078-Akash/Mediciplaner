@@ -13,6 +13,13 @@ sealed interface AddPatientResult {
     object NotFound : AddPatientResult
 }
 
+sealed interface ArchivePatientResult {
+    object Success : ArchivePatientResult
+    object IsActivePatient : ArchivePatientResult
+    object LastRemainingPatient : ArchivePatientResult
+    object NotFound : ArchivePatientResult
+}
+
 class PatientRepository(
     private val patientDao: PatientDao
 ) {
@@ -77,5 +84,24 @@ class PatientRepository(
             )
         )
         return AddPatientResult.Success(id)
+    }
+
+    suspend fun archivePatient(id: Long, activePatientId: Long?): ArchivePatientResult {
+        if (id == activePatientId) {
+            return ArchivePatientResult.IsActivePatient
+        }
+
+        val targetPatient = patientDao.getPatientById(id).first()
+        if (targetPatient == null || targetPatient.isArchived) {
+            return ArchivePatientResult.NotFound
+        }
+
+        val activeCount = patientDao.getActivePatientCount().first()
+        if (activeCount <= 1) {
+            return ArchivePatientResult.LastRemainingPatient
+        }
+
+        patientDao.archivePatient(id)
+        return ArchivePatientResult.Success
     }
 }

@@ -1,5 +1,6 @@
 package com.mediciplanner.app.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -9,5 +10,7 @@ data class PatientEntity(
     val name: String,
     val relation: String? = null,      // e.g. "নিজে", "দাদি", "বাবা"
     val photoPath: String? = null,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(defaultValue = "0")
+    val isArchived: Boolean = false
 )
