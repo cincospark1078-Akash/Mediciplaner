@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.mediciplanner.app.data.local.entity.PatientEntity
 import com.mediciplanner.app.data.repository.ActivePatientRepository
 import com.mediciplanner.app.data.repository.AddPatientResult
+import com.mediciplanner.app.data.repository.ArchivePatientResult
 import com.mediciplanner.app.data.repository.PatientRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -19,7 +20,8 @@ data class PatientSwitcherUiState(
     val activePatientId: Long? = null,
     val hasMultiplePatients: Boolean = false,
     val lastAddResult: AddPatientResult? = null,
-    val lastUpdateResult: AddPatientResult? = null
+    val lastUpdateResult: AddPatientResult? = null,
+    val lastArchiveResult: ArchivePatientResult? = null
 )
 
 class PatientSwitcherViewModel(
@@ -29,19 +31,22 @@ class PatientSwitcherViewModel(
 
     private val _lastAddResult = MutableStateFlow<AddPatientResult?>(null)
     private val _lastUpdateResult = MutableStateFlow<AddPatientResult?>(null)
+    private val _lastArchiveResult = MutableStateFlow<ArchivePatientResult?>(null)
 
     val uiState: StateFlow<PatientSwitcherUiState> = combine(
         patientRepository.allPatients,
         activePatientRepository.activePatientId,
         _lastAddResult,
-        _lastUpdateResult
-    ) { patients, activePatientId, lastAddResult, lastUpdateResult ->
+        _lastUpdateResult,
+        _lastArchiveResult
+    ) { patients, activePatientId, lastAddResult, lastUpdateResult, lastArchiveResult ->
         PatientSwitcherUiState(
             patients = patients,
             activePatientId = activePatientId,
             hasMultiplePatients = patients.size > 1,
             lastAddResult = lastAddResult,
-            lastUpdateResult = lastUpdateResult
+            lastUpdateResult = lastUpdateResult,
+            lastArchiveResult = lastArchiveResult
         )
     }.stateIn(
         scope = viewModelScope,
@@ -78,6 +83,17 @@ class PatientSwitcherViewModel(
 
     fun consumeUpdateResult() {
         _lastUpdateResult.value = null
+    }
+
+    fun archivePatient(id: Long) {
+        viewModelScope.launch {
+            val result = patientRepository.archivePatient(id, uiState.value.activePatientId)
+            _lastArchiveResult.value = result
+        }
+    }
+
+    fun consumeArchiveResult() {
+        _lastArchiveResult.value = null
     }
 }
 

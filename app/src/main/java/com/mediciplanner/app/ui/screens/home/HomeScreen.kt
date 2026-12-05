@@ -83,6 +83,7 @@ import com.mediciplanner.app.ui.screens.home.components.NextReminderCard
 import com.mediciplanner.app.ui.screens.home.components.ProgressRing
 import com.mediciplanner.app.ui.screens.home.components.SlotHeader
 import com.mediciplanner.app.data.repository.AddPatientResult
+import com.mediciplanner.app.data.repository.ArchivePatientResult
 import com.mediciplanner.app.ui.screens.patient.ActivePatientChip
 import com.mediciplanner.app.ui.screens.patient.AddPatientDialog
 import com.mediciplanner.app.ui.screens.patient.PatientSwitcherSheet
@@ -139,6 +140,7 @@ fun HomeScreen(
     var pendingAddedPatientName by remember { mutableStateOf("") }
     var editingPatient by remember { mutableStateOf<PatientEntity?>(null) }
     var pendingUpdatedPatientName by remember { mutableStateOf("") }
+    var pendingArchivedPatientName by remember { mutableStateOf("") }
 
     LaunchedEffect(patientUiState.lastAddResult, patientUiState.patients) {
         val result = patientUiState.lastAddResult
@@ -170,6 +172,43 @@ fun HomeScreen(
             pendingUpdatedPatientName = ""
             editingPatient = null
             patientSwitcherViewModel.consumeUpdateResult()
+        }
+    }
+
+    LaunchedEffect(patientUiState.lastArchiveResult) {
+        when (patientUiState.lastArchiveResult) {
+            ArchivePatientResult.Success -> {
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.msg_patient_archived, pendingArchivedPatientName),
+                    Toast.LENGTH_SHORT
+                ).show()
+                pendingArchivedPatientName = ""
+                patientSwitcherViewModel.consumeArchiveResult()
+            }
+            ArchivePatientResult.IsActivePatient -> {
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.error_cannot_delete_active_patient),
+                    Toast.LENGTH_SHORT
+                ).show()
+                pendingArchivedPatientName = ""
+                patientSwitcherViewModel.consumeArchiveResult()
+            }
+            ArchivePatientResult.LastRemainingPatient -> {
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.error_cannot_delete_last_patient),
+                    Toast.LENGTH_SHORT
+                ).show()
+                pendingArchivedPatientName = ""
+                patientSwitcherViewModel.consumeArchiveResult()
+            }
+            ArchivePatientResult.NotFound -> {
+                pendingArchivedPatientName = ""
+                patientSwitcherViewModel.consumeArchiveResult()
+            }
+            null -> Unit
         }
     }
 
@@ -780,6 +819,13 @@ fun HomeScreen(
                     onEditPatientClick = { patient ->
                         patientSwitcherViewModel.consumeUpdateResult()
                         editingPatient = patient
+                    },
+                    onArchivePatientClick = { patientId ->
+                        pendingArchivedPatientName = patientUiState.patients
+                            .firstOrNull { it.id == patientId }
+                            ?.name
+                            .orEmpty()
+                        patientSwitcherViewModel.archivePatient(patientId)
                     },
                     onDismiss = { showPatientSwitcherSheet = false }
                 )

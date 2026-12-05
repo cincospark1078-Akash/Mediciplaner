@@ -694,6 +694,14 @@
     <string name="msg_patient_updated">%1$s-এর তথ্য বদলানো হয়েছে।</string>
     <string name="patient_label_for">%1$s-এর জন্য</string>
     <string name="patient_selected_desc">নির্বাচিত</string>
+    <string name="patient_delete_desc">%1$s-কে মুছুন</string>
+    <string name="patient_delete_title">%1$s-কে মুছবেন?</string>
+    <string name="patient_delete_message">এই ব্যক্তির সব তথ্য (ওষুধ, ইতিহাস) সংরক্ষিত থাকবে, শুধু তালিকা থেকে সরে যাবে।</string>
+    <string name="patient_delete_confirm">মুছুন</string>
+    <string name="patient_delete_cancel">বাতিল</string>
+    <string name="msg_patient_archived">%1$s-কে সরানো হয়েছে।</string>
+    <string name="error_cannot_delete_active_patient">সক্রিয় ব্যক্তিকে মুছা যাবে না। আগে অন্য কাউকে বেছে নিন।</string>
+    <string name="error_cannot_delete_last_patient">অন্তত একজন ব্যক্তি থাকা আবশ্যক।</string>
     <string-array name="patient_relation_options">
         <item>নিজে</item>
         <item>মা</item>

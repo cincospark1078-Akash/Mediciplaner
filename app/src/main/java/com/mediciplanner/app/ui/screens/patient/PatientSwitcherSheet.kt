@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -21,7 +22,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -31,8 +34,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,9 +62,11 @@ fun PatientSwitcherSheet(
     onAddPatientClick: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
-    onEditPatientClick: (PatientEntity) -> Unit = {}
+    onEditPatientClick: (PatientEntity) -> Unit = {},
+    onArchivePatientClick: (Long) -> Unit = {}
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var pendingDeletePatient by remember { mutableStateOf<PatientEntity?>(null) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -192,6 +202,20 @@ fun PatientSwitcherSheet(
                                 modifier = Modifier.size(20.dp)
                             )
                         }
+
+                        IconButton(
+                            onClick = { pendingDeletePatient = patient },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("patient_delete_${patient.id}")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Delete,
+                                contentDescription = stringResource(R.string.patient_delete_desc, patient.name),
+                                tint = MediciTheme.colors.textSecondary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -221,5 +245,69 @@ fun PatientSwitcherSheet(
                 )
             }
         }
+    }
+
+    val patientToDelete = pendingDeletePatient
+    if (patientToDelete != null) {
+        AlertDialog(
+            onDismissRequest = { pendingDeletePatient = null },
+            shape = RoundedCornerShape(20.dp),
+            containerColor = MediciTheme.colors.card,
+            title = {
+                Text(
+                    text = stringResource(R.string.patient_delete_title, patientToDelete.name),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MediciTheme.colors.textPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(R.string.patient_delete_message),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MediciTheme.colors.textSecondary,
+                    maxLines = 4,
+                    overflow = TextOverflow.Ellipsis
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingDeletePatient = null
+                        onArchivePatientClick(patientToDelete.id)
+                    },
+                    shape = RoundedCornerShape(20.dp),
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .testTag("patient_delete_confirm")
+                ) {
+                    Text(
+                        text = stringResource(R.string.patient_delete_confirm),
+                        color = MediciTheme.colors.warning,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { pendingDeletePatient = null },
+                    shape = RoundedCornerShape(20.dp),
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .testTag("patient_delete_cancel")
+                ) {
+                    Text(
+                        text = stringResource(R.string.patient_delete_cancel),
+                        color = MediciTheme.colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        )
     }
 }
