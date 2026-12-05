@@ -38,7 +38,10 @@ import java.util.Locale
 
 data class HomeToastMessage(
     val id: Long = System.nanoTime(),
-    @StringRes val messageResId: Int
+    @StringRes val messageResId: Int,
+    val formatArgs: List<Any> = emptyList(),
+    @StringRes val secondaryMessageResId: Int? = null,
+    val secondaryFormatArgs: List<Any> = emptyList()
 )
 
 data class MedicineScheduleInfo(
@@ -520,6 +523,7 @@ class HomeViewModel(
             }
 
             var stockOut = false
+            var insufficientStockMedicineName: String? = null
             if (!wasAlreadyTaken) {
                 val stockResult = if (targetInfo != null) {
                     prescriptionRepository.decrementStockWithResult(
@@ -535,6 +539,9 @@ class HomeViewModel(
                     reminderScheduler?.notifyLowStock(stockResult.medicine.id, stockResult.medicine.name)
                 }
                 stockOut = stockResult?.isOutOfStock == true
+                if (stockResult?.wasInsufficientStock == true) {
+                    insufficientStockMedicineName = stockResult.medicine.name
+                }
             }
 
             // Cancel exact alarm when marked as taken
@@ -546,7 +553,19 @@ class HomeViewModel(
                 wasMissed -> R.string.msg_home_missed_taken
                 else -> R.string.msg_home_dose_taken
             }
-            _toastMessage.value = HomeToastMessage(messageResId = msgRes)
+            _toastMessage.value = HomeToastMessage(
+                messageResId = msgRes,
+                secondaryMessageResId = if (insufficientStockMedicineName != null) {
+                    R.string.msg_insufficient_stock_on_take
+                } else {
+                    null
+                },
+                secondaryFormatArgs = if (insufficientStockMedicineName != null) {
+                    listOf(insufficientStockMedicineName)
+                } else {
+                    emptyList()
+                }
+            )
         }
     }
 

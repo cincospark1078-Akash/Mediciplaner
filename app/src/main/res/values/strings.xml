@@ -303,6 +303,7 @@
     <string name="medicine_detail_duration">%1$s দিন</string>
     <string name="medicine_detail_time_slot">• %1$s (%2$s) - %3$s %4$s - %5$s</string>
     <string name="medicine_stock_badge">স্টক: %1$s পিস</string>
+    <string name="stock_depleted">স্টক শেষ</string>
     <string name="version_short">সংস্করণ</string>
 
     <!-- Track & Date Strip Strings -->
@@ -620,6 +621,7 @@
     <string name="msg_slot_completed_night">রাতের সব ওষুধ সম্পন্ন!</string>
     <string name="msg_slot_completed_custom">কাস্টম সময়ের সব ওষুধ সম্পন্ন!</string>
     <string name="msg_stock_finished_refill">স্টক শেষ, রিফিল করুন</string>
+    <string name="msg_insufficient_stock_on_take">ওষুধ %1$s-এর জন্য পর্যাপ্ত স্টক ছিল না।</string>
 
     <!-- Follow-up & Track Feedback Messages -->
     <string name="msg_followup_saved_with_dest">ফলো-আপ সেভ হয়েছে। \'ফলো-আপ\' ট্যাবে দেখুন।</string>

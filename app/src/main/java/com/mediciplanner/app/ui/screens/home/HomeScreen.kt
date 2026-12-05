@@ -175,11 +175,28 @@ fun HomeScreen(
 
     LaunchedEffect(homeToastMessage) {
         homeToastMessage?.let { msg ->
+            val primaryText = if (msg.formatArgs.isEmpty()) {
+                context.getString(msg.messageResId)
+            } else {
+                context.getString(msg.messageResId, *msg.formatArgs.toTypedArray())
+            }
             Toast.makeText(
                 context,
-                context.getString(msg.messageResId),
+                primaryText,
                 Toast.LENGTH_SHORT
             ).show()
+            msg.secondaryMessageResId?.let { secondaryResId ->
+                val secondaryText = if (msg.secondaryFormatArgs.isEmpty()) {
+                    context.getString(secondaryResId)
+                } else {
+                    context.getString(secondaryResId, *msg.secondaryFormatArgs.toTypedArray())
+                }
+                Toast.makeText(
+                    context,
+                    secondaryText,
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
             homeViewModel.clearToastMessage()
         }
     }

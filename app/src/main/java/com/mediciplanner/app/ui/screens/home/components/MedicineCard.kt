@@ -484,9 +484,10 @@ fun MedicineCard(
                     }
                 }
 
-                // === 2b. STOCK CHIP (Shown only if stockCount > 0 and regular medicine) ===
-                if (!medicine.isAsNeeded && medicine.stockCount > 0) {
-                    val isLowStock = medicine.stockCount <= 5
+                // === 2b. STOCK CHIP (Shown for regular medicine if stockCount > 0 or initialStock > 0) ===
+                if (!medicine.isAsNeeded && (medicine.stockCount > 0 || medicine.initialStock > 0)) {
+                    val isDepleted = medicine.stockCount == 0 && medicine.initialStock > 0
+                    val isLowStock = isDepleted || medicine.stockCount <= 5
                     val stockTextColor = if (isLowStock) {
                         MediciTheme.colors.warning
                     } else {
@@ -519,10 +520,14 @@ fun MedicineCard(
                             .testTag("medicine_card_stock_chip_${medicine.id}")
                     ) {
                         Text(
-                            text = stringResource(
-                                R.string.medicine_stock_badge,
-                                toBengaliDigits(medicine.stockCount.toString())
-                            ),
+                            text = if (isDepleted) {
+                                stringResource(R.string.stock_depleted)
+                            } else {
+                                stringResource(
+                                    R.string.medicine_stock_badge,
+                                    toBengaliDigits(medicine.stockCount.toString())
+                                )
+                            },
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontSize = 12.sp,
                                 lineHeight = 16.sp,

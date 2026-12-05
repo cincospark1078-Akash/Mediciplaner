@@ -34,7 +34,10 @@ import java.time.format.DateTimeFormatter
 
 data class TrackToastMessage(
     val id: Long = System.nanoTime(),
-    @StringRes val messageResId: Int
+    @StringRes val messageResId: Int,
+    val formatArgs: List<Any> = emptyList(),
+    @StringRes val secondaryMessageResId: Int? = null,
+    val secondaryFormatArgs: List<Any> = emptyList()
 )
 
 data class TrackDoseItem(
@@ -276,6 +279,7 @@ class TrackViewModel(
             }
 
             var stockOut = false
+            var insufficientStockMedicineName: String? = null
             if (!wasAlreadyTaken) {
                 val stockResult = prescriptionRepository.decrementStockWithResult(
                     medicineId = doseItem.medicine.id,
@@ -288,14 +292,38 @@ class TrackViewModel(
                     if (stockResult.isOutOfStock) {
                         stockOut = true
                     }
+                    if (stockResult.wasInsufficientStock) {
+                        insufficientStockMedicineName = stockResult.medicine.name
+                    }
                 }
             }
 
             reminderScheduler?.cancelReminder(resolvedReminderId)
 
-            when {
-                stockOut -> _toastMessage.value = TrackToastMessage(messageResId = R.string.msg_stock_finished_refill)
-                wasMissed -> _toastMessage.value = TrackToastMessage(messageResId = R.string.msg_track_missed_taken)
+            val primaryRes = when {
+                stockOut -> R.string.msg_stock_finished_refill
+                wasMissed -> R.string.msg_track_missed_taken
+                else -> null
+            }
+            if (primaryRes != null) {
+                _toastMessage.value = TrackToastMessage(
+                    messageResId = primaryRes,
+                    secondaryMessageResId = if (insufficientStockMedicineName != null) {
+                        R.string.msg_insufficient_stock_on_take
+                    } else {
+                        null
+                    },
+                    secondaryFormatArgs = if (insufficientStockMedicineName != null) {
+                        listOf(insufficientStockMedicineName)
+                    } else {
+                        emptyList()
+                    }
+                )
+            } else if (insufficientStockMedicineName != null) {
+                _toastMessage.value = TrackToastMessage(
+                    messageResId = R.string.msg_insufficient_stock_on_take,
+                    formatArgs = listOf(insufficientStockMedicineName)
+                )
             }
         }
     }
