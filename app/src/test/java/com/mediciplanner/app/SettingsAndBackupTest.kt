@@ -108,6 +108,12 @@ class SettingsAndBackupTest {
         val dummyImage = File(imagesDir, "paracetamol_box.jpg")
         dummyImage.writeText("Dummy image JPEG binary data")
 
+        // Prepare dummy DataStore preferences file
+        val datastoreDir = File(context.filesDir, BackupManager.DATASTORE_DIR_NAME)
+        datastoreDir.mkdirs()
+        val dummyPrefs = File(datastoreDir, "medici_planner_prefs.preferences_pb")
+        dummyPrefs.writeText("Dummy DataStore Prefs")
+
         // Perform backup
         val result = BackupManager.backupData(context)
         assertTrue("Backup should succeed: ${result.exceptionOrNull()?.message}", result.isSuccess)
@@ -133,12 +139,22 @@ class SettingsAndBackupTest {
 
         assertTrue("Zip must contain medici.db", entries.contains(BackupManager.BACKUP_DB_ENTRY_NAME))
         assertTrue("Zip must contain medicine_images/paracetamol_box.jpg", entries.any { it.contains("paracetamol_box.jpg") })
+        assertTrue(
+            "Zip must contain datastore/medici_planner_prefs.preferences_pb",
+            entries.contains("${BackupManager.DATASTORE_DIR_NAME}/medici_planner_prefs.preferences_pb")
+        )
 
         zip.close()
     }
 
     @Test
     fun testRestoreReplacesDatabaseAndImages() {
+        // Seed a stale image that should be removed after restore
+        val imagesDir = File(context.filesDir, BackupManager.IMAGES_DIR_NAME)
+        imagesDir.mkdirs()
+        val staleImage = File(imagesDir, "stale_old_image.png")
+        staleImage.writeText("Stale")
+
         // Create a custom backup archive to restore from
         val restoreSourceZip = File(context.cacheDir, "test_restore_source.zip")
         ZipOutputStream(FileOutputStream(restoreSourceZip)).use { zos ->
@@ -153,6 +169,12 @@ class SettingsAndBackupTest {
             zos.putNextEntry(imgEntry)
             zos.write("Restored Image Data".toByteArray())
             zos.closeEntry()
+
+            // Add restored DataStore preferences
+            val prefsEntry = ZipEntry("${BackupManager.DATASTORE_DIR_NAME}/medici_planner_prefs.preferences_pb")
+            zos.putNextEntry(prefsEntry)
+            zos.write("Restored DataStore Prefs".toByteArray())
+            zos.closeEntry()
         }
 
         val zipUri = Uri.fromFile(restoreSourceZip)
@@ -166,10 +188,16 @@ class SettingsAndBackupTest {
         assertTrue("Target database must exist", targetDb.exists())
         assertEquals("Restored Database Content Header", targetDb.readText())
 
-        // Verify image was restored
+        // Verify image was restored and stale image removed
+        assertFalse("Stale image should be removed on restore", staleImage.exists())
         val restoredImage = File(context.filesDir, "${BackupManager.IMAGES_DIR_NAME}/restored_aspirin.png")
         assertTrue("Restored image must exist in medicine_images", restoredImage.exists())
         assertEquals("Restored Image Data", restoredImage.readText())
+
+        // Verify DataStore preferences restored
+        val restoredPrefs = File(context.filesDir, "${BackupManager.DATASTORE_DIR_NAME}/medici_planner_prefs.preferences_pb")
+        assertTrue("Restored DataStore prefs must exist", restoredPrefs.exists())
+        assertEquals("Restored DataStore Prefs", restoredPrefs.readText())
     }
 
     @Test

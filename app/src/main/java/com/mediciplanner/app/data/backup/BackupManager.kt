@@ -8,13 +8,20 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.util.Log
+import com.mediciplanner.app.R
 import com.mediciplanner.app.data.local.MediciDatabase
+import com.mediciplanner.app.data.local.entity.DoseSlot
+import com.mediciplanner.app.notification.ReminderScheduler
+import com.mediciplanner.app.notification.ReminderSchedulingConfig
+import kotlinx.coroutines.flow.first
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.text.SimpleDateFormat
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.util.Date
 import java.util.Locale
 import java.util.zip.ZipEntry
@@ -34,6 +41,11 @@ object BackupManager {
     private const val TAG = "BackupManager"
     const val BACKUP_DB_ENTRY_NAME = "medici.db"
     const val IMAGES_DIR_NAME = "medicine_images"
+    const val DATASTORE_DIR_NAME = "datastore"
+    private val BACKUP_DATASTORE_FILES = setOf(
+        "medici_planner_prefs.preferences_pb",
+        "active_patient_prefs.preferences_pb"
+    )
 
     /**
      * Creates a zip backup containing the database and images directory,
@@ -53,8 +65,9 @@ object BackupManager {
                 }
             }
 
-            // 3. Identify images folder
+            // 3. Identify images and datastore folders
             val imagesDir = File(context.filesDir, IMAGES_DIR_NAME)
+            val datastoreDir = File(context.filesDir, DATASTORE_DIR_NAME)
 
             // 4. Create a temporary zip file in cache
             val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
@@ -83,6 +96,23 @@ object BackupManager {
                                     val imgEntry = ZipEntry(entryPath)
                                     zos.putNextEntry(imgEntry)
                                     FileInputStream(image).use { fis ->
+                                        fis.copyTo(zos)
+                                    }
+                                    zos.closeEntry()
+                                }
+                            }
+                        }
+                    }
+
+                    // Add DataStore preferences files if present
+                    if (datastoreDir.exists() && datastoreDir.isDirectory) {
+                        val prefsFiles = datastoreDir.listFiles()
+                        if (prefsFiles != null) {
+                            for (prefsFile in prefsFiles) {
+                                if (prefsFile.isFile && prefsFile.name in BACKUP_DATASTORE_FILES) {
+                                    val entryPath = "$DATASTORE_DIR_NAME/${prefsFile.name}"
+                                    zos.putNextEntry(ZipEntry(entryPath))
+                                    FileInputStream(prefsFile).use { fis ->
                                         fis.copyTo(zos)
                                     }
                                     zos.closeEntry()
@@ -198,12 +228,13 @@ object BackupManager {
 
             extractedDb.copyTo(targetDb, overwrite = true)
 
-            // 5. Replace medicine images
+            // 5. Replace medicine images cleanly (remove stale files from previous state)
             val extractedImagesDir = File(tempExtractDir, IMAGES_DIR_NAME)
             val targetImagesDir = File(context.filesDir, IMAGES_DIR_NAME)
-            if (!targetImagesDir.exists()) {
-                targetImagesDir.mkdirs()
+            if (targetImagesDir.exists()) {
+                targetImagesDir.deleteRecursively()
             }
+            targetImagesDir.mkdirs()
 
             if (extractedImagesDir.exists() && extractedImagesDir.isDirectory) {
                 extractedImagesDir.listFiles()?.forEach { image ->
@@ -214,7 +245,22 @@ object BackupManager {
                 }
             }
 
-            // 6. Clean up temporary directory
+            // 6. Restore DataStore preferences if included in backup
+            val extractedDatastoreDir = File(tempExtractDir, DATASTORE_DIR_NAME)
+            if (extractedDatastoreDir.exists() && extractedDatastoreDir.isDirectory) {
+                val targetDatastoreDir = File(context.filesDir, DATASTORE_DIR_NAME)
+                if (!targetDatastoreDir.exists()) {
+                    targetDatastoreDir.mkdirs()
+                }
+                extractedDatastoreDir.listFiles()?.forEach { prefsFile ->
+                    if (prefsFile.isFile && prefsFile.name in BACKUP_DATASTORE_FILES) {
+                        val destFile = File(targetDatastoreDir, prefsFile.name)
+                        prefsFile.copyTo(destFile, overwrite = true)
+                    }
+                }
+            }
+
+            // 7. Clean up temporary directory
             tempExtractDir.deleteRecursively()
 
             Result.success(Unit)
@@ -251,6 +297,50 @@ object BackupManager {
                 zis.closeEntry()
                 entry = zis.nextEntry
             }
+        }
+    }
+
+    /**
+     * Re-schedules pending medicine, follow-up, and slot-group alarms from the restored database,
+     * skipping any archived patients.
+     */
+    suspend fun rescheduleAlarmsAfterRestore(context: Context) {
+        try {
+            val db = MediciDatabase.getDatabase(context)
+            val archivedPatientIds = db.patientDao().getArchivedPatientIds().toSet()
+            val pendingReminders = db.reminderDao().getAllPendingReminders()
+                .filter { it.patientId == null || it.patientId !in archivedPatientIds }
+            val scheduler = ReminderScheduler(context)
+
+            for (reminder in pendingReminders) {
+                val medicineName = db.prescriptionDao().getMedicineNameByScheduleId(reminder.doseScheduleId)
+                    ?: context.getString(R.string.today_medicines_header)
+                scheduler.scheduleReminder(reminder, medicineName)
+            }
+
+            val activeFollowUps = db.followUpDao().getActiveReminderFollowUps()
+                .filter { it.patientId == null || it.patientId !in archivedPatientIds }
+            for (followUp in activeFollowUps) {
+                scheduler.scheduleFollowUpReminder(followUp)
+            }
+
+            if (ReminderSchedulingConfig.USE_SLOT_GROUP_SCHEDULING) {
+                val today = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
+                val activePatients = db.patientDao().getAllPatients().first()
+                val targetPatientIds = buildSet<Long?> {
+                    activePatients.forEach { add(it.id) }
+                    pendingReminders.forEach { add(it.patientId) }
+                    if (isEmpty()) add(null)
+                }
+                for (pid in targetPatientIds) {
+                    for (slot in DoseSlot.values()) {
+                        if (slot == DoseSlot.CUSTOM) continue
+                        scheduler.scheduleSlotGroupAlarmSuspend(context, patientId = pid, date = today, slot = slot)
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Error rescheduling alarms after restore", e)
         }
     }
 

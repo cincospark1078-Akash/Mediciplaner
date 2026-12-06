@@ -120,6 +120,9 @@ fun SettingsScreen(
             settingsViewModel.setRestoring(true)
             scope.launch(Dispatchers.IO) {
                 val result = BackupManager.restoreData(context, uri)
+                if (result.isSuccess) {
+                    BackupManager.rescheduleAlarmsAfterRestore(context)
+                }
                 withContext(Dispatchers.Main) {
                     settingsViewModel.setRestoring(false)
                     if (result.isSuccess) {

@@ -113,7 +113,7 @@ interface PrescriptionDao {
     suspend fun deletePrescriptionsByParentId(parentId: String)
 
     @Query("""
-        SELECT p.id, p.parentId, p.versionNumber, p.isLatest, p.date, p.doctorName, p.location, p.note, p.createdAt, p.prescriptionImagePaths, COUNT(m.id) AS medicineCount
+        SELECT p.id, p.parentId, p.versionNumber, p.isLatest, p.date, p.doctorName, p.location, p.note, p.createdAt, p.prescriptionImagePaths, p.patientId, COUNT(m.id) AS medicineCount
         FROM prescriptions p
         LEFT JOIN medicines m ON p.id = m.prescriptionId
         WHERE p.isLatest = 1
@@ -121,6 +121,16 @@ interface PrescriptionDao {
         ORDER BY p.date DESC
     """)
     fun getAllPrescriptionsWithMedicineCount(): Flow<List<com.mediciplanner.app.data.local.relation.PrescriptionWithMedicineCount>>
+
+    @Query("""
+        SELECT p.id, p.parentId, p.versionNumber, p.isLatest, p.date, p.doctorName, p.location, p.note, p.createdAt, p.prescriptionImagePaths, p.patientId, COUNT(m.id) AS medicineCount
+        FROM prescriptions p
+        LEFT JOIN medicines m ON p.id = m.prescriptionId
+        WHERE p.isLatest = 1 AND p.patientId IS :patientId
+        GROUP BY p.id
+        ORDER BY p.date DESC
+    """)
+    fun getPrescriptionsWithMedicineCountForPatient(patientId: Long?): Flow<List<com.mediciplanner.app.data.local.relation.PrescriptionWithMedicineCount>>
 
     @Query("DELETE FROM medicines WHERE prescriptionId = :prescriptionId")
     suspend fun deleteMedicinesByPrescriptionId(prescriptionId: String)
