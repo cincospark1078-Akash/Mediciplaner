@@ -260,10 +260,10 @@ class HomeViewModel(
 
         for (presWithMeds in prescriptionsWithMeds) {
             val presPatientId = presWithMeds.prescription.patientId
-            val createdAtStr = presWithMeds.prescription.createdAt
+            val dateStr = presWithMeds.prescription.date.ifBlank { presWithMeds.prescription.createdAt }
             val prescriptionDate = try {
-                if (createdAtStr.length >= 10) {
-                    LocalDate.parse(createdAtStr.substring(0, 10))
+                if (dateStr.length >= 10) {
+                    LocalDate.parse(dateStr.substring(0, 10))
                 } else {
                     today
                 }
@@ -390,7 +390,7 @@ class HomeViewModel(
                         val candidate = today.plusDays(offset)
                         var foundForDate = false
                         for (pwm in prescriptionsWithMeds) {
-                            val cAt = pwm.prescription.createdAt
+                            val cAt = pwm.prescription.date.ifBlank { pwm.prescription.createdAt }
                             val pDate = try {
                                 if (cAt.length >= 10) LocalDate.parse(cAt.substring(0, 10)) else today
                             } catch (_: Exception) { today }
@@ -536,7 +536,11 @@ class HomeViewModel(
                     }
                 }
                 if (stockResult != null && stockResult.crossedLowStockThreshold) {
-                    reminderScheduler?.notifyLowStock(stockResult.medicine.id, stockResult.medicine.name)
+                    reminderScheduler?.notifyLowStockForPatient(
+                        stockResult.medicine.id,
+                        stockResult.medicine.name,
+                        existing?.patientId ?: targetInfo?.patientId
+                    )
                 }
                 stockOut = stockResult?.isOutOfStock == true
                 if (stockResult?.wasInsufficientStock == true) {

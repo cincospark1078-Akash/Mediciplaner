@@ -188,7 +188,11 @@ class MainActivity : ComponentActivity() {
                         if (existing != null && existing.status != com.mediciplanner.app.data.local.entity.ReminderStatus.TAKEN) {
                             val stockResult = app.prescriptionRepository.decrementStockForSchedule(existing.doseScheduleId)
                             if (stockResult != null && stockResult.crossedLowStockThreshold) {
-                                app.reminderScheduler.notifyLowStock(stockResult.medicine.id, stockResult.medicine.name)
+                                app.reminderScheduler.notifyLowStockForPatient(
+                                    stockResult.medicine.id,
+                                    stockResult.medicine.name,
+                                    existing.patientId
+                                )
                             }
                         }
                         app.reminderScheduler.cancelReminder(reminderId)

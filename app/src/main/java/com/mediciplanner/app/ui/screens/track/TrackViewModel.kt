@@ -378,7 +378,11 @@ class TrackViewModel(
                 )
                 if (stockResult != null) {
                     if (stockResult.crossedLowStockThreshold) {
-                        reminderScheduler?.notifyLowStock(stockResult.medicine.id, stockResult.medicine.name)
+                        reminderScheduler?.notifyLowStockForPatient(
+                            stockResult.medicine.id,
+                            stockResult.medicine.name,
+                            doseItem.patientId
+                        )
                     }
                     if (stockResult.isOutOfStock) {
                         stockOut = true
@@ -500,7 +504,11 @@ class TrackViewModel(
                 )
                 if (stockResult != null) {
                     if (stockResult.crossedLowStockThreshold) {
-                        reminderScheduler?.notifyLowStock(stockResult.medicine.id, stockResult.medicine.name)
+                        reminderScheduler?.notifyLowStockForPatient(
+                            stockResult.medicine.id,
+                            stockResult.medicine.name,
+                            doseItem.patientId
+                        )
                     }
                     if (stockResult.isOutOfStock) {
                         anyStockOut = true

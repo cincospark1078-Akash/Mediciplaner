@@ -195,12 +195,18 @@ class ReminderScheduler(
         }
     }
 
-    fun notifyLowStock(medicineId: String, medicineName: String) {
+    fun notifyLowStock(medicineId: String, medicineName: String, patientName: String? = null) {
         NotificationHelper.showLowStockNotification(
             context = context,
             medicineId = medicineId,
-            medicineName = medicineName
+            medicineName = medicineName,
+            patientName = patientName
         )
+    }
+
+    suspend fun notifyLowStockForPatient(medicineId: String, medicineName: String, patientId: Long?) {
+        val patientName = PatientNotificationLabel.resolve(context, patientId)
+        notifyLowStock(medicineId, medicineName, patientName)
     }
 
     fun scheduleSlotGroupAlarm(context: Context, patientId: Long?, date: String, slot: DoseSlot) {
