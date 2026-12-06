@@ -666,6 +666,7 @@ fun AddPrescriptionListScreen(
                         onNameChanged = { viewModel.updateMedicineNameAt(index, it) },
                         onTypeChanged = { viewModel.updateMedicineTypeAt(index, it) },
                         onAsNeededChanged = { viewModel.updateMedicineAsNeededAt(index, it) },
+                        onOngoingChanged = { viewModel.updateMedicineOngoingAt(index, it) },
                         onStrengthChanged = { viewModel.updateStrengthAt(index, it) },
                         onStrengthUnitChanged = { viewModel.updateStrengthUnitAt(index, it) },
                         onToggleSlot = { viewModel.toggleSlotAt(index, it) },
@@ -759,8 +760,8 @@ fun AddPrescriptionListScreen(
                                     sched.doseUnit.isBlank() ||
                                     sched.foodRule == null
                             })
-                            val hasDurationError = !med.isAsNeeded && (parsedDuration == null || parsedDuration < 1)
-                            val hasIntervalError = !med.isAsNeeded && parsedDuration != null &&
+                            val hasDurationError = !med.isAsNeeded && !med.isOngoing && (parsedDuration == null || parsedDuration < 1)
+                            val hasIntervalError = !med.isAsNeeded && !med.isOngoing && parsedDuration != null &&
                                 maxOf(1, med.intervalDays) > parsedDuration
                             val hasAnyMedError = med.name.isBlank() ||
                                 med.type == null ||

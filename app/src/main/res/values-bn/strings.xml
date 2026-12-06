@@ -720,4 +720,6 @@
     <string name="as_needed_info">প্রয়োজন হলে খাবেন। এর জন্য অ্যালার্ম বা ডোজের হিসাব থাকবে না।</string>
     <string name="as_needed_badge">প্রয়োজনে</string>
     <string name="food_rule_required">খাবারের নিয়ম বাছুন</string>
+    <string name="medicine_ongoing_toggle_label">চলবে</string>
+    <string name="ongoing_info">এই ওষুধ চলবে, নির্দিষ্ট মেয়াদ নেই।</string>
 </resources>

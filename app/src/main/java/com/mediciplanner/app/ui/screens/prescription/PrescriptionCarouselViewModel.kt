@@ -78,7 +78,8 @@ data class DraftMedicine(
     val imagePath: String? = null,
     val lineageId: String? = null,
     val stockCount: Int = 0,
-    val isAsNeeded: Boolean = false
+    val isAsNeeded: Boolean = false,
+    val isOngoing: Boolean = false
 )
 
 data class DraftPrescription(
@@ -210,6 +211,11 @@ fun hasPrescriptionChanged(
         // As-needed flag
         if (origMed.isAsNeeded != draftMed.isAsNeeded) return true
 
+        // Ongoing flag (ongoing = durationDays == null && !isAsNeeded)
+        val origOngoing = !origMed.isAsNeeded && origMed.durationDays == null
+        val draftOngoing = !draftMed.isAsNeeded && draftMed.isOngoing
+        if (origOngoing != draftOngoing) return true
+
         // Name
         if (origMed.name.trim() != draftMed.name.trim()) return true
 
@@ -231,7 +237,7 @@ fun hasPrescriptionChanged(
 
         // Duration Days
         val origDuration = origMed.durationDays
-        val draftDuration = draftMed.durationDays.toIntOrNull()
+        val draftDuration = if (draftMed.isAsNeeded || draftMed.isOngoing) null else draftMed.durationDays.toIntOrNull()
         if (origDuration != draftDuration) return true
 
         // Interval Days
@@ -421,7 +427,7 @@ class PrescriptionCarouselViewModel(
 
     fun isCard4Valid(): Boolean {
         val med = _draftMedicine.value
-        if (med.isAsNeeded) return true
+        if (med.isAsNeeded || med.isOngoing) return true
         val duration = med.durationDays
         val parsed = duration.toIntOrNull()
         val interval = med.intervalDays
@@ -507,7 +513,7 @@ class PrescriptionCarouselViewModel(
             }
             3 -> {
                 val med = _draftMedicine.value
-                if (!med.isAsNeeded) {
+                if (!med.isAsNeeded && !med.isOngoing) {
                     val duration = med.durationDays
                     val parsed = duration.toIntOrNull()
                     if (duration.isBlank() || parsed == null || parsed < 1) {
@@ -937,6 +943,10 @@ class PrescriptionCarouselViewModel(
     }
 
     fun validateIntervalAgainstDuration(): Boolean {
+        if (_draftMedicine.value.isAsNeeded || _draftMedicine.value.isOngoing) {
+            _intervalError.value = null
+            return true
+        }
         val interval = _draftMedicine.value.intervalDays
         val parsedDuration = _draftMedicine.value.durationDays.toIntOrNull()
         if (parsedDuration != null && interval > parsedDuration) {
@@ -1211,6 +1221,7 @@ class PrescriptionCarouselViewModel(
             if (value) {
                 current.copy(
                     isAsNeeded = true,
+                    isOngoing = false,
                     schedules = emptyList(),
                     durationDays = "",
                     intervalDays = 1,
@@ -1218,6 +1229,24 @@ class PrescriptionCarouselViewModel(
                 )
             } else {
                 current.copy(isAsNeeded = false)
+            }
+        }
+    }
+
+    fun updateMedicineOngoingAt(index: Int, value: Boolean) {
+        if (value) {
+            _durationError.value = null
+            _intervalError.value = null
+        }
+        updateMedicineAt(index) { current ->
+            if (value) {
+                current.copy(
+                    isOngoing = true,
+                    isAsNeeded = false,
+                    durationDays = ""
+                )
+            } else {
+                current.copy(isOngoing = false)
             }
         }
     }
@@ -1291,9 +1320,13 @@ class PrescriptionCarouselViewModel(
                     return@launch
                 }
 
-                // If currently editing a medicine, ensure duration is valid (unless as-needed)
+                // If currently editing a medicine, ensure duration is valid (unless as-needed or ongoing)
                 val currentDuration = currentMed.durationDays.toIntOrNull()
-                if (!currentMed.isAsNeeded && currentMed.name.isNotBlank() && (currentDuration == null || currentDuration < 1)) {
+                if (!currentMed.isAsNeeded &&
+                    !currentMed.isOngoing &&
+                    currentMed.name.isNotBlank() &&
+                    (currentDuration == null || currentDuration < 1)
+                ) {
                     val msg = "অনুগ্রহ করে ওষুধ সেবনের মেয়াদ (কত দিন) লিখুন"
                     _durationError.value = msg
                     _errorMessage.value = msg
@@ -1345,7 +1378,8 @@ class PrescriptionCarouselViewModel(
                 if (allMedicines.isEmpty()) {
                     val msg = when {
                         currentMed.name.isBlank() -> "কমপক্ষে একটি ওষুধ যোগ করা আবশ্যক"
-                        currentMed.isAsNeeded && currentMed.type == null -> "অনুগ্রহ করে ওষুধের ধরন সিলেক্ট করুন"
+                        (currentMed.isAsNeeded || currentMed.isOngoing) && currentMed.type == null -> "অনুগ্রহ করে ওষুধের ধরন সিলেক্ট করুন"
+                        currentMed.isOngoing && currentMed.schedules.isEmpty() -> "অনুগ্রহ করে সেবনের সময় সিলেক্ট করুন"
                         else -> "অনুগ্রহ করে ওষুধ সেবনের মেয়াদ (কত দিন) লিখুন"
                     }
                     _errorMessage.value = msg
@@ -1416,22 +1450,24 @@ class PrescriptionCarouselViewModel(
                             _isSaving.value = false
                             return@launch
                         }
-                        val parsedDuration = med.durationDays.toIntOrNull()
-                        if (parsedDuration == null || parsedDuration < 1) {
-                            val msg = "অনুগ্রহ করে ওষুধ সেবনের মেয়াদ (কত দিন) লিখুন"
-                            _durationError.value = msg
-                            _errorMessage.value = msg
-                            _saveError.value = msg
-                            _isSaving.value = false
-                            return@launch
-                        }
-                        if (maxOf(1, med.intervalDays) > parsedDuration) {
-                            val msg = "মেয়াদের চেয়ে বেশি বিরতি দেয়া যাবে না"
-                            _intervalError.value = msg
-                            _errorMessage.value = msg
-                            _saveError.value = msg
-                            _isSaving.value = false
-                            return@launch
+                        if (!med.isOngoing) {
+                            val parsedDuration = med.durationDays.toIntOrNull()
+                            if (parsedDuration == null || parsedDuration < 1) {
+                                val msg = "অনুগ্রহ করে ওষুধ সেবনের মেয়াদ (কত দিন) লিখুন"
+                                _durationError.value = msg
+                                _errorMessage.value = msg
+                                _saveError.value = msg
+                                _isSaving.value = false
+                                return@launch
+                            }
+                            if (maxOf(1, med.intervalDays) > parsedDuration) {
+                                val msg = "মেয়াদের চেয়ে বেশি বিরতি দেয়া যাবে না"
+                                _intervalError.value = msg
+                                _errorMessage.value = msg
+                                _saveError.value = msg
+                                _isSaving.value = false
+                                return@launch
+                            }
                         }
                     }
                 }
@@ -1547,7 +1583,7 @@ class PrescriptionCarouselViewModel(
                         type = medType,
                         strength = draftMed.strength.toDoubleOrNull(),
                         strengthUnit = draftMed.strengthUnit.ifBlank { null },
-                        durationDays = if (isAsNeeded) null else draftMed.durationDays.toIntOrNull(),
+                        durationDays = if (isAsNeeded || draftMed.isOngoing) null else draftMed.durationDays.toIntOrNull(),
                         intervalDays = if (isAsNeeded) 1 else maxOf(1, draftMed.intervalDays),
                         foodRule = draftMed.foodRule,
                         note = draftMed.note.ifBlank { null },
@@ -1720,6 +1756,7 @@ class PrescriptionCarouselViewModel(
                 )
             }
             val isAsNeeded = medWithSched.medicine.isAsNeeded
+            val isOngoing = !isAsNeeded && medWithSched.medicine.durationDays == null
             DraftMedicine(
                 name = medWithSched.medicine.name,
                 type = medWithSched.medicine.type,
@@ -1727,13 +1764,14 @@ class PrescriptionCarouselViewModel(
                 strengthUnit = medWithSched.medicine.strengthUnit ?: "",
                 schedules = if (isAsNeeded) emptyList() else draftScheds,
                 foodRule = medWithSched.medicine.foodRule,
-                durationDays = if (isAsNeeded) "" else (medWithSched.medicine.durationDays?.toString() ?: "7"),
+                durationDays = if (isAsNeeded || isOngoing) "" else (medWithSched.medicine.durationDays?.toString() ?: "7"),
                 intervalDays = if (isAsNeeded) 1 else medWithSched.medicine.intervalDays,
                 note = medWithSched.medicine.note ?: "",
                 imagePath = medWithSched.medicine.imagePath,
                 lineageId = medWithSched.medicine.lineageId,
                 stockCount = if (isAsNeeded) 0 else medWithSched.medicine.stockCount,
-                isAsNeeded = isAsNeeded
+                isAsNeeded = isAsNeeded,
+                isOngoing = isOngoing
             )
         }
 
@@ -1791,6 +1829,7 @@ class PrescriptionCarouselViewModel(
                 )
             }
             val isAsNeeded = medWithSched.medicine.isAsNeeded
+            val isOngoing = !isAsNeeded && medWithSched.medicine.durationDays == null
             DraftMedicine(
                 name = medWithSched.medicine.name,
                 type = medWithSched.medicine.type,
@@ -1798,13 +1837,14 @@ class PrescriptionCarouselViewModel(
                 strengthUnit = medWithSched.medicine.strengthUnit ?: "",
                 schedules = if (isAsNeeded) emptyList() else draftScheds,
                 foodRule = medWithSched.medicine.foodRule,
-                durationDays = if (isAsNeeded) "" else (medWithSched.medicine.durationDays?.toString() ?: "7"),
+                durationDays = if (isAsNeeded || isOngoing) "" else (medWithSched.medicine.durationDays?.toString() ?: "7"),
                 intervalDays = if (isAsNeeded) 1 else medWithSched.medicine.intervalDays,
                 note = medWithSched.medicine.note ?: "",
                 imagePath = medWithSched.medicine.imagePath,
                 lineageId = medWithSched.medicine.lineageId,
                 stockCount = if (isAsNeeded) 0 else medWithSched.medicine.stockCount,
-                isAsNeeded = isAsNeeded
+                isAsNeeded = isAsNeeded,
+                isOngoing = isOngoing
             )
         }
 
@@ -1850,6 +1890,7 @@ class PrescriptionCarouselViewModel(
                 )
             }
             val isAsNeeded = medWithSched.medicine.isAsNeeded
+            val isOngoing = !isAsNeeded && medWithSched.medicine.durationDays == null
             DraftMedicine(
                 name = medWithSched.medicine.name,
                 type = medWithSched.medicine.type,
@@ -1857,13 +1898,14 @@ class PrescriptionCarouselViewModel(
                 strengthUnit = medWithSched.medicine.strengthUnit ?: "",
                 schedules = if (isAsNeeded) emptyList() else draftScheds,
                 foodRule = medWithSched.medicine.foodRule,
-                durationDays = if (isAsNeeded) "" else (medWithSched.medicine.durationDays?.toString() ?: "7"),
+                durationDays = if (isAsNeeded || isOngoing) "" else (medWithSched.medicine.durationDays?.toString() ?: "7"),
                 intervalDays = if (isAsNeeded) 1 else medWithSched.medicine.intervalDays,
                 note = medWithSched.medicine.note ?: "",
                 imagePath = medWithSched.medicine.imagePath,
                 lineageId = medWithSched.medicine.lineageId,
                 stockCount = if (isAsNeeded) 0 else medWithSched.medicine.stockCount,
-                isAsNeeded = isAsNeeded
+                isAsNeeded = isAsNeeded,
+                isOngoing = isOngoing
             )
         }
 
@@ -2021,36 +2063,38 @@ class PrescriptionCarouselViewModel(
             )
         }
         val defaultDoseUnit = getDoseUnitsForType(medicine.type).firstOrNull() ?: "টি"
-        _draftMedicine.value = DraftMedicine(
-            name = medicine.name,
-            type = medicine.type,
-            strength = medicine.strength?.toString()?.removeSuffix(".0") ?: "",
-            strengthUnit = medicine.strengthUnit ?: "",
-            schedules = if (medicine.isAsNeeded) {
-                emptyList()
-            } else if (draftSchedules.isNotEmpty()) {
-                draftSchedules
-            } else {
-                listOf(
-                    DraftSchedule(
-                        slot = DoseSlot.MORNING,
-                        time = "08:00",
-                        doseAmount = "1",
-                        doseUnit = defaultDoseUnit,
-                        isExpanded = true,
-                        foodRule = medicine.foodRule
+            val isOngoing = !medicine.isAsNeeded && medicine.durationDays == null
+            _draftMedicine.value = DraftMedicine(
+                name = medicine.name,
+                type = medicine.type,
+                strength = medicine.strength?.toString()?.removeSuffix(".0") ?: "",
+                strengthUnit = medicine.strengthUnit ?: "",
+                schedules = if (medicine.isAsNeeded) {
+                    emptyList()
+                } else if (draftSchedules.isNotEmpty()) {
+                    draftSchedules
+                } else {
+                    listOf(
+                        DraftSchedule(
+                            slot = DoseSlot.MORNING,
+                            time = "08:00",
+                            doseAmount = "1",
+                            doseUnit = defaultDoseUnit,
+                            isExpanded = true,
+                            foodRule = medicine.foodRule
+                        )
                     )
-                )
-            },
-            foodRule = medicine.foodRule,
-            durationDays = if (medicine.isAsNeeded) "" else (medicine.durationDays?.toString() ?: "7"),
-            intervalDays = if (medicine.isAsNeeded) 1 else medicine.intervalDays,
-            note = medicine.note ?: "",
-            imagePath = medicine.imagePath,
-            lineageId = medicine.lineageId,
-            stockCount = if (medicine.isAsNeeded) 0 else medicine.stockCount,
-            isAsNeeded = medicine.isAsNeeded
-        )
+                },
+                foodRule = medicine.foodRule,
+                durationDays = if (medicine.isAsNeeded || isOngoing) "" else (medicine.durationDays?.toString() ?: "7"),
+                intervalDays = if (medicine.isAsNeeded) 1 else medicine.intervalDays,
+                note = medicine.note ?: "",
+                imagePath = medicine.imagePath,
+                lineageId = medicine.lineageId,
+                stockCount = if (medicine.isAsNeeded) 0 else medicine.stockCount,
+                isAsNeeded = medicine.isAsNeeded,
+                isOngoing = isOngoing
+            )
         _errorMessage.value = null
         _saveError.value = null
     }
