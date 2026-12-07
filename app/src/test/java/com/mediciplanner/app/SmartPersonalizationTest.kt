@@ -36,6 +36,9 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -381,5 +384,102 @@ class SmartPersonalizationTest {
         } finally {
             db.close()
         }
+    }
+
+    @Test
+    fun testMobileAndEmailValidationInViewModelAndSaveDoesNotBlock() = runTest {
+        val testViewModel = PersonalizationViewModel(themePreferences, AppThemeMode.NEUTRAL)
+
+        // Blank optional fields produce no errors
+        testViewModel.updateMobile("")
+        testViewModel.updateEmail("")
+        assertNull(testViewModel.uiState.value.mobileErrorResId)
+        assertNull(testViewModel.uiState.value.emailErrorResId)
+
+        // Invalid BD mobile formats -> inline error set
+        testViewModel.updateMobile("01712345")
+        assertNotNull(testViewModel.uiState.value.mobileErrorResId)
+        testViewModel.updateMobile("02712345678")
+        assertNotNull(testViewModel.uiState.value.mobileErrorResId)
+
+        // Valid 11-digit BD mobile (ASCII and Bengali) -> error clears
+        testViewModel.updateMobile("01712345678")
+        assertNull(testViewModel.uiState.value.mobileErrorResId)
+        testViewModel.updateMobile("০১৭১২৩৪৫৬৭৮")
+        assertNull(testViewModel.uiState.value.mobileErrorResId)
+
+        // Invalid email -> inline error set; valid email -> clears
+        testViewModel.updateEmail("invalid-email")
+        assertNotNull(testViewModel.uiState.value.emailErrorResId)
+        testViewModel.updateEmail("user@example.com")
+        assertNull(testViewModel.uiState.value.emailErrorResId)
+
+        // Re-set invalid mobile and invalid email, then call savePersonalization:
+        // savePersonalization() checks both and sets errors, while NOT blocking save (optional fields)
+        testViewModel.updateMobile("12345")
+        testViewModel.updateEmail("bad@")
+        var completed = false
+        testViewModel.savePersonalization { _, _, _ ->
+            completed = true
+        }
+        assertTrue("Optional invalid mobile must warn, not block save", completed)
+        assertNotNull(testViewModel.uiState.value.mobileErrorResId)
+        assertNotNull(testViewModel.uiState.value.emailErrorResId)
+    }
+
+    @Test
+    fun testPersonalizationScreenDisplaysInlineMobileAndEmailValidationErrors() {
+        val testViewModel = PersonalizationViewModel(themePreferences, AppThemeMode.NEUTRAL)
+        var savedCalled = false
+
+        composeTestRule.setContent {
+            MediciTheme {
+                PersonalizationScreen(
+                    currentTheme = AppThemeMode.NEUTRAL,
+                    onThemeSelected = {},
+                    onSaveAndContinue = { _, _, _ -> savedCalled = true },
+                    onSkip = {},
+                    viewModel = testViewModel
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        // Initially no inline errors
+        composeTestRule.onNodeWithTag("profile_mobile_error").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("profile_email_error").assertDoesNotExist()
+
+        // Enter invalid mobile & email
+        composeTestRule.onNodeWithTag("profile_mobile_input")
+            .performScrollTo()
+            .performTextReplacement("01712")
+        composeTestRule.onNodeWithTag("profile_email_input")
+            .performScrollTo()
+            .performTextReplacement("not-an-email")
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("profile_mobile_input").performScrollTo()
+        composeTestRule.onNodeWithTag("profile_mobile_error", useUnmergedTree = true)
+            .assertIsDisplayed()
+            .assertTextContains("১১ ডিজিট", substring = true)
+
+        composeTestRule.onNodeWithTag("profile_email_input").performScrollTo()
+        composeTestRule.onNodeWithTag("profile_email_error", useUnmergedTree = true)
+            .assertIsDisplayed()
+            .assertTextContains("ইমেইল", substring = true)
+
+        // Fix email, leave mobile invalid -> save still completes (does not block)
+        composeTestRule.onNodeWithTag("profile_email_input")
+            .performScrollTo()
+            .performTextReplacement("patient@example.com")
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("profile_email_error", useUnmergedTree = true).assertDoesNotExist()
+        composeTestRule.onNodeWithTag("profile_mobile_error", useUnmergedTree = true).assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("personalization_get_started_button")
+            .performClick()
+        composeTestRule.waitForIdle()
+
+        assertTrue(savedCalled)
     }
 }

@@ -14,6 +14,7 @@ fun getMedicineTypeResId(type: MedicineType): Int {
         MedicineType.SYRUP -> R.string.type_syrup
         MedicineType.DROPS -> R.string.type_drops
         MedicineType.INHALER -> R.string.type_inhaler
+        MedicineType.SPRAY -> R.string.type_spray
         MedicineType.OINTMENT -> R.string.type_ointment
         MedicineType.INJECTION -> R.string.type_injection
     }
@@ -84,6 +85,7 @@ fun getFoodRuleLabelResId(type: MedicineType?): Int {
         MedicineType.CAPSULE,
         MedicineType.SYRUP -> R.string.rule_consumption
         MedicineType.INHALER,
+        MedicineType.SPRAY,
         MedicineType.INJECTION,
         MedicineType.OINTMENT,
         MedicineType.DROPS,
@@ -99,6 +101,7 @@ fun getUnitResId(unit: String): Int {
         "mg/5mL" -> R.string.unit_mg_5ml
         "mg/mL" -> R.string.unit_mg_ml
         "mcg/puff" -> R.string.unit_mcg_puff
+        "mcg/spray" -> R.string.unit_mcg_spray
         "IU/mL" -> R.string.unit_iu_ml
         "%" -> R.string.unit_percent
         "mg/g" -> R.string.unit_mg_g
@@ -108,6 +111,7 @@ fun getUnitResId(unit: String): Int {
         "tsp" -> R.string.unit_tsp
         "drop" -> R.string.unit_drop
         "puff" -> R.string.unit_puff
+        "spray" -> R.string.unit_spray
         "unit" -> R.string.unit_unit
         "application" -> R.string.unit_application
         else -> R.string.unit_mg

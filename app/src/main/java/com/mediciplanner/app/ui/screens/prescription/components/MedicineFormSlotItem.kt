@@ -317,6 +317,36 @@ fun MedicineFormSlotItem(
                 }
             }
 
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = stringResource(R.string.dose_amount_helper_text),
+                style = MaterialTheme.typography.labelSmall,
+                color = MediciTheme.colors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .padding(start = 4.dp)
+                    .testTag("medicine_form_${medicineIndex}_dose_amount_helper_$slotTag")
+            )
+
+            val parsedDoseAmount = DoseAmountHelper.parseDoseAmount(schedule.doseAmount)
+            if (parsedDoseAmount != null && parsedDoseAmount > 20.0) {
+                val formattedAmount = DoseAmountHelper.formatDoseAmount(parsedDoseAmount, useBengaliDigits = false)
+                val unitLabel = schedule.doseUnit.trim().ifBlank { "pcs" }
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = stringResource(R.string.warning_dose_amount_high, formattedAmount, unitLabel),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MediciTheme.colors.warning,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .padding(start = 4.dp)
+                        .testTag("medicine_form_${medicineIndex}_warning_dose_amount_high_$slotTag")
+                )
+            }
+
             if (showError && isAmountEmpty) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(

@@ -159,6 +159,9 @@ fun AddPrescriptionListScreen(
             onUpdateMedicine = { index, name, dose, foodRule ->
                 viewModel.updateReviewMedicine(index, name, dose, foodRule)
             },
+            onUpdateAsNeeded = { index, isAsNeeded ->
+                viewModel.updateReviewMedicineAsNeeded(index, isAsNeeded)
+            },
             onDeleteMedicine = { index ->
                 viewModel.removeReviewMedicine(index)
             },
@@ -450,7 +453,7 @@ fun AddPrescriptionListScreen(
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
                         color = MediciTheme.colors.warning,
-                        maxLines = 2,
+                        maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )

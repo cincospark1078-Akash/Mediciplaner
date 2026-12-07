@@ -20,7 +20,8 @@ data class ParsedMedicine(
     val rawText: String = "",
     val duration: String? = null,
     val strength: String? = null,
-    val parsedDoses: List<ParsedDose> = OcrParser.parseDosePattern(dose)
+    val parsedDoses: List<ParsedDose> = OcrParser.parseDosePattern(dose),
+    val isAsNeeded: Boolean = false
 )
 
 object OcrParser {
@@ -59,19 +60,31 @@ object OcrParser {
     )
 
     private val strengthRegex = Regex(
-        """\b\d+(?:\.\d+)?\s*(?:mg/5\s*ml|mg/ml|mcg/puff|iu/ml|mg/g|mg|mcg|ml|gm|g|iu|%)\b""",
+        """\b\d+(?:\.\d+)?\s*(?:mg/5\s*ml|mg/ml|mcg/spray|mcg/puff|iu/ml|mg/g|mg|mcg|ml|gm|g|iu|%)\b""",
         RegexOption.IGNORE_CASE
     )
 
     // Trailing combination strength pattern (e.g., "75 mg + 75 mg", "500mg + 125mg", "75+75 mg")
     private val trailingCombinationStrengthRegex = Regex(
-        """(?:\s*[\(\[\{]?\s*)(\d+(?:\.\d+)?\s*(?:mg/5\s*ml|mg/ml|mcg/puff|iu/ml|mg/g|mg|mcg|ml|gm|g|iu|%)?(?:\s*\+\s*\d+(?:\.\d+)?\s*(?:mg/5\s*ml|mg/ml|mcg/puff|iu/ml|mg/g|mg|mcg|ml|gm|g|iu|%))+)\s*[\)\]\}]?\s*$""",
+        """(?:\s*[\(\[\{]?\s*)(\d+(?:\.\d+)?\s*(?:mg/5\s*ml|mg/ml|mcg/spray|mcg/puff|iu/ml|mg/g|mg|mcg|ml|gm|g|iu|%)?(?:\s*\+\s*\d+(?:\.\d+)?\s*(?:mg/5\s*ml|mg/ml|mcg/spray|mcg/puff|iu/ml|mg/g|mg|mcg|ml|gm|g|iu|%))+)\s*[\)\]\}]?\s*$""",
+        RegexOption.IGNORE_CASE
+    )
+
+    // Combination strength followed by a trailing parenthetical generic name, e.g.:
+    // "Tab. Preclot AS 75 mg + 75 mg (Clopidogrel + Aspirin)" or "Tab. RTV Eze 10mg+10mg (Rosuvastatin)"
+    private val combinationStrengthBeforeGenericRegex = Regex(
+        """(?:\s+)(\d+(?:\.\d+)?\s*(?:mg/5\s*ml|mg/ml|mcg/spray|mcg/puff|iu/ml|mg/g|mg|mcg|ml|gm|g|iu|%)?(?:\s*\+\s*\d+(?:\.\d+)?\s*(?:mg/5\s*ml|mg/ml|mcg/spray|mcg/puff|iu/ml|mg/g|mg|mcg|ml|gm|g|iu|%))+)(?=\s*\([^)]+\)\s*$)""",
+        RegexOption.IGNORE_CASE
+    )
+
+    private val inlineCombinationStrengthRegex = Regex(
+        """\b\d+(?:\.\d+)?\s*(?:mg/5\s*ml|mg/ml|mcg/spray|mcg/puff|iu/ml|mg/g|mg|mcg|ml|gm|g|iu|%)?(?:\s*\+\s*\d+(?:\.\d+)?\s*(?:mg/5\s*ml|mg/ml|mcg/spray|mcg/puff|iu/ml|mg/g|mg|mcg|ml|gm|g|iu|%))+(?![a-zA-Z0-9])""",
         RegexOption.IGNORE_CASE
     )
 
     // Required medicine keywords ("Tab.", "Cap.", "Syp.", "Spray", "Inj.", "Drop", "mg", "mcg") or known medicine suffixes
     private val medicineKeywordRegex = Regex(
-        """(?:^|\b)(?:tab(?:let)?|cap(?:sule)?|syp|syrup|susp(?:ension)?|spray|inj(?:ection)?|drops?|inhaler|oint(?:ment)?|cream|gel)\.?(?:\b|$)|\b\d*(?:\.\d+)?\s*(?:mg/5\s*ml|mg/ml|mcg/puff|iu/ml|mg/g|mg|mcg)\b""",
+        """(?:^|\b)(?:tab(?:let)?|cap(?:sule)?|syp|syrup|susp(?:ension)?|spray|inj(?:ection)?|drops?|inhaler|oint(?:ment)?|cream|gel)\.?(?:\b|$)|\b\d*(?:\.\d+)?\s*(?:mg/5\s*ml|mg/ml|mcg/spray|mcg/puff|iu/ml|mg/g|mg|mcg)\b""",
         RegexOption.IGNORE_CASE
     )
 
@@ -116,8 +129,13 @@ object OcrParser {
         RegexOption.IGNORE_CASE
     )
 
+    private val asNeededRegex = Regex(
+        """(?:\b(?:sos|prn)\b|\b(?:if|when)\s+needed\b|প্রয়োজনে|প্রয়োজন\s*হলে)""",
+        RegexOption.IGNORE_CASE
+    )
+
     private val stopWordsOnlyRegex = Regex(
-        """^(?:for|x|×|take|after|before|with|meal|food|daily|once|twice|thrice|or|and|bd|tds|od|qid|hs|sos|stat|খাওয়ার\s*আগে|খাওয়ার\s*পরে|খাবারের\s*আগে|খাবারের\s*পরে|খালি\s*পেটে|খালিপেটে|প্রতিদিন|\s|[+\-—–,.;:()/\[\]])+$""",
+        """^(?:for|x|×|take|after|before|with|meal|food|daily|once|twice|thrice|or|and|bd|tds|od|qid|hs|sos|prn|stat|খাওয়ার\s*আগে|খাওয়ার\s*পরে|খাবারের\s*আগে|খাবারের\s*পরে|খালি\s*পেটে|খালিপেটে|প্রয়োজনে|প্রতিদিন|\s|[+\-—–,.;:()/\[\]])+$""",
         RegexOption.IGNORE_CASE
     )
 
@@ -179,12 +197,14 @@ object OcrParser {
 
             val hasMedicineKeywordOrSuffix = isMedicineKeywordLine(normalizedLine)
 
-            // Extract food rule (if present on this line)
+            // Extract food rule & as-needed marker (if present on this line)
             val extractedFoodRule = extractFoodRule(normalizedLine)
             val lineWithoutFoodRule = stripFoodRulePhrases(normalizedLine)
+            val extractedIsAsNeeded = asNeededRegex.containsMatchIn(lineWithoutFoodRule)
+            val lineWithoutAsNeeded = asNeededRegex.replace(lineWithoutFoodRule, " ")
 
             // Extract duration first so trailing numbers in duration aren't merged into dose
-            val durationMatch = durationRegex.find(lineWithoutFoodRule)
+            val durationMatch = durationRegex.find(lineWithoutAsNeeded)
             val extractedDuration = durationMatch?.let {
                 val count = it.groupValues[1]
                 val unit = it.groupValues[2].trim()
@@ -192,9 +212,9 @@ object OcrParser {
             }
 
             val lineWithoutDuration = if (durationMatch != null) {
-                lineWithoutFoodRule.replaceRange(durationMatch.range, " ")
+                lineWithoutAsNeeded.replaceRange(durationMatch.range, " ")
             } else {
-                lineWithoutFoodRule
+                lineWithoutAsNeeded
             }
 
             // Extract dosage (skip matches immediately followed by strength units like "75+75 mg")
@@ -230,11 +250,12 @@ object OcrParser {
                         foodRule = extractedFoodRule,
                         duration = extractedDuration,
                         strength = extractedStrength,
-                        rawLines = mutableListOf(rawLine)
+                        rawLines = mutableListOf(rawLine),
+                        isAsNeeded = extractedIsAsNeeded
                     )
                 )
             } else if (results.isNotEmpty() &&
-                (extractedDose != null || extractedDuration != null || extractedFoodRule != null) &&
+                (extractedDose != null || extractedDuration != null || extractedFoodRule != null || extractedIsAsNeeded) &&
                 !hasName
             ) {
                 // Continuation line (e.g., dose, duration, or food rule on a separate line below medicine name)
@@ -248,6 +269,9 @@ object OcrParser {
                 if (last.foodRule == null && extractedFoodRule != null) {
                     last.foodRule = extractedFoodRule
                 }
+                if (extractedIsAsNeeded) {
+                    last.isAsNeeded = true
+                }
                 last.rawLines.add(rawLine)
             }
         }
@@ -260,7 +284,8 @@ object OcrParser {
                 rawText = it.rawLines.joinToString("\n"),
                 duration = it.duration,
                 strength = it.strength,
-                parsedDoses = parseDosePattern(it.dose)
+                parsedDoses = parseDosePattern(it.dose),
+                isAsNeeded = it.isAsNeeded
             )
         }
     }
@@ -276,25 +301,46 @@ object OcrParser {
         // Extract strength and strength unit if present in name, or fall back to parsed.strength
         var strengthValue = ""
         var strengthUnitValue = ""
-        val strengthMatch = strengthRegex.find(cleanName)
-        if (strengthMatch != null) {
-            val fullToken = strengthMatch.value.trim()
-            val numberMatch = Regex("""^(\d+(?:\.\d+)?)\s*(.+)$""").find(fullToken)
-            if (numberMatch != null) {
-                strengthValue = numberMatch.groupValues[1]
-                strengthUnitValue = normalizeStrengthUnit(numberMatch.groupValues[2].trim())
+        val comboMatch = inlineCombinationStrengthRegex.find(cleanName)
+        if (comboMatch != null) {
+            val comboText = comboMatch.value.trim()
+            val firstNumberMatch = Regex("""^(\d+(?:\.\d+)?)""").find(comboText)
+            val unitMatch = strengthRegex.find(comboText)
+            if (firstNumberMatch != null) {
+                strengthValue = firstNumberMatch.groupValues[1]
             }
-            cleanName = cleanName.removeRange(strengthMatch.range).trim()
+            if (unitMatch != null) {
+                val unitOnly = Regex("""^\d+(?:\.\d+)?\s*(.+)$""").find(unitMatch.value.trim())
+                if (unitOnly != null) {
+                    strengthUnitValue = normalizeStrengthUnit(unitOnly.groupValues[1].trim())
+                }
+            }
+            cleanName = cleanName.removeRange(comboMatch.range).trim()
                 .replace(Regex("""\s{2,}"""), " ")
                 .trimEnd('-', ',', ' ')
-        } else if (!parsed.strength.isNullOrBlank()) {
-            val fallbackMatch = strengthRegex.find(parsed.strength)
-            if (fallbackMatch != null) {
-                val fullToken = fallbackMatch.value.trim()
+        } else {
+            val strengthMatch = strengthRegex.find(cleanName)
+            val isPrecededByPlus = strengthMatch != null &&
+                cleanName.substring(0, strengthMatch.range.first).trimEnd().endsWith("+")
+            if (strengthMatch != null && !isPrecededByPlus) {
+                val fullToken = strengthMatch.value.trim()
                 val numberMatch = Regex("""^(\d+(?:\.\d+)?)\s*(.+)$""").find(fullToken)
                 if (numberMatch != null) {
                     strengthValue = numberMatch.groupValues[1]
                     strengthUnitValue = normalizeStrengthUnit(numberMatch.groupValues[2].trim())
+                }
+                cleanName = cleanName.removeRange(strengthMatch.range).trim()
+                    .replace(Regex("""\s{2,}"""), " ")
+                    .trimEnd('-', ',', ' ')
+            } else if (!parsed.strength.isNullOrBlank()) {
+                val fallbackMatch = strengthRegex.find(parsed.strength)
+                if (fallbackMatch != null) {
+                    val fullToken = fallbackMatch.value.trim()
+                    val numberMatch = Regex("""^(\d+(?:\.\d+)?)\s*(.+)$""").find(fullToken)
+                    if (numberMatch != null) {
+                        strengthValue = numberMatch.groupValues[1]
+                        strengthUnitValue = normalizeStrengthUnit(numberMatch.groupValues[2].trim())
+                    }
                 }
             }
         }
@@ -302,8 +348,12 @@ object OcrParser {
         val finalName = if (cleanName.isNotBlank()) cleanName else rawName
         val doseUnit = UnitHelper.getDoseUnitsForType(inferredType).firstOrNull() ?: "টি"
         val resolvedFoodRule = parsed.foodRule ?: FoodRule.AFTER
-        val schedules = parseSchedules(parsed.dose, doseUnit, parsed.foodRule)
-        val durationDays = parseDurationDays(parsed.duration)
+        val schedules = if (parsed.isAsNeeded) {
+            emptyList()
+        } else {
+            parseSchedules(parsed.dose, doseUnit, parsed.foodRule)
+        }
+        val durationDays = if (parsed.isAsNeeded) "" else parseDurationDays(parsed.duration)
 
         return DraftMedicine(
             name = finalName,
@@ -312,7 +362,8 @@ object OcrParser {
             strengthUnit = strengthUnitValue,
             schedules = schedules,
             foodRule = resolvedFoodRule,
-            durationDays = durationDays
+            durationDays = durationDays,
+            isAsNeeded = parsed.isAsNeeded
         )
     }
 
@@ -333,7 +384,9 @@ object OcrParser {
     }
 
     private fun splitNameAndTrailingStrength(candidate: String): Pair<String, String?> {
-        val match = trailingCombinationStrengthRegex.find(candidate) ?: return candidate to null
+        val match = trailingCombinationStrengthRegex.find(candidate)
+            ?: combinationStrengthBeforeGenericRegex.find(candidate)
+            ?: return candidate to null
         val extractedStrength = match.groupValues[1]
             .replace(Regex("""\s{2,}"""), " ")
             .replace(Regex("""\s*\+\s*"""), " + ")
@@ -437,7 +490,8 @@ object OcrParser {
             Regex("""\bcap(?:sule)?\.?\b""").containsMatchIn(lower) -> MedicineType.CAPSULE
             Regex("""\b(?:syp|syrup|susp(?:ension)?)\.?\b""").containsMatchIn(lower) -> MedicineType.SYRUP
             Regex("""\bdrops?\.?\b""").containsMatchIn(lower) -> MedicineType.DROPS
-            Regex("""\b(?:inhaler|spray)\.?\b""").containsMatchIn(lower) -> MedicineType.INHALER
+            Regex("""\bspray\.?\b""").containsMatchIn(lower) -> MedicineType.SPRAY
+            Regex("""\binhaler\.?\b""").containsMatchIn(lower) -> MedicineType.INHALER
             Regex("""\b(?:oint(?:ment)?|cream|gel)\.?\b""").containsMatchIn(lower) -> MedicineType.OINTMENT
             Regex("""\binj(?:ection)?\.?\b""").containsMatchIn(lower) -> MedicineType.INJECTION
             else -> MedicineType.TABLET
@@ -452,6 +506,7 @@ object OcrParser {
             "mg/5ml" -> "mg/5mL"
             "mg/ml" -> "mg/mL"
             "mcg/puff" -> "mcg/puff"
+            "mcg/spray" -> "mcg/spray"
             "iu/ml" -> "IU/mL"
             "%" -> "%"
             "mg/g" -> "mg/g"
@@ -584,6 +639,7 @@ object OcrParser {
         var foodRule: FoodRule?,
         var duration: String?,
         var strength: String?,
-        val rawLines: MutableList<String>
+        val rawLines: MutableList<String>,
+        var isAsNeeded: Boolean = false
     )
 }

@@ -34,6 +34,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Medication
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Schedule
@@ -91,6 +92,7 @@ fun OcrReviewScreen(
     imageUri: Uri?,
     medicines: List<ParsedMedicine>,
     onUpdateMedicine: (index: Int, name: String, dose: String?, foodRule: FoodRule?) -> Unit,
+    onUpdateAsNeeded: (index: Int, isAsNeeded: Boolean) -> Unit = { _, _ -> },
     onDeleteMedicine: (index: Int) -> Unit,
     onAddNewMedicine: () -> Unit,
     onAddAll: () -> Unit,
@@ -346,6 +348,9 @@ fun OcrReviewScreen(
                         onFoodRuleChanged = { newRule ->
                             onUpdateMedicine(originalIndex, item.name, item.dose, newRule)
                         },
+                        onAsNeededChanged = { isAsNeeded ->
+                            onUpdateAsNeeded(originalIndex, isAsNeeded)
+                        },
                         onDelete = {
                             onDeleteMedicine(originalIndex)
                         }
@@ -465,7 +470,7 @@ fun OcrReviewScreen(
                             validNamed.isEmpty() -> {
                                 localErrorResId = R.string.ocr_review_empty_error
                             }
-                            validNamed.any { it.foodRule == null } -> {
+                            validNamed.any { !it.isAsNeeded && it.foodRule == null } -> {
                                 localErrorResId = R.string.ocr_review_food_rule_missing_error
                             }
                             else -> {
@@ -511,6 +516,7 @@ private fun OcrReviewMedicineCard(
     onNameChanged: (String) -> Unit,
     onDoseChanged: (String) -> Unit,
     onFoodRuleChanged: (FoodRule) -> Unit,
+    onAsNeededChanged: (Boolean) -> Unit,
     onDelete: () -> Unit
 ) {
     var foodDropdownExpanded by remember { mutableStateOf(false) }
@@ -657,6 +663,145 @@ private fun OcrReviewMedicineCard(
                     .testTag("ocr_review_name_input_$index")
             )
 
+            if (isIncompleteCombinationName(medicine.name)) {
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = MediciTheme.colors.warning.copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, MediciTheme.colors.warning),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics(mergeDescendants = true) {}
+                        .testTag("ocr_review_incomplete_combo_warning_$index")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Warning,
+                            contentDescription = stringResource(R.string.ocr_review_incomplete_combo_warning),
+                            tint = MediciTheme.colors.warning,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.ocr_review_incomplete_combo_warning),
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Medium,
+                            color = MediciTheme.colors.warning,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+
+            // Regular vs As-Needed Mode FilterChips
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("ocr_review_mode_row_$index"),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val isRegularSelected = !medicine.isAsNeeded
+                FilterChip(
+                    selected = isRegularSelected,
+                    onClick = { onAsNeededChanged(false) },
+                    label = {
+                        Text(
+                            text = stringResource(R.string.medicine_mode_regular),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    shape = RoundedCornerShape(20.dp),
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MediciTheme.colors.primaryContainer,
+                        selectedLabelColor = MediciTheme.colors.primary,
+                        containerColor = MediciTheme.colors.surface,
+                        labelColor = MediciTheme.colors.textSecondary
+                    ),
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = isRegularSelected,
+                        borderColor = MediciTheme.colors.outlineVariant,
+                        selectedBorderColor = MediciTheme.colors.primary
+                    ),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("ocr_review_mode_regular_$index")
+                )
+                val isAsNeededSelected = medicine.isAsNeeded
+                FilterChip(
+                    selected = isAsNeededSelected,
+                    onClick = { onAsNeededChanged(true) },
+                    label = {
+                        Text(
+                            text = stringResource(R.string.medicine_mode_as_needed),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    shape = RoundedCornerShape(20.dp),
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MediciTheme.colors.primaryContainer,
+                        selectedLabelColor = MediciTheme.colors.primary,
+                        containerColor = MediciTheme.colors.surface,
+                        labelColor = MediciTheme.colors.textSecondary
+                    ),
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = isAsNeededSelected,
+                        borderColor = MediciTheme.colors.outlineVariant,
+                        selectedBorderColor = MediciTheme.colors.primary
+                    ),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("ocr_review_mode_as_needed_$index")
+                )
+            }
+
+            if (medicine.isAsNeeded) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            color = MediciTheme.colors.primaryContainer.copy(alpha = 0.6f),
+                            shape = RoundedCornerShape(20.dp)
+                        )
+                        .border(
+                            width = 1.dp,
+                            color = MediciTheme.colors.primary.copy(alpha = 0.25f),
+                            shape = RoundedCornerShape(20.dp)
+                        )
+                        .padding(horizontal = 16.dp, vertical = 14.dp)
+                        .semantics(mergeDescendants = true) {}
+                        .testTag("ocr_review_as_needed_info_$index")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Info,
+                            contentDescription = null,
+                            tint = MediciTheme.colors.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.as_needed_info),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MediciTheme.colors.textPrimary,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            } else {
             // Dose Field
             OutlinedTextField(
                 value = medicine.dose.orEmpty(),
@@ -950,6 +1095,7 @@ private fun OcrReviewMedicineCard(
                     }
                 }
             }
+            }
         }
     }
 }
@@ -969,3 +1115,22 @@ private val OCR_QUICK_DOSE_PATTERNS = listOf(
     DosePatternPreset("1/2+0+1/2", R.string.ocr_dose_pattern_half_0_half, "half_0_half"),
     DosePatternPreset("1/2+1/2+1/2", R.string.ocr_dose_pattern_half_half_half, "half_half_half")
 )
+
+private val plusWithStrengthRegex = Regex(
+    """\+\s*\d+(?:\.\d+)?\s*(?:mg/5\s*ml|mg/ml|mcg/spray|mcg/puff|iu/ml|mg/g|mg|mcg|ml|gm|g|iu|%)(?![a-zA-Z0-9])""",
+    RegexOption.IGNORE_CASE
+)
+
+private val precedingNumberBeforePlusRegex = Regex(
+    """\b\d+(?:\.\d+)?\s*(?:mg/5\s*ml|mg/ml|mcg/spray|mcg/puff|iu/ml|mg/g|mg|mcg|ml|gm|g|iu|%)?\s*$""",
+    RegexOption.IGNORE_CASE
+)
+
+internal fun isIncompleteCombinationName(name: String): Boolean {
+    val normalized = DoseAmountHelper.normalizeDigits(name).trim()
+    if (normalized.isEmpty()) return false
+    return plusWithStrengthRegex.findAll(normalized).any { match ->
+        val prefix = normalized.substring(0, match.range.first)
+        prefix.any { it.isLetter() } && !precedingNumberBeforePlusRegex.containsMatchIn(prefix)
+    }
+}

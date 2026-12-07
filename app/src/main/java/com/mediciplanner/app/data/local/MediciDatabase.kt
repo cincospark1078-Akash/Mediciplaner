@@ -32,7 +32,7 @@ import com.mediciplanner.app.data.local.entity.SlotReminderState
         PatientEntity::class,
         SlotReminderState::class
     ],
-    version = 20,
+    version = 21,
     exportSchema = false
 )
 @TypeConverters(Converters::class, ListConverter::class)
@@ -282,6 +282,12 @@ abstract class MediciDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_20_21 = object : Migration(20, 21) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // MedicineType.SPRAY enum constant added; medicines.type is TEXT so existing v20 rows stay intact.
+            }
+        }
+
         private val DEFAULT_PATIENT_CALLBACK = object : RoomDatabase.Callback() {
             override fun onCreate(db: SupportSQLiteDatabase) {
                 super.onCreate(db)
@@ -328,7 +334,8 @@ abstract class MediciDatabase : RoomDatabase() {
                     MIGRATION_16_17,
                     MIGRATION_17_18,
                     MIGRATION_18_19,
-                    MIGRATION_19_20
+                    MIGRATION_19_20,
+                    MIGRATION_20_21
                 )
                 .addCallback(DEFAULT_PATIENT_CALLBACK)
                 .build()

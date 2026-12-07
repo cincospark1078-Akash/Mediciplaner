@@ -18,6 +18,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextReplacement
 import androidx.core.app.ActivityOptionsCompat
 import androidx.room.Room
@@ -489,12 +490,18 @@ class OcrParserAndDraftTest {
             composeTestRule.onNodeWithTag("ocr_review_screen").assertIsDisplayed()
             composeTestRule.onNodeWithTag("ocr_review_image_thumbnail").assertIsDisplayed()
             composeTestRule.onNodeWithTag("ocr_review_item_0").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("ocr_review_list").performScrollToIndex(2)
+            composeTestRule.waitForIdle()
             composeTestRule.onNodeWithTag("ocr_review_item_1").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("ocr_review_list").performScrollToIndex(1)
+            composeTestRule.waitForIdle()
 
             // Edit first medicine name and dose
             composeTestRule.onNodeWithTag("ocr_review_name_input_0")
+                .performScrollTo()
                 .performTextReplacement("Tab. Napa Extra 500 mg")
             composeTestRule.onNodeWithTag("ocr_review_dose_input_0")
+                .performScrollTo()
                 .performTextReplacement("0+1/2+0")
             composeTestRule.waitForIdle()
 
@@ -508,6 +515,8 @@ class OcrParserAndDraftTest {
             composeTestRule.waitForIdle()
 
             // Delete second item
+            composeTestRule.onNodeWithTag("ocr_review_list").performScrollToIndex(2)
+            composeTestRule.waitForIdle()
             composeTestRule.onNodeWithTag("ocr_review_delete_1")
                 .performScrollTo()
                 .performClick()
@@ -515,11 +524,16 @@ class OcrParserAndDraftTest {
             assertEquals(1, viewModel.reviewMedicines.value.size)
 
             // Add a manual medicine via "Add New Medicine"
+            composeTestRule.onNodeWithTag("ocr_review_list").performScrollToIndex(2)
+            composeTestRule.waitForIdle()
             composeTestRule.onNodeWithTag("ocr_review_add_new_button")
                 .performScrollTo()
                 .performClick()
             composeTestRule.waitForIdle()
             assertEquals(2, viewModel.reviewMedicines.value.size)
+
+            composeTestRule.onNodeWithTag("ocr_review_list").performScrollToIndex(2)
+            composeTestRule.waitForIdle()
 
             composeTestRule.onNodeWithTag("ocr_review_name_input_1")
                 .performScrollTo()

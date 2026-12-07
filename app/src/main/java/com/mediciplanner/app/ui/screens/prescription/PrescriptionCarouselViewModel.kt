@@ -672,6 +672,16 @@ class PrescriptionCarouselViewModel(
         }
     }
 
+    fun updateReviewMedicineAsNeeded(index: Int, isAsNeeded: Boolean) {
+        _ocrReviewErrorRes.value = null
+        _reviewMedicines.update { list ->
+            if (index !in list.indices) return@update list
+            list.toMutableList().apply {
+                this[index] = this[index].copy(isAsNeeded = isAsNeeded)
+            }
+        }
+    }
+
     fun removeReviewMedicine(index: Int) {
         _ocrReviewErrorRes.value = null
         _reviewMedicines.update { list ->
@@ -717,7 +727,7 @@ class PrescriptionCarouselViewModel(
             return
         }
 
-        if (validMedicines.any { it.foodRule == null }) {
+        if (validMedicines.any { !it.isAsNeeded && it.foodRule == null }) {
             _ocrReviewErrorRes.value = R.string.ocr_review_food_rule_missing_error
             _toastMessage.value = "অনুগ্রহ করে সব ওষুধের খাবারের নিয়ম নির্বাচন করুন।"
             return
@@ -1710,16 +1720,113 @@ class PrescriptionCarouselViewModel(
                 onSuccessWithType?.invoke(completedSaveType)
                 onSuccess()
             } catch (e: IllegalArgumentException) {
-                val genericError = "ডাটাবেজ সংরক্ষণে ত্রুটি হয়েছে"
-                _errorMessage.value = genericError
-                _saveError.value = genericError
+                runCatching {
+                    Log.e(
+                        "PrescriptionCarouselVM",
+                        "IllegalArgumentException while saving prescription: ${e.message}",
+                        e
+                    )
+                }
+                val userError = translateValidationIllegalArgument(e)
+                _errorMessage.value = userError
+                _saveError.value = userError
                 _isSaving.value = false
             } catch (e: Exception) {
+                runCatching {
+                    Log.e(
+                        "PrescriptionCarouselVM",
+                        "Unexpected exception while saving prescription: ${e.message}",
+                        e
+                    )
+                }
                 val detail = e.localizedMessage?.takeIf { it.isNotBlank() } ?: "ডাটাবেজ সংরক্ষণে ত্রুটি হয়েছে"
                 _errorMessage.value = detail
                 _saveError.value = detail
                 _isSaving.value = false
             }
+        }
+    }
+
+    internal fun translateValidationIllegalArgument(e: IllegalArgumentException): String {
+        val raw = e.message?.trim().orEmpty()
+        if (raw.isBlank()) return "ডাটাবেজ সংরক্ষণে ত্রুটি হয়েছে"
+
+        if (raw.contains("at least 1 Medicine", ignoreCase = true)) {
+            return "কমপক্ষে একটি ওষুধ যোগ করা আবশ্যক"
+        }
+
+        val medScheduleMatch = Regex(
+            "Medicine '(.+?)' must have at least 1 DoseSchedule",
+            RegexOption.IGNORE_CASE
+        ).find(raw)
+        if (medScheduleMatch != null) {
+            val medName = medScheduleMatch.groupValues[1].trim()
+            return if (medName.isNotBlank()) {
+                "'$medName' ওষুধের জন্য কমপক্ষে একটি সেবনের সময়সূচি যোগ করুন"
+            } else {
+                "প্রতিটি ওষুধের জন্য কমপক্ষে একটি সেবনের সময়সূচি যোগ করুন"
+            }
+        }
+        if (raw.contains("DoseSchedule", ignoreCase = true)) {
+            return "প্রতিটি ওষুধের জন্য কমপক্ষে একটি সেবনের সময়সূচি যোগ করুন"
+        }
+
+        val strengthUnitMatch = Regex(
+            "Invalid strength unit '(.*?)' for medicine type (\\w+)",
+            RegexOption.IGNORE_CASE
+        ).find(raw)
+        if (strengthUnitMatch != null) {
+            val unit = strengthUnitMatch.groupValues[1]
+            val typeBn = medicineTypeToBengali(strengthUnitMatch.groupValues[2])
+            val allowed = Regex("অনুমোদিত একক:\\s*(.+)$").find(raw)?.groupValues?.getOrNull(1)?.trim()
+            return if (!allowed.isNullOrBlank()) {
+                "ওষুধের ধরন $typeBn-এর জন্য মাত্রার একক '$unit' সঠিক নয়। অনুমোদিত একক: $allowed"
+            } else {
+                "ওষুধের ধরন $typeBn-এর জন্য মাত্রার একক '$unit' সঠিক নয়"
+            }
+        }
+
+        val doseUnitMatch = Regex(
+            "Invalid dose unit '(.*?)' for medicine type (\\w+)",
+            RegexOption.IGNORE_CASE
+        ).find(raw)
+        if (doseUnitMatch != null) {
+            val unit = doseUnitMatch.groupValues[1]
+            val typeBn = medicineTypeToBengali(doseUnitMatch.groupValues[2])
+            val allowed = Regex("অনুমোদিত একক:\\s*(.+)$").find(raw)?.groupValues?.getOrNull(1)?.trim()
+            return if (!allowed.isNullOrBlank()) {
+                "ওষুধের ধরন $typeBn-এর জন্য ডোজের একক '$unit' সঠিক নয়। অনুমোদিত একক: $allowed"
+            } else {
+                "ওষুধের ধরন $typeBn-এর জন্য ডোজের একক '$unit' সঠিক নয়"
+            }
+        }
+
+        if (raw.any { it in '\u0980'..'\u09FF' }) {
+            return raw
+        }
+
+        val topFrameClass = e.stackTrace.firstOrNull()?.className.orEmpty()
+        val isKnownValidationSource = topFrameClass.contains("PrescriptionRepository") ||
+            topFrameClass.contains("UnitValidator") ||
+            topFrameClass.contains("DoseAmountHelper")
+        return if (isKnownValidationSource) {
+            "তথ্য যাচাইয়ে সমস্যা হয়েছে: $raw"
+        } else {
+            "ডাটাবেজ সংরক্ষণে ত্রুটি হয়েছে"
+        }
+    }
+
+    private fun medicineTypeToBengali(rawType: String): String {
+        return when (rawType.trim().uppercase(Locale.US)) {
+            MedicineType.TABLET.name -> "ট্যাবলেট"
+            MedicineType.CAPSULE.name -> "ক্যাপসুল"
+            MedicineType.SYRUP.name -> "সিরাপ"
+            MedicineType.DROPS.name -> "ড্রপস"
+            MedicineType.INHALER.name -> "ইনহেলার"
+            MedicineType.SPRAY.name -> "স্প্রে"
+            MedicineType.OINTMENT.name -> "মলম"
+            MedicineType.INJECTION.name -> "ইনজেকশন"
+            else -> rawType
         }
     }
 

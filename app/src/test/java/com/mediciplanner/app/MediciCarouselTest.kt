@@ -186,6 +186,11 @@ class MediciCarouselTest {
         val inhalerDoseUnits = getDoseUnitsForType(MedicineType.INHALER)
         assertTrue(inhalerDoseUnits.contains("puff"))
 
+        // SPRAY
+        val sprayDoseUnits = getDoseUnitsForType(MedicineType.SPRAY)
+        assertTrue(sprayDoseUnits.contains("spray"))
+        assertTrue(sprayDoseUnits.contains("puff"))
+
         // INJECTION
         val injectionDoseUnits = getDoseUnitsForType(MedicineType.INJECTION)
         assertTrue(injectionDoseUnits.contains("mL"))
@@ -454,6 +459,12 @@ class MediciCarouselTest {
         // INHALER -> "mcg/puff"
         assertEquals(listOf("mcg/puff"), getUnitsForType(MedicineType.INHALER))
 
+        // SPRAY -> "mcg/spray", ...
+        assertEquals(
+            listOf("mcg/spray", "mcg/puff", "mcg", "mg/mL", "%"),
+            getUnitsForType(MedicineType.SPRAY)
+        )
+
         // INJECTION -> "mg/mL", "IU/mL"
         assertEquals(listOf("mg/mL", "IU/mL"), getUnitsForType(MedicineType.INJECTION))
 
@@ -472,6 +483,7 @@ class MediciCarouselTest {
             MedicineType.SYRUP to "mg/5mL",
             MedicineType.DROPS to "mg/mL",
             MedicineType.INHALER to "mcg/puff",
+            MedicineType.SPRAY to "mcg/spray",
             MedicineType.INJECTION to "IU/mL",
             MedicineType.OINTMENT to "%"
         )

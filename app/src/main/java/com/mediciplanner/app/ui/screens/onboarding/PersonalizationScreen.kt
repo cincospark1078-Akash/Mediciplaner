@@ -1,6 +1,7 @@
 package com.mediciplanner.app.ui.screens.onboarding
 
 import android.net.Uri
+import android.util.Patterns
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -92,6 +93,7 @@ import com.mediciplanner.app.core.theme.FemalePrimary
 import com.mediciplanner.app.core.theme.MalePrimary
 import com.mediciplanner.app.core.theme.MediciTheme
 import com.mediciplanner.app.core.theme.NeutralPrimary
+import com.mediciplanner.app.core.util.DoseAmountHelper
 import com.mediciplanner.app.data.preferences.ThemePreferences
 import com.mediciplanner.app.ui.components.BouncingButton
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -105,7 +107,9 @@ import java.util.UUID
 data class PersonalizationUiState(
     val userName: String = "",
     val userMobile: String = "",
+    val mobileErrorResId: Int? = null,
     val userEmail: String = "",
+    val emailErrorResId: Int? = null,
     val userAddress: String = "",
     val userProfilePicPath: String = "",
     val greetingPreference: String = "universal",
@@ -133,10 +137,15 @@ class PersonalizationViewModel(
             val savedGreeting = themePreferences.greetingPreferenceFlow.first()
             val savedCustom = themePreferences.customGreetingFlow.first()
 
+            val resolvedMobile = if (_uiState.value.userMobile.isEmpty()) savedMobile else _uiState.value.userMobile
+            val resolvedEmail = if (_uiState.value.userEmail.isEmpty()) savedEmail else _uiState.value.userEmail
+
             _uiState.value = _uiState.value.copy(
                 userName = if (_uiState.value.userName.isEmpty()) savedName else _uiState.value.userName,
-                userMobile = if (_uiState.value.userMobile.isEmpty()) savedMobile else _uiState.value.userMobile,
-                userEmail = if (_uiState.value.userEmail.isEmpty()) savedEmail else _uiState.value.userEmail,
+                userMobile = resolvedMobile,
+                mobileErrorResId = validateBdMobile(resolvedMobile),
+                userEmail = resolvedEmail,
+                emailErrorResId = validateEmail(resolvedEmail),
                 userAddress = if (_uiState.value.userAddress.isEmpty()) savedAddress else _uiState.value.userAddress,
                 userProfilePicPath = if (_uiState.value.userProfilePicPath.isEmpty()) savedPicPath else _uiState.value.userProfilePicPath,
                 greetingPreference = savedGreeting,
@@ -150,11 +159,17 @@ class PersonalizationViewModel(
     }
 
     fun updateMobile(mobile: String) {
-        _uiState.value = _uiState.value.copy(userMobile = mobile)
+        _uiState.value = _uiState.value.copy(
+            userMobile = mobile,
+            mobileErrorResId = validateBdMobile(mobile)
+        )
     }
 
     fun updateEmail(email: String) {
-        _uiState.value = _uiState.value.copy(userEmail = email)
+        _uiState.value = _uiState.value.copy(
+            userEmail = email,
+            emailErrorResId = validateEmail(email)
+        )
     }
 
     fun updateAddress(address: String) {
@@ -183,6 +198,12 @@ class PersonalizationViewModel(
         val trimmedMobile = state.userMobile.trim()
         val trimmedEmail = state.userEmail.trim()
         val trimmedAddress = state.userAddress.trim()
+        val mobileError = validateBdMobile(trimmedMobile)
+        val emailError = validateEmail(trimmedEmail)
+        _uiState.value = state.copy(
+            mobileErrorResId = mobileError,
+            emailErrorResId = emailError
+        )
         val profilePicPath = state.userProfilePicPath
         val greeting = state.greetingPreference
         val trimmedCustomGreeting = state.customGreeting.trim().take(30)
@@ -205,6 +226,22 @@ class PersonalizationViewModel(
                 userProfilePicPath = profilePicPath
             )
         }
+    }
+
+    internal fun validateBdMobile(mobile: String): Int? {
+        val normalized = DoseAmountHelper.normalizeDigits(mobile).trim()
+        if (normalized.isEmpty()) return null
+        return if (BD_MOBILE_REGEX.matches(normalized)) null else R.string.profile_mobile_invalid_error
+    }
+
+    internal fun validateEmail(email: String): Int? {
+        val trimmed = email.trim()
+        if (trimmed.isEmpty()) return null
+        return if (Patterns.EMAIL_ADDRESS.matcher(trimmed).matches()) null else R.string.profile_email_invalid_error
+    }
+
+    private companion object {
+        val BD_MOBILE_REGEX = Regex("""^01\d{9}$""")
     }
 
     fun skipWithDefaults(onCompleted: () -> Unit) {
@@ -302,9 +339,15 @@ fun PersonalizationScreen(
                 BouncingButton(
                     onClick = {
                         actualViewModel.savePersonalization { name, greeting, mode ->
+                            val hasMobileWarning = actualViewModel.uiState.value.mobileErrorResId != null
+                            val toastMessageRes = if (hasMobileWarning) {
+                                R.string.profile_mobile_invalid_warning_toast
+                            } else {
+                                R.string.msg_profile_updated
+                            }
                             Toast.makeText(
                                 context,
-                                context.getString(R.string.msg_profile_updated),
+                                context.getString(toastMessageRes),
                                 Toast.LENGTH_SHORT
                             ).show()
                             onSaveAndContinue(name, greeting, mode)
@@ -601,6 +644,7 @@ fun PersonalizationScreen(
                     OutlinedTextField(
                         value = uiState.userMobile,
                         onValueChange = { actualViewModel.updateMobile(it) },
+                        isError = uiState.mobileErrorResId != null,
                         label = {
                             Text(
                                 text = stringResource(R.string.profile_mobile_label),
@@ -620,8 +664,24 @@ fun PersonalizationScreen(
                             Icon(
                                 imageVector = Icons.Default.Phone,
                                 contentDescription = stringResource(R.string.profile_mobile_label),
-                                tint = MediciTheme.colors.primary
+                                tint = if (uiState.mobileErrorResId != null) {
+                                    MediciTheme.colors.warning
+                                } else {
+                                    MediciTheme.colors.primary
+                                }
                             )
+                        },
+                        supportingText = uiState.mobileErrorResId?.let { errorRes ->
+                            {
+                                Text(
+                                    text = stringResource(errorRes),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MediciTheme.colors.warning,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.testTag("profile_mobile_error")
+                                )
+                            }
                         },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
@@ -635,7 +695,12 @@ fun PersonalizationScreen(
                             focusedTextColor = MediciTheme.colors.textPrimary,
                             unfocusedTextColor = MediciTheme.colors.textPrimary,
                             focusedLabelColor = MediciTheme.colors.primary,
-                            unfocusedLabelColor = MediciTheme.colors.textSecondary
+                            unfocusedLabelColor = MediciTheme.colors.textSecondary,
+                            errorBorderColor = MediciTheme.colors.warning,
+                            errorLabelColor = MediciTheme.colors.warning,
+                            errorLeadingIconColor = MediciTheme.colors.warning,
+                            errorSupportingTextColor = MediciTheme.colors.warning,
+                            errorCursorColor = MediciTheme.colors.warning
                         )
                     )
 
@@ -643,6 +708,7 @@ fun PersonalizationScreen(
                     OutlinedTextField(
                         value = uiState.userEmail,
                         onValueChange = { actualViewModel.updateEmail(it) },
+                        isError = uiState.emailErrorResId != null,
                         label = {
                             Text(
                                 text = stringResource(R.string.profile_email_label),
@@ -662,8 +728,24 @@ fun PersonalizationScreen(
                             Icon(
                                 imageVector = Icons.Default.Email,
                                 contentDescription = stringResource(R.string.profile_email_label),
-                                tint = MediciTheme.colors.primary
+                                tint = if (uiState.emailErrorResId != null) {
+                                    MediciTheme.colors.warning
+                                } else {
+                                    MediciTheme.colors.primary
+                                }
                             )
+                        },
+                        supportingText = uiState.emailErrorResId?.let { errorRes ->
+                            {
+                                Text(
+                                    text = stringResource(errorRes),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MediciTheme.colors.warning,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.testTag("profile_email_error")
+                                )
+                            }
                         },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                         singleLine = true,
@@ -677,7 +759,12 @@ fun PersonalizationScreen(
                             focusedTextColor = MediciTheme.colors.textPrimary,
                             unfocusedTextColor = MediciTheme.colors.textPrimary,
                             focusedLabelColor = MediciTheme.colors.primary,
-                            unfocusedLabelColor = MediciTheme.colors.textSecondary
+                            unfocusedLabelColor = MediciTheme.colors.textSecondary,
+                            errorBorderColor = MediciTheme.colors.warning,
+                            errorLabelColor = MediciTheme.colors.warning,
+                            errorLeadingIconColor = MediciTheme.colors.warning,
+                            errorSupportingTextColor = MediciTheme.colors.warning,
+                            errorCursorColor = MediciTheme.colors.warning
                         )
                     )
 

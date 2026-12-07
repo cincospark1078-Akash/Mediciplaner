@@ -95,6 +95,7 @@ import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.core.util.DoseAmountHelper
 import com.mediciplanner.app.core.util.UnitHelper
 import com.mediciplanner.app.data.local.entity.DoseSlot
 import com.mediciplanner.app.data.local.entity.FoodRule
@@ -674,6 +675,18 @@ fun MedicineFormCard(
                         }
                     }
 
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(R.string.strength_field_helper_text),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MediciTheme.colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .padding(start = 4.dp)
+                            .testTag("medicine_form_${index}_strength_helper")
+                    )
+
                     if (isStrengthUnitMissing) {
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
@@ -1133,6 +1146,37 @@ fun MedicineFormCard(
                                 contentDescription = stringResource(R.string.stock_increment)
                             )
                         }
+                    }
+
+                    val hasSingleDoseStockMismatch = !medicine.isAsNeeded &&
+                        medicine.stockCount > 0 &&
+                        medicine.schedules.any { sched ->
+                            val doseAmt = DoseAmountHelper.parseDoseAmount(sched.doseAmount)
+                            val isPieceLikeUnit = sched.doseUnit.trim().let { unit ->
+                                unit.isBlank() ||
+                                    unit.equals("pcs", ignoreCase = true) ||
+                                    unit == "টি" ||
+                                    unit.equals("tablet", ignoreCase = true) ||
+                                    unit.equals("tablets", ignoreCase = true) ||
+                                    unit.equals("capsule", ignoreCase = true) ||
+                                    unit.equals("capsules", ignoreCase = true)
+                            }
+                            isPieceLikeUnit && doseAmt != null && medicine.stockCount.toDouble() < doseAmt
+                        }
+
+                    if (hasSingleDoseStockMismatch) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = stringResource(R.string.warning_stock_less_than_single_dose),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MediciTheme.colors.warning,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .padding(start = 4.dp)
+                                .testTag("medicine_form_${index}_stock_dose_mismatch_warning")
+                        )
                     }
 
                     // Total Medicine Calculation Summary & Stock Shortfall (never computed or shown when ongoing)

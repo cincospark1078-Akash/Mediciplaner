@@ -136,6 +136,9 @@ fun PrescriptionCarouselScreen(
             onUpdateMedicine = { index, name, dose, foodRule ->
                 viewModel.updateReviewMedicine(index, name, dose, foodRule)
             },
+            onUpdateAsNeeded = { index, isAsNeeded ->
+                viewModel.updateReviewMedicineAsNeeded(index, isAsNeeded)
+            },
             onDeleteMedicine = { index ->
                 viewModel.removeReviewMedicine(index)
             },
@@ -404,7 +407,7 @@ fun PrescriptionCarouselScreen(
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = MediciTheme.colors.warning,
-                            maxLines = 2,
+                            maxLines = 3,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.testTag("carousel_error_banner")
                         )

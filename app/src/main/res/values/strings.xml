@@ -215,6 +215,7 @@
     <string name="type_syrup">সিরাপ</string>
     <string name="type_drops">ড্রপস</string>
     <string name="type_inhaler">ইনহেলার</string>
+    <string name="type_spray">স্প্রে</string>
     <string name="type_ointment">মলম</string>
     <string name="type_injection">ইনজেকশন</string>
 
@@ -238,6 +239,7 @@
     <string name="unit_mg_5ml">mg/5mL</string>
     <string name="unit_mg_ml">mg/mL</string>
     <string name="unit_mcg_puff">mcg/puff</string>
+    <string name="unit_mcg_spray">mcg/spray</string>
     <string name="unit_iu_ml">IU/mL</string>
     <string name="unit_percent">%</string>
     <string name="unit_mg_g">mg/g</string>
@@ -247,6 +249,7 @@
     <string name="unit_tsp">tsp</string>
     <string name="unit_drop">drop</string>
     <string name="unit_puff">puff</string>
+    <string name="unit_spray">spray</string>
     <string name="unit_unit">unit</string>
     <string name="unit_application">application</string>
 
@@ -722,4 +725,16 @@
     <string name="food_rule_required">খাবারের নিয়ম বাছুন</string>
     <string name="medicine_ongoing_toggle_label">চলবে</string>
     <string name="ongoing_info">এই ওষুধ চলবে, নির্দিষ্ট মেয়াদ নেই।</string>
+
+    <!-- Dose sanity & helper strings -->
+    <string name="strength_field_helper_text">ওষুধের শক্তি লিখুন (যেমন: 500 mg)</string>
+    <string name="dose_amount_helper_text">একবারে কয়টি বা কতটুকু খাবেন (যেমন: 1 pcs / 5 mL)</string>
+    <string name="warning_dose_amount_high">একবারে এত বেশি ওষুধ (%1$s %2$s)? দয়া করে যাচাই করুন।</string>
+    <string name="warning_stock_less_than_single_dose">আপনার মজুদ (স্টক) এক ডোজের চেয়ে কম, আবার চেক করুন।</string>
+
+    <!-- OCR incomplete combination warning & profile validation strings -->
+    <string name="ocr_review_incomplete_combo_warning">⚠️ এই ওষুধের নাম/মাত্রা অসম্পূর্ণ হতে পারে, মূল প্রেসক্রিপশনের ছবির সাথে মিলিয়ে দেখুন</string>
+    <string name="profile_mobile_invalid_error">সঠিক বাংলাদেশি মোবাইল নম্বর লিখুন (১১ ডিজিট, যেমন: 017XXXXXXXX)</string>
+    <string name="profile_email_invalid_error">সঠিক ইমেইল ঠিকানা লিখুন (যেমন: name@example.com)</string>
+    <string name="profile_mobile_invalid_warning_toast">তথ্য সংরক্ষিত হয়েছে, তবে মোবাইল নম্বরের ফরম্যাট যাচাই করুন</string>
 </resources>

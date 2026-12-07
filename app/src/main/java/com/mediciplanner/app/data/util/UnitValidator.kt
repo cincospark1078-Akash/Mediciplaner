@@ -29,6 +29,10 @@ object UnitValidator {
             setOf("mcg/puff"),
             setOf("puff", "puffs", "mcg/puff")
         ),
+        MedicineType.SPRAY to Pair(
+            setOf("mcg/spray", "mcg/puff", "mcg", "mg/ml", "mg/mL", "%"),
+            setOf("spray", "sprays", "puff", "puffs", "mcg/spray", "mcg/puff", "mcg", "mg/ml", "mg/mL", "%")
+        ),
         MedicineType.INJECTION to Pair(
             setOf("mg/ml", "mg/mL", "iu/ml", "IU/mL"),
             setOf("ml", "mL", "unit", "units", "mg/ml", "mg/mL", "iu/ml", "IU/mL")

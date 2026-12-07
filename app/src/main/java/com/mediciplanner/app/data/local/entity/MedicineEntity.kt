@@ -12,6 +12,7 @@ enum class MedicineType {
     SYRUP,
     DROPS,
     INHALER,
+    SPRAY,
     OINTMENT,
     INJECTION
 }

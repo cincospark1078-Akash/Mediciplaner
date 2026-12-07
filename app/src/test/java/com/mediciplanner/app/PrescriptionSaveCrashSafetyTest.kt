@@ -28,6 +28,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLog
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -45,6 +46,7 @@ class PrescriptionSaveCrashSafetyTest {
     @Before
     fun setup() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
+        ShadowLog.clear()
         context = ApplicationProvider.getApplicationContext()
         database = Room.inMemoryDatabaseBuilder(context, MediciDatabase::class.java)
             .allowMainThreadQueries()
@@ -81,9 +83,10 @@ class PrescriptionSaveCrashSafetyTest {
     }
 
     @Test
-    fun reviewAndSave_whenRepositoryThrowsIllegalArgumentException_setsBengaliGenericErrorInsteadOfEnglish() = runTest {
+    fun reviewAndSave_whenRepositoryThrowsUnitValidationIllegalArgument_logsAndShowsTranslatedBengaliAndPreservesDraft() = runTest {
         val today = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
         viewModel.updateDate(today)
+        viewModel.updateDoctorName("ডা. রহিম")
 
         val medIdx = viewModel.addEmptyDraftMedicine()
         viewModel.updateMedicineNameAt(medIdx, "নাপা")
@@ -95,6 +98,7 @@ class PrescriptionSaveCrashSafetyTest {
         // TABLET + "mL" passes ViewModel's non-blank validation and triggers UnitValidator IllegalArgumentException inside saveFullPrescription
         viewModel.updateScheduleDoseUnitAt(medIdx, DoseSlot.MORNING, "mL")
 
+        ShadowLog.clear()
         var successCalled = false
         viewModel.reviewAndSave(onSuccess = { successCalled = true }).join()
 
@@ -103,11 +107,123 @@ class PrescriptionSaveCrashSafetyTest {
         val errorMsg = viewModel.errorMessage.value
         val saveErr = viewModel.saveError.value
         assertNotNull(errorMsg)
-        assertEquals("ডাটাবেজ সংরক্ষণে ত্রুটি হয়েছে", errorMsg)
         assertEquals(errorMsg, saveErr)
-        assertFalse(errorMsg!!.contains("Invalid", ignoreCase = true))
+        assertTrue(errorMsg!!.contains("ডোজের একক 'mL'"))
+        assertTrue(errorMsg.contains("ট্যাবলেট"))
+        assertFalse(errorMsg.contains("ডাটাবেজ সংরক্ষণে ত্রুটি হয়েছে"))
+        assertFalse(errorMsg.contains("Invalid", ignoreCase = true))
         assertFalse(errorMsg.contains("Medicine", ignoreCase = true))
         assertFalse(errorMsg.contains("Prescription", ignoreCase = true))
+
+        // Verify Logcat printed the original exception message and stack trace
+        val logs = ShadowLog.getLogsForTag("PrescriptionCarouselVM")
+        assertTrue(
+            "Expected Log.e with original exception message and throwable",
+            logs.any {
+                it.msg.contains("Invalid dose unit 'mL'") && it.throwable is IllegalArgumentException
+            }
+        )
+
+        // Verify draft state remains completely intact
+        assertEquals(today, viewModel.draftPrescription.value.date)
+        assertEquals("ডা. রহিম", viewModel.draftPrescription.value.doctorName)
+        assertEquals(1, viewModel.draftPrescription.value.medicines.size)
+        assertEquals("নাপা", viewModel.draftPrescription.value.medicines[0].name)
+        assertEquals("1", viewModel.draftPrescription.value.medicines[0].schedules[0].doseAmount)
+    }
+
+    @Test
+    fun reviewAndSave_whenRepositoryThrowsRequireEmptySchedule_logsAndShowsMedicineSpecificBengaliMessageAndPreservesDraft() = runTest {
+        val fakeDao = object : com.mediciplanner.app.data.local.dao.PrescriptionDao by prescriptionDao {
+            override suspend fun insertFullPrescription(
+                prescription: PrescriptionEntity,
+                medicines: List<com.mediciplanner.app.data.local.entity.MedicineEntity>,
+                schedules: List<com.mediciplanner.app.data.local.entity.DoseScheduleEntity>
+            ) {
+                require(false) { "Medicine 'সেকলো' must have at least 1 DoseSchedule to be saved." }
+            }
+        }
+        val vmWithFakeRepo = PrescriptionCarouselViewModel(
+            prescriptionRepository = PrescriptionRepository(fakeDao)
+        )
+        val today = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
+        vmWithFakeRepo.updateDate(today)
+        val medIdx = vmWithFakeRepo.addEmptyDraftMedicine()
+        vmWithFakeRepo.updateMedicineNameAt(medIdx, "সেকলো")
+        vmWithFakeRepo.updateMedicineTypeAt(medIdx, MedicineType.CAPSULE)
+        vmWithFakeRepo.toggleSlotAt(medIdx, DoseSlot.MORNING)
+        vmWithFakeRepo.updateScheduleDoseAmountAt(medIdx, DoseSlot.MORNING, "1")
+        vmWithFakeRepo.updateScheduleDoseUnitAt(medIdx, DoseSlot.MORNING, "pcs")
+        vmWithFakeRepo.updateSlotFoodRuleAt(medIdx, DoseSlot.MORNING, FoodRule.BEFORE)
+        vmWithFakeRepo.updateDurationDaysAt(medIdx, "14")
+
+        ShadowLog.clear()
+        var successCalled = false
+        vmWithFakeRepo.reviewAndSave(onSuccess = { successCalled = true }).join()
+
+        assertFalse(successCalled)
+        assertFalse(vmWithFakeRepo.isSaving.value)
+        val errorMsg = vmWithFakeRepo.errorMessage.value
+        assertNotNull(errorMsg)
+        assertTrue(errorMsg!!.contains("সেকলো"))
+        assertTrue(errorMsg.contains("সময়সূচি"))
+        assertFalse(errorMsg.contains("ডাটাবেজ সংরক্ষণে ত্রুটি হয়েছে"))
+
+        val logs = ShadowLog.getLogsForTag("PrescriptionCarouselVM")
+        assertTrue(
+            logs.any {
+                it.msg.contains("must have at least 1 DoseSchedule") && it.throwable is IllegalArgumentException
+            }
+        )
+
+        // Draft state intact
+        assertEquals("সেকলো", vmWithFakeRepo.draftPrescription.value.medicines[0].name)
+        assertEquals("14", vmWithFakeRepo.draftPrescription.value.medicines[0].durationDays)
+
+        // Also verify empty-medicines require() translation
+        val emptyMedMsg = vmWithFakeRepo.translateValidationIllegalArgument(
+            IllegalArgumentException("A Prescription must have at least 1 Medicine to be saved.")
+        )
+        assertEquals("কমপক্ষে একটি ওষুধ যোগ করা আবশ্যক", emptyMedMsg)
+    }
+
+    @Test
+    fun reviewAndSave_whenInternalNonValidationIllegalArgumentThrown_logsAndShowsGenericErrorAndPreservesDraft() = runTest {
+        val fakeDao = object : com.mediciplanner.app.data.local.dao.PrescriptionDao by prescriptionDao {
+            override suspend fun insertFullPrescription(
+                prescription: PrescriptionEntity,
+                medicines: List<com.mediciplanner.app.data.local.entity.MedicineEntity>,
+                schedules: List<com.mediciplanner.app.data.local.entity.DoseScheduleEntity>
+            ) {
+                throw IllegalArgumentException("SQLite binding failure on internal column")
+            }
+        }
+        val vmWithFakeRepo = PrescriptionCarouselViewModel(
+            prescriptionRepository = PrescriptionRepository(fakeDao)
+        )
+        val today = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
+        vmWithFakeRepo.updateDate(today)
+        val medIdx = vmWithFakeRepo.addEmptyDraftMedicine()
+        vmWithFakeRepo.updateMedicineNameAt(medIdx, "প্যারাসিটামল")
+        vmWithFakeRepo.updateMedicineTypeAt(medIdx, MedicineType.TABLET)
+        vmWithFakeRepo.toggleSlotAt(medIdx, DoseSlot.MORNING)
+        vmWithFakeRepo.updateScheduleDoseAmountAt(medIdx, DoseSlot.MORNING, "1")
+        vmWithFakeRepo.updateScheduleDoseUnitAt(medIdx, DoseSlot.MORNING, "pcs")
+        vmWithFakeRepo.updateSlotFoodRuleAt(medIdx, DoseSlot.MORNING, FoodRule.AFTER)
+        vmWithFakeRepo.updateDurationDaysAt(medIdx, "5")
+
+        ShadowLog.clear()
+        vmWithFakeRepo.reviewAndSave(onSuccess = {}).join()
+
+        assertFalse(vmWithFakeRepo.isSaving.value)
+        assertEquals("ডাটাবেজ সংরক্ষণে ত্রুটি হয়েছে", vmWithFakeRepo.errorMessage.value)
+        assertEquals("প্যারাসিটামল", vmWithFakeRepo.draftPrescription.value.medicines[0].name)
+        val logs = ShadowLog.getLogsForTag("PrescriptionCarouselVM")
+        assertTrue(
+            logs.any {
+                it.msg.contains("SQLite binding failure") && it.throwable is IllegalArgumentException
+            }
+        )
     }
 
     @Test
