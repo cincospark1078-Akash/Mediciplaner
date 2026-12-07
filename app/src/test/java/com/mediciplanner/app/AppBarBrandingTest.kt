@@ -12,9 +12,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.mediciplanner.app.core.theme.AppThemeMode
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.data.local.entity.PatientEntity
 import com.mediciplanner.app.ui.components.AboutAppDialog
 import com.mediciplanner.app.ui.screens.home.buildGreetingString
 import com.mediciplanner.app.ui.screens.home.components.GreetingHeader
+import com.mediciplanner.app.ui.screens.patient.PatientSwitcherSheet
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -50,29 +52,33 @@ class AppBarBrandingTest {
     }
 
     @Test
-    fun testAppBarTopRowAvatarReplacesGearAndBellIcons() {
+    fun testAppBarTopRowAvatarReplacesGearAndBellIconsAndShowsPatientBadge() {
         composeTestRule.setContent {
             MediciTheme {
                 GreetingHeader(
                     themeMode = AppThemeMode.NEUTRAL,
                     formattedDate = "১০ নভেম্বর, ২০২৬",
                     userName = "রফিক",
+                    activePatientName = "নিজে",
                     greetingPreference = "islamic"
                 )
             }
         }
 
-        // 1. App Logo and App Name
+        // 1. App Logo and App Name in GreetingHeader
         composeTestRule.onNodeWithTag("app_logo_icon").assertIsDisplayed()
         composeTestRule.onNodeWithTag("app_name_text").assertIsDisplayed().assertTextContains("মেডিসিপ্ল্যানার")
-
-        // 2. Old gear & bell icons removed, replaced by User Avatar with first letter
         composeTestRule.onNodeWithTag("settings_gear_button").assertDoesNotExist()
         composeTestRule.onNodeWithTag("notifications_bell_button").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("active_patient_chip").assertDoesNotExist()
+
+        // 2. User Avatar with initial and optional active patient badge inside GreetingHeader
         composeTestRule.onNodeWithTag("user_avatar_button").assertIsDisplayed()
         composeTestRule.onNodeWithTag("user_avatar_initial", useUnmergedTree = true)
             .assertIsDisplayed()
             .assertTextEquals("র")
+        composeTestRule.onNodeWithTag("active_patient_badge", useUnmergedTree = true)
+            .assertIsDisplayed()
 
         // 3. Dynamic greeting and date
         composeTestRule.onNodeWithTag("home_greeting_text").assertIsDisplayed().assertTextContains("আসসালামু আলাইকুম, রফিক")
@@ -98,11 +104,15 @@ class AppBarBrandingTest {
     }
 
     @Test
-    fun testProfileDropdownMenu4ItemsAndAboutDialog() {
+    fun testUnifiedProfileMenuInPatientSwitcherSheet4ItemsAndAboutDialog() {
         var profileClicked = 0
         var settingsClicked = 0
         var notificationsClicked = 0
+        var showSheet by mutableStateOf(false)
         var showAbout by mutableStateOf(false)
+        val samplePatients = listOf(
+            PatientEntity(id = 1L, name = "নিজে", relation = "নিজে", createdAt = 1000L)
+        )
 
         composeTestRule.setContent {
             MediciTheme {
@@ -110,12 +120,24 @@ class AppBarBrandingTest {
                     themeMode = AppThemeMode.NEUTRAL,
                     formattedDate = "১০ নভেম্বর, ২০২৬",
                     userName = "Rafiq",
+                    activePatientName = "নিজে",
                     greetingPreference = "english",
-                    onMyProfileClick = { profileClicked++ },
-                    onSettingsClick = { settingsClicked++ },
-                    onNotificationsClick = { notificationsClicked++ },
-                    onAboutClick = { showAbout = true }
+                    onAvatarClick = { showSheet = true }
                 )
+
+                if (showSheet) {
+                    PatientSwitcherSheet(
+                        patients = samplePatients,
+                        activePatientId = 1L,
+                        onSelectPatient = { showSheet = false },
+                        onAddPatientClick = {},
+                        onMyProfileClick = { profileClicked++ },
+                        onSettingsClick = { settingsClicked++ },
+                        onNotificationsClick = { notificationsClicked++ },
+                        onAboutClick = { showAbout = true },
+                        onDismiss = { showSheet = false }
+                    )
+                }
 
                 if (showAbout) {
                     AboutAppDialog(onDismiss = { showAbout = false })
@@ -126,39 +148,45 @@ class AppBarBrandingTest {
         composeTestRule.onNodeWithTag("user_avatar_initial", useUnmergedTree = true)
             .assertTextEquals("R")
 
-        // Open menu & click "আমার প্রোফাইল"
+        // Tap top-right avatar -> opens unified sheet & click "আমার প্রোফাইল"
         composeTestRule.onNodeWithTag("user_avatar_button").performClick()
         composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("patient_switcher_sheet").assertIsDisplayed()
         composeTestRule.onNodeWithTag("profile_dropdown_menu").assertIsDisplayed()
         composeTestRule.onNodeWithText("আমার প্রোফাইল").assertIsDisplayed()
         composeTestRule.onNodeWithText("সেটিংস").assertIsDisplayed()
         composeTestRule.onNodeWithText("নোটিফিকেশন").assertIsDisplayed()
         composeTestRule.onNodeWithText("অ্যাপ সম্পর্কে").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("patient_row_1").assertIsDisplayed()
 
         composeTestRule.onNodeWithTag("menu_item_my_profile").performClick()
         composeTestRule.waitForIdle()
         assertEquals(1, profileClicked)
+        assertFalse(showSheet)
 
-        // Open menu & click "সেটিংস"
+        // Re-open & click "সেটিংস"
         composeTestRule.onNodeWithTag("user_avatar_button").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("menu_item_settings").performClick()
         composeTestRule.waitForIdle()
         assertEquals(1, settingsClicked)
+        assertFalse(showSheet)
 
-        // Open menu & click "নোটিফিকেশন"
+        // Re-open & click "নোটিফিকেশন"
         composeTestRule.onNodeWithTag("user_avatar_button").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("menu_item_notifications").performClick()
         composeTestRule.waitForIdle()
         assertEquals(1, notificationsClicked)
+        assertFalse(showSheet)
 
-        // Open menu & click "অ্যাপ সম্পর্কে" -> Opens About Dialog
+        // Re-open & click "অ্যাপ সম্পর্কে" -> Opens About Dialog
         composeTestRule.onNodeWithTag("user_avatar_button").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("menu_item_about").performClick()
         composeTestRule.waitForIdle()
 
+        assertFalse(showSheet)
         assertTrue(showAbout)
         composeTestRule.onNodeWithTag("about_dialog").assertIsDisplayed()
         composeTestRule.onNodeWithTag("about_app_name").assertIsDisplayed().assertTextContains("মেডিসিপ্ল্যানার")

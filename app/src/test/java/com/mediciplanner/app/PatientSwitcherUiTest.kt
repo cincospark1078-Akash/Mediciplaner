@@ -90,25 +90,7 @@ class PatientSwitcherUiTest {
     }
 
     @Test
-    fun homeScreen_initiallyDisplaysDefaultPatientOnChip() {
-        ensureSingleDefaultPatient()
-
-        composeTestRule.setContent {
-            MediciTheme {
-                HomeScreen(onNavigateToThemePicker = {})
-            }
-        }
-
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
-            composeTestRule.tagHasText("active_patient_chip", "নিজে")
-        }
-        composeTestRule.onNodeWithTag("active_patient_chip")
-            .assertIsDisplayed()
-            .assertTextContains("নিজে", substring = true)
-    }
-
-    @Test
-    fun tappingActivePatientChip_opensSheetAndDisplaysPatientRow() {
+    fun homeScreen_doesNotShowStandaloneChipAndShowsDefaultPatientInAvatarSheet() {
         val defaultPatient = ensureSingleDefaultPatient()
 
         composeTestRule.setContent {
@@ -118,20 +100,45 @@ class PatientSwitcherUiTest {
         }
 
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
-            composeTestRule.tagHasText("active_patient_chip", defaultPatient.name)
+            composeTestRule.hasTag("active_patient_badge")
         }
-        composeTestRule.onNodeWithTag("active_patient_chip").performClick()
+        composeTestRule.onNodeWithTag("active_patient_chip").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("user_avatar_button").assertIsDisplayed().performClick()
+
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasTag("patient_row_${defaultPatient.id}")
+        }
+        composeTestRule.onNodeWithTag("patient_row_${defaultPatient.id}")
+            .assertIsDisplayed()
+            .assertTextContains("নিজে", substring = true)
+    }
+
+    @Test
+    fun tappingAvatarButton_opensSheetAndDisplaysPatientRow() {
+        val defaultPatient = ensureSingleDefaultPatient()
+
+        composeTestRule.setContent {
+            MediciTheme {
+                HomeScreen(onNavigateToThemePicker = {})
+            }
+        }
+
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasTag("active_patient_badge")
+        }
+        composeTestRule.onNodeWithTag("user_avatar_button").performClick()
 
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
             composeTestRule.hasTag("patient_switcher_sheet") &&
                 composeTestRule.hasTag("patient_row_${defaultPatient.id}")
         }
         composeTestRule.onNodeWithTag("patient_switcher_sheet").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("profile_dropdown_menu").assertIsDisplayed()
         composeTestRule.onNodeWithTag("patient_row_${defaultPatient.id}").assertIsDisplayed()
     }
 
     @Test
-    fun addingPatientViaDialog_updatesChipWithNewPatientName() {
+    fun addingPatientViaDialog_updatesActivePatientBadgeAndSheet() {
         ensureSingleDefaultPatient()
 
         composeTestRule.setContent {
@@ -141,9 +148,9 @@ class PatientSwitcherUiTest {
         }
 
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
-            composeTestRule.tagHasText("active_patient_chip", "নিজে")
+            composeTestRule.hasTag("active_patient_badge")
         }
-        composeTestRule.onNodeWithTag("active_patient_chip").performClick()
+        composeTestRule.onNodeWithTag("user_avatar_button").performClick()
 
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
             composeTestRule.hasTag("add_patient_button")
@@ -159,9 +166,14 @@ class PatientSwitcherUiTest {
 
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
             !composeTestRule.hasTag("patient_switcher_sheet") &&
-                composeTestRule.tagHasText("active_patient_chip", "রহিমা বেগম")
+                composeTestRule.hasTag("active_patient_badge")
         }
-        composeTestRule.onNodeWithTag("active_patient_chip")
+        composeTestRule.onNodeWithTag("user_avatar_button").performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasTag("patient_switcher_sheet")
+        }
+        val activeId = runBlocking { app.activePatientRepository.activePatientId.first() }
+        composeTestRule.onNodeWithTag("patient_row_$activeId")
             .assertIsDisplayed()
             .assertTextContains("রহিমা বেগম", substring = true)
     }
@@ -177,9 +189,9 @@ class PatientSwitcherUiTest {
         }
 
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
-            composeTestRule.tagHasText("active_patient_chip", "নিজে")
+            composeTestRule.hasTag("active_patient_badge")
         }
-        composeTestRule.onNodeWithTag("active_patient_chip").performClick()
+        composeTestRule.onNodeWithTag("user_avatar_button").performClick()
 
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
             composeTestRule.hasTag("add_patient_button")
@@ -213,9 +225,9 @@ class PatientSwitcherUiTest {
         }
 
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
-            composeTestRule.tagHasText("active_patient_chip", "নিজে")
+            composeTestRule.hasTag("active_patient_badge")
         }
-        composeTestRule.onNodeWithTag("active_patient_chip").performClick()
+        composeTestRule.onNodeWithTag("user_avatar_button").performClick()
 
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
             composeTestRule.hasTag("add_patient_button")
@@ -237,7 +249,7 @@ class PatientSwitcherUiTest {
     }
 
     @Test
-    fun tappingSecondPatientRow_switchesActivePatientChip() {
+    fun tappingSecondPatientRow_switchesActivePatient() {
         ensureSingleDefaultPatient()
         val secondId = runBlocking {
             app.database.patientDao().insertPatient(
@@ -252,9 +264,9 @@ class PatientSwitcherUiTest {
         }
 
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
-            composeTestRule.tagHasText("active_patient_chip", "নিজে")
+            composeTestRule.hasTag("active_patient_badge")
         }
-        composeTestRule.onNodeWithTag("active_patient_chip").performClick()
+        composeTestRule.onNodeWithTag("user_avatar_button").performClick()
 
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
             composeTestRule.hasTag("patient_row_$secondId")
@@ -263,11 +275,9 @@ class PatientSwitcherUiTest {
 
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
             !composeTestRule.hasTag("patient_switcher_sheet") &&
-                composeTestRule.tagHasText("active_patient_chip", "করিম উদ্দিন")
+                runBlocking { app.activePatientRepository.activePatientId.first() == secondId }
         }
-        composeTestRule.onNodeWithTag("active_patient_chip")
-            .assertIsDisplayed()
-            .assertTextContains("করিম উদ্দিন", substring = true)
+        assertEquals(secondId, runBlocking { app.activePatientRepository.activePatientId.first() })
     }
 
     @Test
@@ -315,9 +325,9 @@ class PatientSwitcherUiTest {
         }
 
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
-            composeTestRule.tagHasText("active_patient_chip", "নিজে")
+            composeTestRule.hasTag("active_patient_badge")
         }
-        composeTestRule.onNodeWithTag("active_patient_chip").performClick()
+        composeTestRule.onNodeWithTag("user_avatar_button").performClick()
 
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
             composeTestRule.hasTag("patient_edit_${targetPatient.id}")
@@ -335,7 +345,7 @@ class PatientSwitcherUiTest {
     }
 
     @Test
-    fun editingActivePatientName_updatesSheetRowAndActivePatientChip() {
+    fun editingActivePatientName_updatesSheetRow() {
         val activePatient = ensureSingleDefaultPatient()
 
         composeTestRule.setContent {
@@ -345,9 +355,9 @@ class PatientSwitcherUiTest {
         }
 
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
-            composeTestRule.tagHasText("active_patient_chip", "নিজে")
+            composeTestRule.hasTag("active_patient_badge")
         }
-        composeTestRule.onNodeWithTag("active_patient_chip").performClick()
+        composeTestRule.onNodeWithTag("user_avatar_button").performClick()
 
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
             composeTestRule.hasTag("patient_edit_${activePatient.id}")
@@ -363,14 +373,10 @@ class PatientSwitcherUiTest {
 
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
             !composeTestRule.hasTag("add_patient_name_input") &&
-                composeTestRule.tagHasText("patient_row_${activePatient.id}", "রহিমা বেগম") &&
-                composeTestRule.tagHasText("active_patient_chip", "রহিমা বেগম")
+                composeTestRule.tagHasText("patient_row_${activePatient.id}", "রহিমা বেগম")
         }
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("patient_row_${activePatient.id}")
-            .assertIsDisplayed()
-            .assertTextContains("রহিমা বেগম", substring = true)
-        composeTestRule.onNodeWithTag("active_patient_chip")
             .assertIsDisplayed()
             .assertTextContains("রহিমা বেগম", substring = true)
     }
@@ -386,9 +392,9 @@ class PatientSwitcherUiTest {
         }
 
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
-            composeTestRule.tagHasText("active_patient_chip", "নিজে")
+            composeTestRule.hasTag("active_patient_badge")
         }
-        composeTestRule.onNodeWithTag("active_patient_chip").performClick()
+        composeTestRule.onNodeWithTag("user_avatar_button").performClick()
 
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
             composeTestRule.hasTag("patient_edit_${activePatient.id}")

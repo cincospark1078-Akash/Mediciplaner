@@ -106,9 +106,9 @@ class PatientArchiveUiTest {
         }
 
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
-            composeTestRule.tagHasText("active_patient_chip", defaultPatient.name)
+            composeTestRule.hasTag("active_patient_badge")
         }
-        composeTestRule.onNodeWithTag("active_patient_chip").performClick()
+        composeTestRule.onNodeWithTag("user_avatar_button").performClick()
 
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
             composeTestRule.hasTag("patient_delete_$secondId")
@@ -144,9 +144,9 @@ class PatientArchiveUiTest {
         }
 
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
-            composeTestRule.tagHasText("active_patient_chip", defaultPatient.name)
+            composeTestRule.hasTag("active_patient_badge")
         }
-        composeTestRule.onNodeWithTag("active_patient_chip").performClick()
+        composeTestRule.onNodeWithTag("user_avatar_button").performClick()
 
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
             composeTestRule.hasTag("patient_delete_$secondId")
@@ -183,9 +183,9 @@ class PatientArchiveUiTest {
         }
 
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
-            composeTestRule.tagHasText("active_patient_chip", defaultPatient.name)
+            composeTestRule.hasTag("active_patient_badge")
         }
-        composeTestRule.onNodeWithTag("active_patient_chip").performClick()
+        composeTestRule.onNodeWithTag("user_avatar_button").performClick()
 
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
             composeTestRule.hasTag("patient_delete_$secondId")
@@ -227,9 +227,9 @@ class PatientArchiveUiTest {
         }
 
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
-            composeTestRule.tagHasText("active_patient_chip", defaultPatient.name)
+            composeTestRule.hasTag("active_patient_badge")
         }
-        composeTestRule.onNodeWithTag("active_patient_chip").performClick()
+        composeTestRule.onNodeWithTag("user_avatar_button").performClick()
 
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
             composeTestRule.hasTag("patient_delete_${defaultPatient.id}")
@@ -264,9 +264,9 @@ class PatientArchiveUiTest {
         }
 
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
-            composeTestRule.tagHasText("active_patient_chip", defaultPatient.name)
+            composeTestRule.hasTag("active_patient_badge")
         }
-        composeTestRule.onNodeWithTag("active_patient_chip").performClick()
+        composeTestRule.onNodeWithTag("user_avatar_button").performClick()
 
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
             composeTestRule.hasTag("patient_delete_${defaultPatient.id}")

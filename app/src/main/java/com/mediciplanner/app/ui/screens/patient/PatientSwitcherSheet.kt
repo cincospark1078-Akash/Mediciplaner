@@ -24,10 +24,15 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -63,7 +69,11 @@ fun PatientSwitcherSheet(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     onEditPatientClick: (PatientEntity) -> Unit = {},
-    onArchivePatientClick: (Long) -> Unit = {}
+    onArchivePatientClick: (Long) -> Unit = {},
+    onMyProfileClick: () -> Unit = {},
+    onSettingsClick: () -> Unit = {},
+    onNotificationsClick: () -> Unit = {},
+    onAboutClick: () -> Unit = {}
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var pendingDeletePatient by remember { mutableStateOf<PatientEntity?>(null) }
@@ -84,6 +94,54 @@ fun PatientSwitcherSheet(
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("profile_dropdown_menu"),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                SheetProfileMenuItem(
+                    label = stringResource(R.string.menu_my_profile),
+                    icon = Icons.Default.Person,
+                    onClick = {
+                        onDismiss()
+                        onMyProfileClick()
+                    },
+                    modifier = Modifier.testTag("menu_item_my_profile")
+                )
+                SheetProfileMenuItem(
+                    label = stringResource(R.string.menu_settings),
+                    icon = Icons.Default.Settings,
+                    onClick = {
+                        onDismiss()
+                        onSettingsClick()
+                    },
+                    modifier = Modifier.testTag("menu_item_settings")
+                )
+                SheetProfileMenuItem(
+                    label = stringResource(R.string.menu_notifications),
+                    icon = Icons.Default.Notifications,
+                    onClick = {
+                        onDismiss()
+                        onNotificationsClick()
+                    },
+                    modifier = Modifier.testTag("menu_item_notifications")
+                )
+                SheetProfileMenuItem(
+                    label = stringResource(R.string.menu_about_app),
+                    icon = Icons.Default.Info,
+                    onClick = {
+                        onDismiss()
+                        onAboutClick()
+                    },
+                    modifier = Modifier.testTag("menu_item_about")
+                )
+            }
+
+            HorizontalDivider(
+                color = MediciTheme.colors.outlineVariant.copy(alpha = 0.6f)
+            )
+
             Text(
                 text = stringResource(R.string.patient_sheet_title),
                 style = MaterialTheme.typography.titleMedium,
@@ -309,5 +367,46 @@ fun PatientSwitcherSheet(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun SheetProfileMenuItem(
+    label: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(20.dp),
+        color = MediciTheme.colors.surface,
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MediciTheme.colors.primary,
+                modifier = Modifier.size(20.dp)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+                color = MediciTheme.colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+        }
     }
 }

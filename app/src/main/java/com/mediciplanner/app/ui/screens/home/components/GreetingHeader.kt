@@ -1,11 +1,11 @@
 package com.mediciplanner.app.ui.screens.home.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,24 +13,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.shadow
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MedicalServices
-import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,7 +44,7 @@ import java.io.File
  * App Bar Branding & Dynamic Greeting Header for Home Screen:
  * - Top Row (App Name & User Avatar):
  *   - Left: Small App Logo icon (20.dp) and App Name (14.sp, Medium, textSecondary)
- *   - Right: Circular User Avatar (48.dp) with Profile Dropdown Menu
+ *   - Right: Circular User Avatar (48.dp) with optional active patient badge, opening unified sheet
  * - 16.dp Spacing between Top Bar and Greeting
  * - Greeting text: 24.sp, Bold, textPrimary (Main Focus)
  * - 4.dp Spacing between Greeting and Date
@@ -69,22 +57,22 @@ fun GreetingHeader(
     greetingText: String? = null,
     userName: String = "",
     userProfilePicPath: String = "",
+    activePatientName: String = "",
     greetingPreference: String = "universal",
     customGreeting: String = "",
-    onMyProfileClick: () -> Unit = {},
-    onSettingsClick: () -> Unit = {},
-    onNotificationsClick: () -> Unit = {},
-    onAboutClick: () -> Unit = {},
+    onAvatarClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val finalGreeting = greetingText ?: buildGreetingString(greetingPreference, userName, customGreeting = customGreeting)
-    var showProfileMenu by remember { mutableStateOf(false) }
 
     val trimmedName = userName.trim()
     val avatarInitial = trimmedName.firstOrNull()?.let { ch ->
         if (ch.isLowerCase()) ch.uppercaseChar() else ch
     }?.toString()
     val avatarDesc = stringResource(R.string.profile_avatar_desc)
+    val activePatientInitial = activePatientName.trim().firstOrNull()?.let { ch ->
+        if (ch.isLowerCase()) ch.uppercaseChar() else ch
+    }?.toString()
 
     Column(
         modifier = modifier
@@ -92,13 +80,12 @@ fun GreetingHeader(
             .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp)
             .testTag("greeting_header")
     ) {
-        // 1. Top Row: App Logo + Name (Left) & User Avatar + Dropdown Menu (Right)
+        // 1. Top Row: App Logo + Name (Left) & User Avatar Trigger (Right)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Left: App Logo + App Name (vertically centered)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -122,19 +109,22 @@ fun GreetingHeader(
                 )
             }
 
-            // Right: Circular User Avatar (48.dp) anchored with Profile Dropdown Menu
-            Box {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clickable(onClick = onAvatarClick)
+                    .semantics {
+                        role = Role.Button
+                        contentDescription = avatarDesc
+                    }
+                    .testTag("user_avatar_button"),
+                contentAlignment = Alignment.Center
+            ) {
                 Box(
                     modifier = Modifier
                         .size(48.dp)
                         .clip(CircleShape)
-                        .background(MediciTheme.colors.primary, CircleShape)
-                        .clickable { showProfileMenu = true }
-                        .semantics {
-                            role = Role.Button
-                            contentDescription = avatarDesc
-                        }
-                        .testTag("user_avatar_button"),
+                        .background(MediciTheme.colors.primary, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     val profileFile = if (userProfilePicPath.isNotBlank()) File(userProfilePicPath) else null
@@ -170,133 +160,26 @@ fun GreetingHeader(
                     }
                 }
 
-                DropdownMenu(
-                    expanded = showProfileMenu,
-                    onDismissRequest = { showProfileMenu = false },
-                    containerColor = MediciTheme.colors.card,
-                    shape = RoundedCornerShape(20.dp),
-                    shadowElevation = 8.dp,
-                    modifier = Modifier
-                        .shadow(elevation = 8.dp, shape = RoundedCornerShape(20.dp))
-                        .background(MediciTheme.colors.card, RoundedCornerShape(20.dp))
-                        .padding(8.dp)
-                        .testTag("profile_dropdown_menu")
-                ) {
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                text = stringResource(R.string.menu_my_profile),
-                                fontSize = 14.sp,
-                                color = MediciTheme.colors.textPrimary,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Default.Person,
-                                contentDescription = null,
-                                tint = MediciTheme.colors.primary
-                            )
-                        },
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-                        onClick = {
-                            showProfileMenu = false
-                            onMyProfileClick()
-                        },
-                        modifier = Modifier.testTag("menu_item_my_profile")
-                    )
-
-                    HorizontalDivider(
-                        color = MediciTheme.colors.outlineVariant.copy(alpha = 0.5f)
-                    )
-
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                text = stringResource(R.string.menu_settings),
-                                fontSize = 14.sp,
-                                color = MediciTheme.colors.textPrimary,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Default.Settings,
-                                contentDescription = null,
-                                tint = MediciTheme.colors.primary
-                            )
-                        },
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-                        onClick = {
-                            showProfileMenu = false
-                            onSettingsClick()
-                        },
-                        modifier = Modifier.testTag("menu_item_settings")
-                    )
-
-                    HorizontalDivider(
-                        color = MediciTheme.colors.outlineVariant.copy(alpha = 0.5f)
-                    )
-
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                text = stringResource(R.string.menu_notifications),
-                                fontSize = 14.sp,
-                                color = MediciTheme.colors.textPrimary,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Default.Notifications,
-                                contentDescription = null,
-                                tint = MediciTheme.colors.primary
-                            )
-                        },
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-                        onClick = {
-                            showProfileMenu = false
-                            onNotificationsClick()
-                        },
-                        modifier = Modifier.testTag("menu_item_notifications")
-                    )
-
-                    HorizontalDivider(
-                        color = MediciTheme.colors.outlineVariant.copy(alpha = 0.5f)
-                    )
-
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                text = stringResource(R.string.menu_about_app),
-                                fontSize = 14.sp,
-                                color = MediciTheme.colors.textPrimary,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Default.Info,
-                                contentDescription = null,
-                                tint = MediciTheme.colors.primary
-                            )
-                        },
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-                        onClick = {
-                            showProfileMenu = false
-                            onAboutClick()
-                        },
-                        modifier = Modifier.testTag("menu_item_about")
-                    )
+                if (!activePatientInitial.isNullOrEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .size(18.dp)
+                            .clip(CircleShape)
+                            .background(MediciTheme.colors.primaryContainer, CircleShape)
+                            .border(1.5.dp, MediciTheme.colors.card, CircleShape)
+                            .testTag("active_patient_badge"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = activePatientInitial,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MediciTheme.colors.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }

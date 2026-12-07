@@ -84,7 +84,6 @@ import com.mediciplanner.app.ui.screens.home.components.ProgressRing
 import com.mediciplanner.app.ui.screens.home.components.SlotHeader
 import com.mediciplanner.app.data.repository.AddPatientResult
 import com.mediciplanner.app.data.repository.ArchivePatientResult
-import com.mediciplanner.app.ui.screens.patient.ActivePatientChip
 import com.mediciplanner.app.ui.screens.patient.AddPatientDialog
 import com.mediciplanner.app.ui.screens.patient.PatientSwitcherSheet
 import com.mediciplanner.app.ui.screens.patient.PatientSwitcherViewModel
@@ -293,6 +292,10 @@ fun HomeScreen(
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
                 ) {
+                    val activePatient = patientUiState.patients.firstOrNull {
+                        it.id == patientUiState.activePatientId
+                    } ?: patientUiState.patients.firstOrNull()
+
                     // 1. Top Bar / Greeting Area
                     GreetingHeader(
                         themeMode = uiState.themeMode,
@@ -300,12 +303,10 @@ fun HomeScreen(
                         greetingText = uiState.finalGreeting,
                         userName = uiState.userName,
                         userProfilePicPath = uiState.userProfilePicPath,
+                        activePatientName = activePatient?.name.orEmpty(),
                         greetingPreference = uiState.greetingPreference,
                         customGreeting = uiState.customGreeting,
-                        onMyProfileClick = onNavigateToProfile,
-                        onSettingsClick = onNavigateToSettings,
-                        onNotificationsClick = onNavigateToNotificationSettings,
-                        onAboutClick = { showAboutDialog = true }
+                        onAvatarClick = { showPatientSwitcherSheet = true }
                     )
 
                     Column(
@@ -314,15 +315,6 @@ fun HomeScreen(
                             .padding(horizontal = MediciTheme.spacing.medium),
                         verticalArrangement = Arrangement.spacedBy(MediciTheme.spacing.medium)
                     ) {
-
-                    val activePatient = patientUiState.patients.firstOrNull {
-                        it.id == patientUiState.activePatientId
-                    } ?: patientUiState.patients.firstOrNull()
-
-                    ActivePatientChip(
-                        patientName = activePatient?.name.orEmpty(),
-                        onClick = { showPatientSwitcherSheet = true }
-                    )
 
                     if (uiState.isLoading) {
                         Box(
@@ -827,6 +819,10 @@ fun HomeScreen(
                             .orEmpty()
                         patientSwitcherViewModel.archivePatient(patientId)
                     },
+                    onMyProfileClick = onNavigateToProfile,
+                    onSettingsClick = onNavigateToSettings,
+                    onNotificationsClick = onNavigateToNotificationSettings,
+                    onAboutClick = { showAboutDialog = true },
                     onDismiss = { showPatientSwitcherSheet = false }
                 )
             }

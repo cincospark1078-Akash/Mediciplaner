@@ -243,7 +243,9 @@ class PatientMigration17To18Test {
         return Room.databaseBuilder(context, MediciDatabase::class.java, dbFile.name)
             .addMigrations(
                 MediciDatabase.MIGRATION_17_18,
-                MediciDatabase.MIGRATION_18_19
+                MediciDatabase.MIGRATION_18_19,
+                MediciDatabase.MIGRATION_19_20,
+                MediciDatabase.MIGRATION_20_21
             )
             .allowMainThreadQueries()
             .build()

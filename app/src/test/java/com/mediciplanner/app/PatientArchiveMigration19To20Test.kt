@@ -201,7 +201,10 @@ class PatientArchiveMigration19To20Test {
         }
 
         val db = Room.databaseBuilder(context, MediciDatabase::class.java, dbFile.name)
-            .addMigrations(MediciDatabase.MIGRATION_19_20)
+            .addMigrations(
+                MediciDatabase.MIGRATION_19_20,
+                MediciDatabase.MIGRATION_20_21
+            )
             .allowMainThreadQueries()
             .build()
             .also { migratedDb = it }
