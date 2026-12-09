@@ -140,4 +140,21 @@ class MarkAsMissedReasonTest {
         assertEquals(ReminderStatus.MISSED, updated?.status)
         assertEquals(MissReason.INTENTIONAL_SKIP, updated?.missReason)
     }
+
+    @Test
+    fun markAsMissed_withoutReason_setsMissedAndLeavesMissReasonNull() = runTest {
+        val reminderId = "rem-no-reason"
+        seedPendingReminder(reminderId)
+
+        withContext(Dispatchers.IO) {
+            repository.markAsMissed(reminderId)
+        }
+
+        val updated = withContext(Dispatchers.IO) {
+            db.reminderDao().getReminderById(reminderId)
+        }
+        assertNotNull(updated)
+        assertEquals(ReminderStatus.MISSED, updated?.status)
+        org.junit.Assert.assertNull(updated?.missReason)
+    }
 }

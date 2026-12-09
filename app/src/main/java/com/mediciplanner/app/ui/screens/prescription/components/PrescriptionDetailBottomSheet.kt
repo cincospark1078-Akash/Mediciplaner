@@ -929,6 +929,7 @@ fun PrescriptionDetailBottomSheet(
                             staggerIndex = index,
                             isReadOnly = !isViewingLatest,
                             showTakeButton = false,
+                            allSchedules = medWithSched.doseSchedules.map { it.doseSchedule },
                             changeType = if (prescription.versionNumber == 1 || !showVersionDiffBadges) {
                                 null
                             } else {

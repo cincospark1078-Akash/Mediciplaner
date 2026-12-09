@@ -93,6 +93,7 @@ class NoPrefillDefaultsTest {
         viewModel.toggleSlot(DoseSlot.MORNING)
         val carouselSlot = viewModel.draftMedicine.value.schedules.single()
         assertEquals("", carouselSlot.doseAmount)
+        assertEquals("", carouselSlot.doseUnit)
         assertNull(carouselSlot.foodRule)
 
         val idx = viewModel.addEmptyDraftMedicine()
@@ -100,6 +101,7 @@ class NoPrefillDefaultsTest {
         viewModel.toggleSlotAt(idx, DoseSlot.NIGHT)
         val listSlot = viewModel.draftPrescription.value.medicines[idx].schedules.single()
         assertEquals("", listSlot.doseAmount)
+        assertEquals("", listSlot.doseUnit)
         assertNull(listSlot.foodRule)
 
         val ocrDraft = OcrParser.toDraftMedicine(
@@ -268,6 +270,11 @@ class NoPrefillDefaultsTest {
                 )
             }
         }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("create_manually_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("manual_details_continue_button").performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("add_prescription_add_medicine_button").performClick()

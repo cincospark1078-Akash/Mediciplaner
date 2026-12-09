@@ -132,6 +132,15 @@
     <string name="add_prescription_empty_medicines_hint">নিচের \u0027নতুন ওষুধ যোগ করুন\u0027 বাটনে ট্যাপ করে ওষুধ যোগ করুন</string>
     <string name="add_prescription_add_medicine">নতুন ওষুধ যোগ করুন</string>
     <string name="add_prescription_save">সংরক্ষণ করুন</string>
+    <string name="upload_prescription_step_title">প্রেসক্রিপশন আপলোড করুন</string>
+    <string name="upload_prescription_step_subtitle">প্রেসক্রিপশনের ছবি স্ক্যান বা আপলোড করুন, অথবা হাতে তৈরি করুন</string>
+    <string name="upload_not_scannable_title">স্ক্যান করা যাচ্ছে না?</string>
+    <string name="upload_not_scannable_subtitle">ছবি অস্পষ্ট হলে বা হাতে লিখতে চাইলে নিচের অপশন বেছে নিন</string>
+    <string name="action_create_manually">হাতে তৈরি করুন</string>
+    <string name="action_retry_upload">আবার আপলোড করুন</string>
+    <string name="action_continue">চালিয়ে যান</string>
+    <string name="action_edit_prescription_details">তথ্য পরিবর্তন</string>
+    <string name="create_prescription_back_desc">পিছনে যান</string>
     <string name="medicine_card_expand_desc">বিস্তারিত দেখুন</string>
     <string name="medicine_card_collapse_desc">বিস্তারিত লুকান</string>
     <string name="medicine_card_placeholder_fields">ওষুধের নাম, ধরন ও ডোজের তথ্য পরবর্তী ধাপে যুক্ত হবে</string>
@@ -171,7 +180,7 @@
     <!-- Card 4: Duration & Notes -->
     <string name="card4_title">মেয়াদ ও নোট</string>
     <string name="card4_subtitle">ওষুধ সেবনের মেয়াদ ও অন্যান্য নির্দেশনা</string>
-    <string name="field_duration_days">মেয়াদ (দিন)</string>
+    <string name="field_duration_days">কতদিন সেবন করতে হবে</string>
     <string name="field_duration_placeholder">যেমন: ৭</string>
     <string name="field_notes">বিশেষ নির্দেশনা / নোট (ঐচ্ছিক)</string>
     <string name="field_notes_placeholder">খাবার পর প্রচুর পানি পান করুন...</string>
@@ -182,6 +191,7 @@
     <string name="stock_decrement">কমান</string>
     <string name="stock_increment">বাড়ান</string>
     <string name="stock_shortfall">আরও %1$s টি দরকার</string>
+    <string name="stock_refill_needed">মজুদ পূরণ প্রয়োজন</string>
     <string name="field_interval_label">কত দিন পর পর খাবেন? *</string>
     <string name="interval_everyday">প্রতিদিন</string>
     <string name="interval_daily">প্রতি ১ দিন পর</string>

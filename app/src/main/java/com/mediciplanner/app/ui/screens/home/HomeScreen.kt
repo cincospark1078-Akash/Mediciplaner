@@ -64,6 +64,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.mediciplanner.app.core.util.SlotActivationHelper
+import com.mediciplanner.app.core.util.isSlotEnabled
 import com.mediciplanner.app.data.local.entity.DoseScheduleEntity
 import com.mediciplanner.app.data.local.entity.DoseSlot
 import com.mediciplanner.app.data.local.entity.MedicineEntity
@@ -512,10 +513,13 @@ fun HomeScreen(
                             }
                             else -> {
                                 // 2. Next Reminder Card (Shows Next Dose or Mint Success when all completed)
-                                val isNextReminderActive = SlotActivationHelper.isSlotActive(
-                                    scheduledTime = uiState.nextReminderSchedule?.time,
-                                    currentTime = currentTime
-                                )
+                                val isNextReminderActive = uiState.nextReminderSchedule?.let { nextSched ->
+                                    isSlotEnabled(
+                                        now = currentTime.toLocalTime(),
+                                        slot = nextSched.slot,
+                                        customStartTime = SlotActivationHelper.parseScheduledTime(nextSched.time)
+                                    )
+                                } ?: true
                                 NextReminderCard(
                                     reminder = uiState.nextReminder,
                                     medicine = uiState.nextReminderMedicine,
@@ -611,10 +615,13 @@ fun HomeScreen(
                                                             it.medicine.id == medicine.id && it.schedule.slot.name == slotName
                                                         }
                                                         val isTaken = scheduleInfo?.reminder?.status == ReminderStatus.TAKEN
-                                                        val isCardSlotActive = SlotActivationHelper.isSlotActive(
-                                                            scheduledTime = scheduleInfo?.schedule?.time,
-                                                            currentTime = currentTime
-                                                        )
+                                                        val isCardSlotActive = scheduleInfo?.schedule?.let { sched ->
+                                                            isSlotEnabled(
+                                                                now = currentTime.toLocalTime(),
+                                                                slot = sched.slot,
+                                                                customStartTime = SlotActivationHelper.parseScheduledTime(sched.time)
+                                                            )
+                                                        } ?: true
 
                                                         MedicineCard(
                                                             medicine = medicine,
@@ -623,6 +630,7 @@ fun HomeScreen(
                                                             slotName = slotName,
                                                             staggerIndex = slotIndex,
                                                             isSlotActive = isCardSlotActive,
+                                                            allSchedules = scheduleInfo?.allSchedules ?: listOfNotNull(scheduleInfo?.schedule),
                                                             onMarkAsTaken = {
                                                                 val reminderId = scheduleInfo?.reminder?.id
                                                                 if (reminderId != null) {
@@ -631,7 +639,7 @@ fun HomeScreen(
                                                                     homeViewModel.markMedicineAsTaken(medicine.id)
                                                                 }
                                                             },
-                                                            onMarkAsMissed = { reason ->
+                                                            onMarkAsMissed = {
                                                                 val reminderId = scheduleInfo?.reminder?.id
                                                                     ?: uiState.todayScheduleInfoList.find {
                                                                         it.medicine.id == medicine.id && it.reminder?.status != ReminderStatus.TAKEN
@@ -640,7 +648,7 @@ fun HomeScreen(
                                                                         it.medicine.id == medicine.id
                                                                     }?.reminder?.id
                                                                 if (reminderId != null) {
-                                                                    homeViewModel.markAsMissed(reminderId, reason)
+                                                                    homeViewModel.markAsMissed(reminderId)
                                                                 }
                                                             },
                                                             onClick = {
@@ -698,7 +706,11 @@ fun HomeScreen(
                             val isPageSlotActive = if (isPageTaken || slotSchedInfo == null) {
                                 true
                             } else {
-                                SlotActivationHelper.isSlotActive(slotSchedInfo.schedule.time, currentTime)
+                                isSlotEnabled(
+                                    now = currentTime.toLocalTime(),
+                                    slot = slotSchedInfo.schedule.slot,
+                                    customStartTime = SlotActivationHelper.parseScheduledTime(slotSchedInfo.schedule.time)
+                                )
                             }
                             com.mediciplanner.app.ui.screens.home.components.MedicineDetailPage(
                                 medicine = med,
@@ -721,7 +733,11 @@ fun HomeScreen(
                     val isSlotActive = if (isTaken || targetScheduleInfo == null) {
                         true
                     } else {
-                        SlotActivationHelper.isSlotActive(targetScheduleInfo.schedule.time, currentTime)
+                        isSlotEnabled(
+                            now = currentTime.toLocalTime(),
+                            slot = targetScheduleInfo.schedule.slot,
+                            customStartTime = SlotActivationHelper.parseScheduledTime(targetScheduleInfo.schedule.time)
+                        )
                     }
                     listOf(
                         com.mediciplanner.app.ui.screens.home.components.MedicineDetailPage(

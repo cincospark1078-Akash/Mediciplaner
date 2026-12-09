@@ -1,25 +1,44 @@
 package com.mediciplanner.app
 
+import android.content.Context
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.mediciplanner.app.core.data.preferences.ThemePreferences
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.data.local.MediciDatabase
 import com.mediciplanner.app.data.local.entity.DoseScheduleEntity
 import com.mediciplanner.app.data.local.entity.DoseSlot
 import com.mediciplanner.app.data.local.entity.FoodRule
 import com.mediciplanner.app.data.local.entity.MedicineEntity
 import com.mediciplanner.app.data.local.entity.MedicineType
-import com.mediciplanner.app.data.local.entity.MissReason
+import com.mediciplanner.app.data.local.entity.PrescriptionEntity
+import com.mediciplanner.app.data.local.entity.ReminderEntity
+import com.mediciplanner.app.data.local.entity.ReminderStatus
+import com.mediciplanner.app.data.repository.PrescriptionRepository
+import com.mediciplanner.app.data.repository.ReminderRepository
+import com.mediciplanner.app.data.util.ReminderIdGenerator
+import com.mediciplanner.app.ui.screens.home.HomeViewModel
 import com.mediciplanner.app.ui.screens.home.components.MedicineCard
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "w411dp-h891dp")
@@ -50,10 +69,10 @@ class MedicineCardMissReasonTest {
     )
 
     @Test
-    fun tappingNotTakenButton_opensMenuWithThreeReasons_andInvokesOnMarkAsMissed() {
+    fun tappingNotTakenButton_marksMissedDirectlyWithoutShowingReasonMenu() {
         val med = sampleMedicine()
         val sched = sampleSchedule(med.id)
-        val recordedReasons = mutableListOf<MissReason>()
+        var missClicked = 0
         var takeClicked = 0
 
         composeTestRule.setContent {
@@ -64,14 +83,13 @@ class MedicineCardMissReasonTest {
                     isTaken = false,
                     isSlotActive = true,
                     onMarkAsTaken = { takeClicked++ },
-                    onMarkAsMissed = { reason -> recordedReasons.add(reason) }
+                    onMarkAsMissed = { missClicked++ }
                 )
             }
         }
         composeTestRule.mainClock.advanceTimeBy(500)
         composeTestRule.waitForIdle()
 
-        // Existing take button remains intact
         composeTestRule.onNodeWithTag("medicine_card_take_button_${med.id}")
             .assertIsDisplayed()
             .assertTextContains("গ্রহণ করেছি")
@@ -79,36 +97,99 @@ class MedicineCardMissReasonTest {
         val missButton = composeTestRule.onNodeWithTag("medicine_card_miss_button_${med.id}")
         missButton.assertIsDisplayed().assertTextContains("নিইনি")
 
-        // 1. Open menu -> verify all three options displayed -> tap "ওষুধ নেই"
         missButton.performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("medicine_miss_reason_menu_${med.id}").assertIsDisplayed()
-        composeTestRule.onNodeWithText("ওষুধ নেই").assertIsDisplayed()
-        composeTestRule.onNodeWithText("ভুলে গিয়েছিলাম").assertIsDisplayed()
-        composeTestRule.onNodeWithText("ইচ্ছাকৃতভাবে নিইনি").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("miss_reason_unavailable_${med.id}").performClick()
-        composeTestRule.waitForIdle()
 
-        // 2. Reopen menu -> tap "ভুলে গিয়েছিলাম"
-        missButton.performClick()
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("miss_reason_forgotten_${med.id}").performClick()
-        composeTestRule.waitForIdle()
-
-        // 3. Reopen menu -> tap "ইচ্ছাকৃতভাবে নিইনি"
-        missButton.performClick()
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("miss_reason_intentional_${med.id}").performClick()
-        composeTestRule.waitForIdle()
-
-        assertEquals(
-            listOf(
-                MissReason.UNAVAILABLE,
-                MissReason.FORGOTTEN,
-                MissReason.INTENTIONAL_SKIP
-            ),
-            recordedReasons
-        )
+        assertEquals(1, missClicked)
         assertEquals(0, takeClicked)
+        composeTestRule.onNodeWithTag("medicine_miss_reason_menu_${med.id}").assertDoesNotExist()
+        composeTestRule.onNodeWithText("ওষুধ নেই").assertDoesNotExist()
+        composeTestRule.onNodeWithText("ভুলে গিয়েছিলাম").assertDoesNotExist()
+        composeTestRule.onNodeWithText("ইচ্ছাকৃতভাবে নিইনি").assertDoesNotExist()
+    }
+
+    @Test
+    fun tappingNotTakenCta_savesMissedStatusInRoomWithoutAskingForReason() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, MediciDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val todayIso = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
+            val prescriptionDao = db.prescriptionDao()
+            val reminderDao = db.reminderDao()
+            val med = sampleMedicine(id = "med-miss-db-1").copy(createdAt = "${todayIso}T08:00:00")
+            val sched = sampleSchedule(medicineId = med.id).copy(id = "sched-miss-db-1")
+            val reminderId = ReminderIdGenerator.generate(sched.id, todayIso)
+
+            runBlocking(Dispatchers.IO) {
+                prescriptionDao.insertPrescription(
+                    PrescriptionEntity(
+                        id = "pres-1",
+                        date = todayIso,
+                        createdAt = "${todayIso}T00:00:00"
+                    )
+                )
+                prescriptionDao.insertMedicine(med)
+                prescriptionDao.insertDoseSchedule(sched)
+                reminderDao.insertReminder(
+                    ReminderEntity(
+                        id = reminderId,
+                        doseScheduleId = sched.id,
+                        scheduledAt = "${todayIso}T08:00:00",
+                        status = ReminderStatus.PENDING,
+                        takenAt = null,
+                        missReason = null
+                    )
+                )
+            }
+
+            val homeViewModel = HomeViewModel(
+                prescriptionRepository = PrescriptionRepository(prescriptionDao),
+                reminderRepository = ReminderRepository(reminderDao),
+                themePreferences = ThemePreferences(context)
+            )
+
+            composeTestRule.setContent {
+                val uiState by homeViewModel.uiState.collectAsStateWithLifecycle()
+                val info = uiState.todayScheduleInfoList.find { it.reminder?.id == reminderId }
+                MediciTheme {
+                    MedicineCard(
+                        medicine = info?.medicine ?: med,
+                        schedule = info?.schedule ?: sched,
+                        isTaken = info?.reminder?.status == ReminderStatus.TAKEN,
+                        isSlotActive = true,
+                        onMarkAsMissed = { homeViewModel.markAsMissed(reminderId) }
+                    )
+                }
+            }
+            composeTestRule.mainClock.advanceTimeBy(500)
+            composeTestRule.waitForIdle()
+
+            composeTestRule.onNodeWithTag("medicine_card_miss_button_${med.id}")
+                .assertIsDisplayed()
+                .performClick()
+            composeTestRule.waitForIdle()
+
+            composeTestRule.onNodeWithTag("medicine_miss_reason_menu_${med.id}").assertDoesNotExist()
+            composeTestRule.onNodeWithText("ওষুধ নেই").assertDoesNotExist()
+            composeTestRule.onNodeWithText("ভুলে গিয়েছিলাম").assertDoesNotExist()
+            composeTestRule.onNodeWithText("ইচ্ছাকৃতভাবে নিইনি").assertDoesNotExist()
+
+            composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                runBlocking(Dispatchers.IO) {
+                    reminderDao.getReminderById(reminderId)?.status == ReminderStatus.MISSED
+                }
+            }
+
+            val saved = runBlocking(Dispatchers.IO) {
+                reminderDao.getReminderById(reminderId)
+            }
+            assertNotNull(saved)
+            assertEquals(ReminderStatus.MISSED, saved?.status)
+            assertNull(saved?.missReason)
+        } finally {
+            db.close()
+        }
     }
 }

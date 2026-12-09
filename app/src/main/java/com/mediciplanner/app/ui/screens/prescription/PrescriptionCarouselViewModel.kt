@@ -97,24 +97,50 @@ fun computeTotalMedicineQuantity(
     interval: Int,
     schedules: List<DraftSchedule>
 ): Pair<Double, String>? {
-    if (duration <= 0 || schedules.isEmpty()) return null
+    return computeTotalMedicineQuantityFromPairs(
+        duration = duration,
+        interval = interval,
+        amountsWithUnits = schedules.map { sched ->
+            (DoseAmountHelper.parseDoseAmount(sched.doseAmount) ?: 0.0) to sched.doseUnit
+        }
+    )
+}
+
+fun computeTotalMedicineQuantity(
+    medicine: MedicineEntity,
+    schedules: List<DoseScheduleEntity>
+): Pair<Double, String>? {
+    if (medicine.isAsNeeded) return null
+    val duration = medicine.durationDays ?: return null
+    return computeTotalMedicineQuantityFromPairs(
+        duration = duration,
+        interval = medicine.intervalDays,
+        amountsWithUnits = schedules.map { sched ->
+            sched.doseAmount to sched.doseUnit
+        }
+    )
+}
+
+private fun computeTotalMedicineQuantityFromPairs(
+    duration: Int,
+    interval: Int,
+    amountsWithUnits: List<Pair<Double, String>>
+): Pair<Double, String>? {
+    if (duration <= 0 || amountsWithUnits.isEmpty()) return null
     val safeInterval = maxOf(1, interval)
     val activeDays = (duration + safeInterval - 1) / safeInterval
     if (activeDays <= 0) return null
 
-    val primaryUnit = schedules.firstOrNull { it.doseUnit.isNotBlank() }?.doseUnit?.trim() ?: return null
+    val primaryUnit = amountsWithUnits.firstOrNull { it.second.isNotBlank() }?.second?.trim() ?: return null
 
     val perDayTotal = when (primaryUnit) {
-        "mL", "tsp" -> schedules.sumOf { sched ->
-            val amt = DoseAmountHelper.parseDoseAmount(sched.doseAmount) ?: 0.0
-            when (sched.doseUnit.trim()) {
+        "mL", "tsp" -> amountsWithUnits.sumOf { (amt, unit) ->
+            when (unit.trim()) {
                 "tsp" -> amt * 5.0
                 else -> amt
             }
         }
-        else -> schedules.sumOf { sched ->
-            DoseAmountHelper.parseDoseAmount(sched.doseAmount) ?: 0.0
-        }
+        else -> amountsWithUnits.sumOf { (amt, _) -> amt }
     }
 
     val totalQuantity = activeDays * perDayTotal
@@ -851,8 +877,6 @@ class PrescriptionCarouselViewModel(
             val updatedSchedules = if (existing != null) {
                 current.schedules.filterNot { it.slot == slot }
             } else {
-                val availableUnits = getDoseUnitsForType(current.type)
-                val defaultUnit = availableUnits.firstOrNull() ?: ""
                 val defaultTime = when (slot) {
                     DoseSlot.MORNING -> "08:00"
                     DoseSlot.NOON -> "13:00"
@@ -864,7 +888,7 @@ class PrescriptionCarouselViewModel(
                 current.schedules + DraftSchedule(
                     slot = slot,
                     time = defaultTime,
-                    doseUnit = defaultUnit,
+                    doseUnit = "",
                     isExpanded = true
                 )
             }
@@ -1134,8 +1158,6 @@ class PrescriptionCarouselViewModel(
             val updatedSchedules = if (existing != null) {
                 current.schedules.filterNot { it.slot == slot }
             } else {
-                val availableUnits = getDoseUnitsForType(current.type)
-                val defaultUnit = availableUnits.firstOrNull() ?: ""
                 val defaultTime = when (slot) {
                     DoseSlot.MORNING -> "08:00"
                     DoseSlot.NOON -> "13:00"
@@ -1147,7 +1169,7 @@ class PrescriptionCarouselViewModel(
                 current.schedules + DraftSchedule(
                     slot = slot,
                     time = defaultTime,
-                    doseUnit = defaultUnit,
+                    doseUnit = "",
                     isExpanded = true
                 )
             }
@@ -1595,7 +1617,7 @@ class PrescriptionCarouselViewModel(
                         strengthUnit = draftMed.strengthUnit.ifBlank { null },
                         durationDays = if (isAsNeeded || draftMed.isOngoing) null else draftMed.durationDays.toIntOrNull(),
                         intervalDays = if (isAsNeeded) 1 else maxOf(1, draftMed.intervalDays),
-                        foodRule = draftMed.foodRule,
+                        foodRule = draftMed.schedules.firstOrNull()?.foodRule ?: draftMed.foodRule,
                         note = draftMed.note.ifBlank { null },
                         createdAt = nowIso,
                         imagePath = draftMed.imagePath,

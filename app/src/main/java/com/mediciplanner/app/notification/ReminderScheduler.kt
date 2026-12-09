@@ -209,9 +209,15 @@ class ReminderScheduler(
         notifyLowStock(medicineId, medicineName, patientName)
     }
 
-    fun scheduleSlotGroupAlarm(context: Context, patientId: Long?, date: String, slot: DoseSlot) {
+    fun scheduleSlotGroupAlarm(
+        context: Context,
+        patientId: Long?,
+        date: String,
+        slot: DoseSlot,
+        now: LocalDateTime = LocalDateTime.now()
+    ) {
         runBlocking(Dispatchers.IO) {
-            scheduleSlotGroupAlarmSuspend(context, patientId, date, slot)
+            scheduleSlotGroupAlarmSuspend(context, patientId, date, slot, now)
         }
     }
 
@@ -219,7 +225,8 @@ class ReminderScheduler(
         context: Context = this.context,
         patientId: Long?,
         date: String,
-        slot: DoseSlot
+        slot: DoseSlot,
+        now: LocalDateTime = LocalDateTime.now()
     ) {
         val db = databaseOverride ?: MediciDatabase.getDatabase(context)
         val reminderDao = db.reminderDao()
@@ -238,18 +245,20 @@ class ReminderScheduler(
             return
         }
 
-        val nextSlots = nextSlotsAfter(slot)
-        val boundaryRawTime = if (nextSlots.isEmpty()) {
-            null
+        val customStartTime = if (slot == DoseSlot.CUSTOM || slot == DoseSlot.AFTERNOON || slot == DoseSlot.EVENING) {
+            reminderDao.earliestPendingScheduledAtInSlot(patientId, date, slot)
+                ?.let { SlotActivationHelper.parseScheduledTime(it) }
         } else {
-            reminderDao.earliestScheduledAtForSlots(patientId, date, nextSlots)
+            null
         }
-        val boundaryTime = boundaryRawTime
-            ?.let { SlotActivationHelper.parseScheduledTime(it) }
-            ?.let { LocalDateTime.of(LocalDate.parse(date), it) }
 
-        val now = LocalDateTime.now()
-        val decision = decideNextRepeat(pendingCount, now, boundaryTime)
+        val decision = decideSlotGroupAlarm(
+            slot = slot,
+            date = LocalDate.parse(date),
+            pendingCount = pendingCount,
+            now = now,
+            customStartTime = customStartTime
+        )
 
         when (decision) {
             is SlotRepeatDecision.StopRepeating -> {

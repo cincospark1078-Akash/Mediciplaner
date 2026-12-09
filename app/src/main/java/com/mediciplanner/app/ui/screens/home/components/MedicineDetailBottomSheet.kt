@@ -63,6 +63,7 @@ import com.mediciplanner.app.core.theme.MediciTheme
 import com.mediciplanner.app.core.util.DoseAmountHelper
 import com.mediciplanner.app.core.util.SlotActivationHelper
 import com.mediciplanner.app.core.util.formatTime
+import com.mediciplanner.app.core.util.isSlotEnabled
 import com.mediciplanner.app.data.local.entity.DoseScheduleEntity
 import com.mediciplanner.app.data.local.entity.DoseSlot
 import com.mediciplanner.app.data.local.entity.MedicineEntity
@@ -76,6 +77,7 @@ import com.mediciplanner.app.ui.screens.prescription.getMedicineTypeResId
 import com.mediciplanner.app.ui.screens.prescription.getSlotMedicinesHeaderResId
 import com.mediciplanner.app.ui.screens.prescription.getSlotSwitchedMessageResId
 import java.io.File
+import java.time.LocalTime
 
 data class MedicineDetailPage(
     val medicine: MedicineEntity,
@@ -83,7 +85,13 @@ data class MedicineDetailPage(
     val slot: DoseSlot? = schedules.firstOrNull()?.slot,
     val reminderId: String? = null,
     val isTaken: Boolean = false,
-    val isSlotActive: Boolean = if (schedules.isEmpty()) true else schedules.any { SlotActivationHelper.isSlotActive(it.time) }
+    val isSlotActive: Boolean = if (schedules.isEmpty()) true else schedules.any {
+        isSlotEnabled(
+            now = LocalTime.now(),
+            slot = it.slot,
+            customStartTime = SlotActivationHelper.parseScheduledTime(it.time)
+        )
+    }
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -94,7 +102,13 @@ fun MedicineDetailBottomSheet(
     isTaken: Boolean = false,
     isReadOnly: Boolean = false,
     is24Hour: Boolean = false,
-    isSlotActive: Boolean = if (schedules.isEmpty()) true else schedules.any { SlotActivationHelper.isSlotActive(it.time) },
+    isSlotActive: Boolean = if (schedules.isEmpty()) true else schedules.any {
+        isSlotEnabled(
+            now = LocalTime.now(),
+            slot = it.slot,
+            customStartTime = SlotActivationHelper.parseScheduledTime(it.time)
+        )
+    },
     onTakeNowClick: () -> Unit = {},
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier

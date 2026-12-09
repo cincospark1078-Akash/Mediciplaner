@@ -1,6 +1,7 @@
 package com.mediciplanner.app
 
 import android.Manifest
+import android.app.AlarmManager
 import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
@@ -37,6 +38,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
 @RunWith(RobolectricTestRunner::class)
@@ -44,6 +46,7 @@ import java.time.format.DateTimeFormatter
 class SlotGroupNotificationNameTest {
 
     private lateinit var context: Context
+    private lateinit var alarmManager: AlarmManager
     private lateinit var notificationManager: NotificationManager
 
     @Before
@@ -52,6 +55,7 @@ class SlotGroupNotificationNameTest {
         Shadows.shadowOf(context as Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         MediciDatabase.closeDatabase()
         context.getDatabasePath(MediciDatabase.DATABASE_NAME).delete()
+        alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         notificationManager.cancelAll()
     }
@@ -151,6 +155,61 @@ class SlotGroupNotificationNameTest {
         return shadowNm.allNotifications
     }
 
+    private suspend fun awaitSlotGroupFireFinished(
+        patientId: Long?,
+        date: String,
+        slot: DoseSlot
+    ) {
+        val db = MediciDatabase.getDatabase(context)
+        val shadowAlarmManager = Shadows.shadowOf(alarmManager)
+        val expectsAlarm = slot == DoseSlot.NIGHT && LocalTime.now().isBefore(LocalTime.of(23, 0))
+        if (expectsAlarm) {
+            val deadline = System.currentTimeMillis() + 5_000L
+            while (System.currentTimeMillis() < deadline) {
+                val state = withContext(Dispatchers.IO) {
+                    db.slotReminderStateDao().getByPatientDateSlot(patientId, date, slot)
+                }
+                if (state != null && shadowAlarmManager.scheduledAlarms.isNotEmpty()) {
+                    return
+                }
+                Thread.sleep(20)
+            }
+        } else {
+            Thread.sleep(150)
+        }
+    }
+
+    private suspend fun awaitMarkSlotGroupTakenFinished(
+        reminderId: String,
+        patientId: Long?,
+        date: String,
+        slot: DoseSlot
+    ) {
+        val db = MediciDatabase.getDatabase(context)
+        val shadowNm = Shadows.shadowOf(notificationManager)
+        val shadowAlarmManager = Shadows.shadowOf(alarmManager)
+        val expectedLowStockTitle = context.getString(R.string.notification_low_stock_title)
+        val deadline = System.currentTimeMillis() + 5_000L
+        while (System.currentTimeMillis() < deadline) {
+            val current = shadowNm.allNotifications
+            val reminder = withContext(Dispatchers.IO) {
+                db.reminderDao().getReminderById(reminderId)
+            }
+            val state = withContext(Dispatchers.IO) {
+                db.slotReminderStateDao().getByPatientDateSlot(patientId, date, slot)
+            }
+            if (current.size == 1 &&
+                current.first().extras.getString(Notification.EXTRA_TITLE) == expectedLowStockTitle &&
+                reminder?.status == ReminderStatus.TAKEN &&
+                state == null &&
+                shadowAlarmManager.scheduledAlarms.isEmpty()
+            ) {
+                return
+            }
+            Thread.sleep(20)
+        }
+    }
+
     private inline fun withSlotGroupFlagEnabled(block: () -> Unit) {
         val previousFlag = ReminderSchedulingConfig.USE_SLOT_GROUP_SCHEDULING
         try {
@@ -195,6 +254,7 @@ class SlotGroupNotificationNameTest {
             ReminderReceiver().onReceive(context, intent)
 
             val postedList = awaitPostedNotifications(1)
+            awaitSlotGroupFireFinished(singlePatientId, date, slot)
             assertEquals(1, postedList.size)
             val posted = postedList.first()
             val slotLabel = context.getString(getDoseSlotResId(slot))
@@ -241,6 +301,7 @@ class SlotGroupNotificationNameTest {
             ReminderReceiver().onReceive(context, intent)
 
             val postedList = awaitPostedNotifications(1)
+            awaitSlotGroupFireFinished(secondId, date, slot)
             assertEquals(1, postedList.size)
             val posted = postedList.first()
             val slotLabel = context.getString(getDoseSlotResId(slot))
@@ -291,6 +352,7 @@ class SlotGroupNotificationNameTest {
             ReminderReceiver().onReceive(context, intent)
 
             val postedList = awaitPostedNotifications(1)
+            awaitSlotGroupFireFinished(null, date, slot)
             assertEquals(1, postedList.size)
             val posted = postedList.first()
             val slotLabel = context.getString(getDoseSlotResId(slot))
@@ -340,20 +402,14 @@ class SlotGroupNotificationNameTest {
             ReminderReceiver().onReceive(context, fireIntent)
 
             val initialPosted = awaitPostedNotifications(1)
+            awaitSlotGroupFireFinished(secondId, date, slot)
             assertEquals(1, initialPosted.size)
             val actionIntent = Shadows.shadowOf(initialPosted.first().actions.first().actionIntent).savedIntent
 
             ReminderReceiver().onReceive(context, actionIntent)
 
+            awaitMarkSlotGroupTakenFinished("rem-sg-low", secondId, date, slot)
             val shadowNm = Shadows.shadowOf(notificationManager)
-            val deadline = System.currentTimeMillis() + 5_000L
-            while (System.currentTimeMillis() < deadline) {
-                val current = shadowNm.allNotifications
-                if (current.size == 1 && current.first().extras.getString(Notification.EXTRA_TITLE) == context.getString(R.string.notification_low_stock_title)) {
-                    break
-                }
-                Thread.sleep(20)
-            }
             assertEquals(1, shadowNm.allNotifications.size)
             val lowStockNotif = shadowNm.allNotifications.first()
             assertNotNull(lowStockNotif)

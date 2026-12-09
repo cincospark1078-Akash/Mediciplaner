@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.mediciplanner.app.core.theme.AppThemeMode
 import com.mediciplanner.app.core.util.SlotActivationHelper
+import com.mediciplanner.app.core.util.isSlotEnabled
 import com.mediciplanner.app.data.local.entity.DoseScheduleEntity
 import com.mediciplanner.app.data.local.entity.DoseSlot
 import com.mediciplanner.app.data.local.entity.MedicineEntity
@@ -33,6 +34,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -48,8 +50,13 @@ data class MedicineScheduleInfo(
     val medicine: MedicineEntity,
     val schedule: DoseScheduleEntity,
     val reminder: ReminderEntity?,
-    val isSlotActive: Boolean = SlotActivationHelper.isSlotActive(schedule.time),
-    val patientId: Long? = null
+    val isSlotActive: Boolean = isSlotEnabled(
+        now = LocalTime.now(),
+        slot = schedule.slot,
+        customStartTime = SlotActivationHelper.parseScheduledTime(schedule.time)
+    ),
+    val patientId: Long? = null,
+    val allSchedules: List<DoseScheduleEntity> = listOf(schedule)
 )
 
 enum class HomeEmptyState {
@@ -296,6 +303,9 @@ class HomeViewModel(
             }
         }
 
+        val schedulesByMedicineId = activeMedicinesWithSchedules.associate { (med, schedules, _) ->
+            med.id to schedules
+        }
         val activeSchedulesWithMeds = mutableListOf<Triple<MedicineEntity, DoseScheduleEntity, Long?>>()
         for ((med, schedules, presPatientId) in activeMedicinesWithSchedules) {
             for (schedule in schedules) {
@@ -334,8 +344,13 @@ class HomeViewModel(
                     medicine = med,
                     schedule = schedule,
                     reminder = reminder,
-                    isSlotActive = SlotActivationHelper.isSlotActive(schedule.time, nowDateTime),
-                    patientId = presPatientId
+                    isSlotActive = isSlotEnabled(
+                        now = nowDateTime.toLocalTime(),
+                        slot = schedule.slot,
+                        customStartTime = SlotActivationHelper.parseScheduledTime(schedule.time)
+                    ),
+                    patientId = presPatientId,
+                    allSchedules = schedulesByMedicineId[med.id] ?: listOf(schedule)
                 )
             )
         }
@@ -584,9 +599,31 @@ class HomeViewModel(
         }
     }
 
-    fun markAsMissed(reminderId: String, reason: MissReason) {
+    fun markAsMissed(reminderId: String, reason: MissReason? = null) {
         viewModelScope.launch(Dispatchers.IO) {
-            reminderRepository.markAsMissed(reminderId, reason)
+            val existing = reminderRepository.getReminderById(reminderId)
+            val targetInfo = uiState.value.todayScheduleInfoList.find { it.reminder?.id == reminderId }
+            if (existing != null) {
+                if (reason != null) {
+                    reminderRepository.markAsMissed(reminderId, reason)
+                } else {
+                    reminderRepository.markAsMissed(reminderId)
+                }
+            } else if (targetInfo != null) {
+                val scheduledAt = "${todayPrefix}T${targetInfo.schedule.time}:00"
+                reminderRepository.insertReminder(
+                    ReminderEntity(
+                        id = reminderId,
+                        doseScheduleId = targetInfo.schedule.id,
+                        scheduledAt = scheduledAt,
+                        status = ReminderStatus.MISSED,
+                        takenAt = null,
+                        patientId = targetInfo.patientId,
+                        missReason = reason
+                    )
+                )
+            }
+            reminderScheduler?.cancelReminder(reminderId)
         }
     }
 

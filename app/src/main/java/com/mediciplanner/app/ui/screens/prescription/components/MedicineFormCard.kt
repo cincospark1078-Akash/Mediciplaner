@@ -287,8 +287,6 @@ fun MedicineFormCard(
                             text = medicine.name,
                             style = MaterialTheme.typography.bodySmall,
                             color = MediciTheme.colors.textSecondary,
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.testTag("medicine_form_card_subtitle_$index")
                         )
                     }

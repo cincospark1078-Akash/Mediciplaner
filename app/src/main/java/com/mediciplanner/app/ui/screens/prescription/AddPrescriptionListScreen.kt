@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -80,7 +81,11 @@ import com.mediciplanner.app.data.preferences.ThemePreferences
 import com.mediciplanner.app.ui.components.AccessibleTimeInputDialog
 import com.mediciplanner.app.ui.screens.home.toBengaliDigits
 import com.mediciplanner.app.ui.screens.prescription.components.Card1BaseInfo
+import com.mediciplanner.app.ui.screens.prescription.components.CreatePrescriptionStep
+import com.mediciplanner.app.ui.screens.prescription.components.CreatePrescriptionUploadStep
+import com.mediciplanner.app.ui.screens.prescription.components.ManualPrescriptionDetailsDialog
 import com.mediciplanner.app.ui.screens.prescription.components.MedicineFormCard
+import com.mediciplanner.app.ui.screens.prescription.components.PrescriptionDetailsSummaryCard
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -93,8 +98,6 @@ fun AddPrescriptionListScreen(
     prescriptionId: String? = null,
     modifier: Modifier = Modifier
 ) {
-    BackHandler(onBack = onDismiss)
-
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val scope = rememberCoroutineScope()
@@ -115,16 +118,39 @@ fun AddPrescriptionListScreen(
     val ocrReviewErrorRes by viewModel.ocrReviewErrorRes.collectAsStateWithLifecycle()
     val pendingOcrImageUri by viewModel.pendingOcrImageUri.collectAsStateWithLifecycle()
 
+    val saveMode by viewModel.saveMode.collectAsStateWithLifecycle()
     val timeFormat by viewModel.timeFormat.collectAsStateWithLifecycle()
     val is24Hour = timeFormat == ThemePreferences.TIME_FORMAT_24H
 
-    val isEditMode = editingPrescriptionId != null || prescriptionId != null || medicineId != null
+    val isEditMode = editingPrescriptionId != null ||
+        prescriptionId != null ||
+        medicineId != null ||
+        saveMode != PrescriptionSaveType.SAVE_NEW
+
+    var createStep by remember {
+        mutableStateOf(
+            if (isEditMode || draftPrescription.medicines.isNotEmpty()) {
+                CreatePrescriptionStep.MEDICINES
+            } else {
+                CreatePrescriptionStep.UPLOAD
+            }
+        )
+    }
+    var showManualDetailsPopup by remember { mutableStateOf(false) }
 
     var showDateError by remember { mutableStateOf(false) }
     var showFormErrors by remember { mutableStateOf(false) }
     var timePickerTarget by remember { mutableStateOf<Pair<Int, DoseSlot>?>(null) }
     var customIntervalTargetIndex by remember { mutableStateOf<Int?>(null) }
     val expandedMap = remember { mutableStateMapOf<Int, Boolean>() }
+
+    BackHandler(enabled = !showOcrReview) {
+        if (!isEditMode && createStep == CreatePrescriptionStep.MEDICINES) {
+            createStep = CreatePrescriptionStep.UPLOAD
+        } else {
+            onDismiss()
+        }
+    }
 
     LaunchedEffect(medicineId, prescriptionId) {
         if (medicineId != null && viewModel.editingMedicineId.value != medicineId) {
@@ -175,6 +201,9 @@ fun AddPrescriptionListScreen(
                     for (i in prevCount until newSize) {
                         expandedMap[i] = true
                     }
+                    if (!isEditMode) {
+                        createStep = CreatePrescriptionStep.MEDICINES
+                    }
                     if (newSize > prevCount) {
                         scope.launch {
                             listState.animateScrollToItem(prevCount + 2)
@@ -187,6 +216,60 @@ fun AddPrescriptionListScreen(
             },
             errorResId = ocrReviewErrorRes,
             modifier = modifier
+        )
+        return
+    }
+
+    if (!isEditMode && showManualDetailsPopup) {
+        ManualPrescriptionDetailsDialog(
+            draftPrescription = draftPrescription,
+            onDateChanged = {
+                showDateError = false
+                viewModel.updateDate(it)
+            },
+            onDoctorNameChanged = { viewModel.updateDoctorName(it) },
+            onLocationChanged = { viewModel.updateLocation(it) },
+            onContinue = {
+                showDateError = false
+                showManualDetailsPopup = false
+                createStep = CreatePrescriptionStep.MEDICINES
+            },
+            onDismiss = { showManualDetailsPopup = false }
+        )
+    }
+
+    if (!isEditMode && createStep == CreatePrescriptionStep.UPLOAD) {
+        CreatePrescriptionUploadStep(
+            draftPrescription = draftPrescription,
+            extractedText = extractedText,
+            parsedMedicines = parsedMedicines,
+            isScanningOcr = isScanningOcr,
+            errorMessage = errorMessage ?: saveError,
+            onImagesAdded = { paths -> viewModel.addPrescriptionImagePaths(paths) },
+            onImageRemoved = { path -> viewModel.removePrescriptionImagePath(path) },
+            onScanPrescriptionImage = { uri -> viewModel.processOcrImage(uri) },
+            onScanPrescriptionImages = { uris -> viewModel.processOcrImages(uris) },
+            onOpenOcrReview = {
+                viewModel.parseMedicinesFromExtractedText()
+                viewModel.openOcrReview()
+            },
+            onAddParsedMedicine = { parsed ->
+                viewModel.addParsedMedicineToDraft(parsed)
+                val addedIdx = viewModel.draftPrescription.value.medicines.lastIndex
+                if (addedIdx >= 0) {
+                    expandedMap[addedIdx] = true
+                }
+                createStep = CreatePrescriptionStep.MEDICINES
+            },
+            onCreateManuallyClick = {
+                viewModel.clearErrorMessage()
+                showManualDetailsPopup = true
+            },
+            onRetryUploadClick = {
+                viewModel.clearErrorMessage()
+            },
+            onDismiss = onDismiss,
+            modifier = modifier.testTag("add_prescription_list_screen")
         )
         return
     }
@@ -371,17 +454,32 @@ fun AddPrescriptionListScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    IconButton(
-                        onClick = onDismiss,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("add_prescription_close_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = stringResource(R.string.add_prescription_close_desc),
-                            tint = MediciTheme.colors.textPrimary
-                        )
+                    if (isEditMode) {
+                        IconButton(
+                            onClick = onDismiss,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("add_prescription_close_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = stringResource(R.string.add_prescription_close_desc),
+                                tint = MediciTheme.colors.textPrimary
+                            )
+                        }
+                    } else {
+                        IconButton(
+                            onClick = { createStep = CreatePrescriptionStep.UPLOAD },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("create_prescription_back_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.create_prescription_back_desc),
+                                tint = MediciTheme.colors.textPrimary
+                            )
+                        }
                     }
 
                     Text(
@@ -413,6 +511,19 @@ fun AddPrescriptionListScreen(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    } else {
+                        IconButton(
+                            onClick = onDismiss,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("add_prescription_close_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = stringResource(R.string.add_prescription_close_desc),
+                                tint = MediciTheme.colors.textPrimary
                             )
                         }
                     }
@@ -485,25 +596,37 @@ fun AddPrescriptionListScreen(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Prescription Base Info Section (Card1BaseInfo: Date, Doctor, Location, Photos & Scan/OCR)
+                // Prescription Base Info Section
                 item(key = "prescription_base_info") {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(baseCardHeight)
-                            .testTag("add_prescription_base_info_card")
-                    ) {
-                        Card1BaseInfo(
-                            draftPrescription = draftPrescription,
-                            onDateChanged = {
-                                showDateError = false
-                                viewModel.updateDate(it)
-                            },
-                            onDoctorNameChanged = { viewModel.updateDoctorName(it) },
-                            onLocationChanged = { viewModel.updateLocation(it) },
-                            onImagesAdded = { paths ->
-                                viewModel.addPrescriptionImagePaths(paths)
-                                if (paths.isNotEmpty()) {
+                    if (isEditMode) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(baseCardHeight)
+                                .testTag("add_prescription_base_info_card")
+                        ) {
+                            Card1BaseInfo(
+                                draftPrescription = draftPrescription,
+                                onDateChanged = {
+                                    showDateError = false
+                                    viewModel.updateDate(it)
+                                },
+                                onDoctorNameChanged = { viewModel.updateDoctorName(it) },
+                                onLocationChanged = { viewModel.updateLocation(it) },
+                                onImagesAdded = { paths ->
+                                    viewModel.addPrescriptionImagePaths(paths)
+                                    if (paths.isNotEmpty()) {
+                                        Handler(Looper.getMainLooper()).post {
+                                            Toast.makeText(
+                                                context,
+                                                context.getString(R.string.msg_image_added_removed),
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                    }
+                                },
+                                onImageRemoved = { path ->
+                                    viewModel.removePrescriptionImagePath(path)
                                     Handler(Looper.getMainLooper()).post {
                                         Toast.makeText(
                                             context,
@@ -511,42 +634,38 @@ fun AddPrescriptionListScreen(
                                             Toast.LENGTH_SHORT
                                         ).show()
                                     }
-                                }
-                            },
-                            onImageRemoved = { path ->
-                                viewModel.removePrescriptionImagePath(path)
-                                Handler(Looper.getMainLooper()).post {
-                                    Toast.makeText(
-                                        context,
-                                        context.getString(R.string.msg_image_added_removed),
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                }
-                            },
-                            onScanPrescriptionImage = { uri ->
-                                viewModel.processOcrImage(uri)
-                            },
-                            onScanPrescriptionImages = { uris ->
-                                viewModel.processOcrImages(uris)
-                            },
-                            extractedText = extractedText,
-                            parsedMedicines = parsedMedicines,
-                            isScanningOcr = isScanningOcr,
-                            onAddMedicineFromText = {
-                                viewModel.parseMedicinesFromExtractedText()
-                                viewModel.openOcrReview()
-                            },
-                            onAddParsedMedicine = { parsed ->
-                                viewModel.addParsedMedicineToDraft(parsed)
-                                val addedIdx = viewModel.draftPrescription.value.medicines.lastIndex
-                                if (addedIdx >= 0) {
-                                    expandedMap[addedIdx] = true
-                                    scope.launch {
-                                        listState.animateScrollToItem(addedIdx + 2)
+                                },
+                                onScanPrescriptionImage = { uri ->
+                                    viewModel.processOcrImage(uri)
+                                },
+                                onScanPrescriptionImages = { uris ->
+                                    viewModel.processOcrImages(uris)
+                                },
+                                extractedText = extractedText,
+                                parsedMedicines = parsedMedicines,
+                                isScanningOcr = isScanningOcr,
+                                onAddMedicineFromText = {
+                                    viewModel.parseMedicinesFromExtractedText()
+                                    viewModel.openOcrReview()
+                                },
+                                onAddParsedMedicine = { parsed ->
+                                    viewModel.addParsedMedicineToDraft(parsed)
+                                    val addedIdx = viewModel.draftPrescription.value.medicines.lastIndex
+                                    if (addedIdx >= 0) {
+                                        expandedMap[addedIdx] = true
+                                        scope.launch {
+                                            listState.animateScrollToItem(addedIdx + 2)
+                                        }
                                     }
-                                }
-                            },
-                            showError = showDateError || showFormErrors
+                                },
+                                showError = showDateError || showFormErrors
+                            )
+                        }
+                    } else {
+                        PrescriptionDetailsSummaryCard(
+                            draftPrescription = draftPrescription,
+                            showDateError = showDateError,
+                            onEditDetailsClick = { showManualDetailsPopup = true }
                         )
                     }
                 }

@@ -16,6 +16,8 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -57,26 +59,28 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.ui.text.style.TextAlign
 import com.mediciplanner.app.core.util.DoseAmountHelper
 import com.mediciplanner.app.core.util.SlotActivationHelper
+import com.mediciplanner.app.core.util.isSlotEnabled
 import com.mediciplanner.app.data.local.entity.DoseScheduleEntity
 import com.mediciplanner.app.data.local.entity.DoseSlot
 import com.mediciplanner.app.data.local.entity.MedicineEntity
-import com.mediciplanner.app.data.local.entity.MissReason
 import com.mediciplanner.app.ui.components.BouncingButton
 import com.mediciplanner.app.ui.components.FrostedCard
 import com.mediciplanner.app.ui.screens.home.toBengaliDigits
 import com.mediciplanner.app.ui.screens.prescription.ChangeType
+import com.mediciplanner.app.ui.screens.prescription.computeTotalMedicineQuantity
 import com.mediciplanner.app.ui.screens.prescription.getDoseSlotResId
 import com.mediciplanner.app.ui.screens.prescription.getFoodRuleResId
 import com.mediciplanner.app.ui.screens.prescription.getMedicineTypeResId
 import kotlinx.coroutines.delay
+import java.time.LocalTime
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MedicineCard(
     medicine: MedicineEntity,
@@ -86,10 +90,17 @@ fun MedicineCard(
     staggerIndex: Int = 0,
     isReadOnly: Boolean = false,
     changeType: ChangeType? = null,
-    isSlotActive: Boolean = SlotActivationHelper.isSlotActive(schedule?.time),
+    isSlotActive: Boolean = schedule?.let {
+        isSlotEnabled(
+            now = LocalTime.now(),
+            slot = it.slot,
+            customStartTime = SlotActivationHelper.parseScheduledTime(it.time)
+        )
+    } ?: true,
     showTakeButton: Boolean = !isReadOnly,
+    allSchedules: List<DoseScheduleEntity> = listOfNotNull(schedule),
     onMarkAsTaken: () -> Unit = {},
-    onMarkAsMissed: (MissReason) -> Unit = {},
+    onMarkAsMissed: () -> Unit = {},
     onClick: () -> Unit = {},
     onEditClick: () -> Unit = {},
     onDeleteClick: () -> Unit = {},
@@ -160,7 +171,6 @@ fun MedicineCard(
         FrostedCard(
             modifier = modifier
                 .fillMaxWidth()
-                .height(IntrinsicSize.Max)
                 .defaultMinSize(minHeight = 110.dp)
                 .scale(cardScale)
                 .clickable(
@@ -238,8 +248,6 @@ fun MedicineCard(
                                     fontWeight = FontWeight.Bold
                                 ),
                                 color = MediciTheme.colors.textPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier
                                     .weight(1f, fill = false)
                                     .testTag("medicine_card_name_${medicine.id}")
@@ -488,6 +496,8 @@ fun MedicineCard(
                 if (!medicine.isAsNeeded && (medicine.stockCount > 0 || medicine.initialStock > 0)) {
                     val isDepleted = medicine.stockCount == 0 && medicine.initialStock > 0
                     val isLowStock = isDepleted || medicine.stockCount <= 5
+                    val totalNeededQuantity = computeTotalMedicineQuantity(medicine, allSchedules)?.first
+                    val needsRefill = totalNeededQuantity != null && medicine.stockCount.toDouble() < totalNeededQuantity
                     val stockTextColor = if (isLowStock) {
                         MediciTheme.colors.warning
                     } else {
@@ -505,39 +515,74 @@ fun MedicineCard(
                     }
 
                     Spacer(modifier = Modifier.height(6.dp))
-                    Box(
-                        modifier = Modifier
-                            .background(
-                                color = stockBackgroundColor,
-                                shape = RoundedCornerShape(20.dp)
-                            )
-                            .border(
-                                width = 1.dp,
-                                color = stockBorderColor,
-                                shape = RoundedCornerShape(20.dp)
-                            )
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
-                            .testTag("medicine_card_stock_chip_${medicine.id}")
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Text(
-                            text = if (isDepleted) {
-                                stringResource(R.string.stock_depleted)
-                            } else {
-                                stringResource(
-                                    R.string.medicine_stock_badge,
-                                    toBengaliDigits(medicine.stockCount.toString())
+                        Box(
+                            modifier = Modifier
+                                .background(
+                                    color = stockBackgroundColor,
+                                    shape = RoundedCornerShape(20.dp)
                                 )
-                            },
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 12.sp,
-                                lineHeight = 16.sp,
-                                fontWeight = if (isLowStock) FontWeight.SemiBold else FontWeight.Medium
-                            ),
-                            color = stockTextColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.testTag("medicine_card_stock_${medicine.id}")
-                        )
+                                .border(
+                                    width = 1.dp,
+                                    color = stockBorderColor,
+                                    shape = RoundedCornerShape(20.dp)
+                                )
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                                .testTag("medicine_card_stock_chip_${medicine.id}")
+                        ) {
+                            Text(
+                                text = if (isDepleted) {
+                                    stringResource(R.string.stock_depleted)
+                                } else {
+                                    stringResource(
+                                        R.string.medicine_stock_badge,
+                                        toBengaliDigits(medicine.stockCount.toString())
+                                    )
+                                },
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 12.sp,
+                                    lineHeight = 16.sp,
+                                    fontWeight = if (isLowStock) FontWeight.SemiBold else FontWeight.Medium
+                                ),
+                                color = stockTextColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.testTag("medicine_card_stock_${medicine.id}")
+                            )
+                        }
+
+                        if (needsRefill) {
+                            Box(
+                                modifier = Modifier
+                                    .background(
+                                        color = MediciTheme.colors.warning.copy(alpha = 0.12f),
+                                        shape = RoundedCornerShape(20.dp)
+                                    )
+                                    .border(
+                                        width = 1.dp,
+                                        color = MediciTheme.colors.warning.copy(alpha = 0.4f),
+                                        shape = RoundedCornerShape(20.dp)
+                                    )
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.stock_refill_needed),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = 12.sp,
+                                        lineHeight = 16.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    ),
+                                    color = MediciTheme.colors.warning,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.testTag("medicine_card_refill_needed_${medicine.id}")
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -635,88 +680,22 @@ fun MedicineCard(
                             )
                         }
 
-                        var showMissReasonMenu by remember { mutableStateOf(false) }
-                        Box(
-                            modifier = Modifier.fillMaxWidth(),
-                            contentAlignment = Alignment.Center
+                        TextButton(
+                            onClick = onMarkAsMissed,
+                            shape = RoundedCornerShape(20.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("medicine_card_miss_button_${medicine.id}")
                         ) {
-                            TextButton(
-                                onClick = { showMissReasonMenu = true },
-                                shape = RoundedCornerShape(20.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
-                                    .testTag("medicine_card_miss_button_${medicine.id}")
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.action_mark_missed),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MediciTheme.colors.textSecondary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-
-                            DropdownMenu(
-                                expanded = showMissReasonMenu,
-                                onDismissRequest = { showMissReasonMenu = false },
-                                modifier = Modifier
-                                    .background(MediciTheme.colors.card)
-                                    .testTag("medicine_miss_reason_menu_${medicine.id}")
-                            ) {
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = stringResource(R.string.miss_reason_unavailable),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.Medium,
-                                            color = MediciTheme.colors.textPrimary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    },
-                                    onClick = {
-                                        showMissReasonMenu = false
-                                        onMarkAsMissed(MissReason.UNAVAILABLE)
-                                    },
-                                    modifier = Modifier.testTag("miss_reason_unavailable_${medicine.id}")
-                                )
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = stringResource(R.string.miss_reason_forgotten),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.Medium,
-                                            color = MediciTheme.colors.textPrimary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    },
-                                    onClick = {
-                                        showMissReasonMenu = false
-                                        onMarkAsMissed(MissReason.FORGOTTEN)
-                                    },
-                                    modifier = Modifier.testTag("miss_reason_forgotten_${medicine.id}")
-                                )
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = stringResource(R.string.miss_reason_intentional),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.Medium,
-                                            color = MediciTheme.colors.textPrimary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    },
-                                    onClick = {
-                                        showMissReasonMenu = false
-                                        onMarkAsMissed(MissReason.INTENTIONAL_SKIP)
-                                    },
-                                    modifier = Modifier.testTag("miss_reason_intentional_${medicine.id}")
-                                )
-                            }
+                            Text(
+                                text = stringResource(R.string.action_mark_missed),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Medium,
+                                color = MediciTheme.colors.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 }

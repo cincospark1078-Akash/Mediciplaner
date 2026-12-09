@@ -119,21 +119,50 @@ class AddPrescriptionListScreenTest {
         }
         composeTestRule.waitForIdle()
 
-        // Top Bar
+        // Step 1: Upload screen with Top Bar and Not Scan-able options
         composeTestRule.onNodeWithTag("add_prescription_list_screen").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("create_prescription_upload_screen").assertIsDisplayed()
         composeTestRule.onNodeWithTag("add_prescription_close_button").assertIsDisplayed()
         composeTestRule.onNodeWithTag("add_prescription_title")
             .assertIsDisplayed()
             .assertTextEquals("প্রেস্ক্রিপশন তৈরি করুন")
         composeTestRule.onNodeWithTag("add_prescription_edit_badge").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("not_scannable_card").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("create_manually_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("retry_upload_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("add_prescription_add_medicine_button").assertDoesNotExist()
 
-        // Base Info Section
-        composeTestRule.onNodeWithTag("add_prescription_base_info_card").assertIsDisplayed()
+        // Step 2: Tap "হাতে তৈরি করুন" -> shows details popup with Date/Doctor/Location & Continue
+        composeTestRule.onNodeWithTag("create_manually_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("manual_prescription_details_dialog").assertIsDisplayed()
         composeTestRule.onNodeWithTag("prescription_date_input").assertIsDisplayed()
         composeTestRule.onNodeWithTag("doctor_name_input").assertIsDisplayed()
         composeTestRule.onNodeWithTag("location_input").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("manual_details_continue_button").assertIsDisplayed()
 
-        // Fixed Bottom Buttons
+        // Continuing without date shows inline required error and stays on popup
+        composeTestRule.onNodeWithTag("manual_details_continue_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("error_date_required").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("manual_prescription_details_dialog").assertIsDisplayed()
+
+        // Fill details + date and tap Continue -> moves to Step 3 (Medicines page)
+        composeTestRule.onNodeWithTag("doctor_name_input").performTextInput("ডা. আনিস")
+        composeTestRule.onNodeWithTag("location_input").performTextInput("ঢাকা মেডিকেল")
+        viewModel.updateDate("2026-11-25")
+        composeTestRule.waitForIdle()
+        assertEquals("ডা. আনিস", viewModel.draftPrescription.value.doctorName)
+        assertEquals("ঢাকা মেডিকেল", viewModel.draftPrescription.value.location)
+
+        composeTestRule.onNodeWithTag("manual_details_continue_button").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("manual_prescription_details_dialog").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("prescription_details_summary_card").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("create_prescription_back_button").assertIsDisplayed()
+
+        // Fixed Bottom Buttons on Step 3
         composeTestRule.onNodeWithTag("add_prescription_add_medicine_button")
             .assertIsDisplayed()
             .assertTextContains("নতুন ওষুধ যোগ করুন")
@@ -148,18 +177,6 @@ class AddPrescriptionListScreenTest {
         assertTrue(addBtnBounds.top >= listBounds.bottom - 1f)
         assertTrue(saveBtnBounds.top > addBtnBounds.top)
 
-        // Base info inputs update draft
-        composeTestRule.onNodeWithTag("doctor_name_input").performTextInput("ডা. আনিস")
-        composeTestRule.onNodeWithTag("location_input").performTextInput("ঢাকা মেডিকেল")
-        composeTestRule.waitForIdle()
-        assertEquals("ডা. আনিস", viewModel.draftPrescription.value.doctorName)
-        assertEquals("ঢাকা মেডিকেল", viewModel.draftPrescription.value.location)
-
-        // Saving without date displays required error
-        composeTestRule.onNodeWithTag("add_prescription_save_button").performClick()
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("error_date_required").assertIsDisplayed()
-
         // Close button dismisses screen
         composeTestRule.onNodeWithTag("add_prescription_close_button").performClick()
         composeTestRule.waitForIdle()
@@ -168,6 +185,7 @@ class AddPrescriptionListScreenTest {
 
     @Test
     fun testExpandableMedicineCardAddToggleExpandAndDelete() {
+        viewModel.updateDate("2026-11-25")
         composeTestRule.setContent {
             MediciTheme {
                 AddPrescriptionListScreen(
@@ -176,6 +194,12 @@ class AddPrescriptionListScreenTest {
                 )
             }
         }
+        composeTestRule.waitForIdle()
+
+        // Advance Step 1 -> Step 2 (popup) -> Step 3 (Medicines page)
+        composeTestRule.onNodeWithTag("create_manually_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("manual_details_continue_button").performClick()
         composeTestRule.waitForIdle()
 
         // Initially empty hint shown
@@ -341,6 +365,11 @@ class AddPrescriptionListScreenTest {
         }
         composeTestRule.waitForIdle()
 
+        composeTestRule.onNodeWithTag("create_manually_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("manual_details_continue_button").performClick()
+        composeTestRule.waitForIdle()
+
         // Add one medicine card
         composeTestRule.onNodeWithTag("add_prescription_add_medicine_button").performClick()
         composeTestRule.waitForIdle()
@@ -450,7 +479,12 @@ class AddPrescriptionListScreenTest {
         }
         composeTestRule.waitForIdle()
 
+        composeTestRule.onNodeWithTag("create_manually_button").performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("doctor_name_input").performTextInput("ডা. করিম")
+        composeTestRule.onNodeWithTag("manual_details_continue_button").performClick()
+        composeTestRule.waitForIdle()
+
         composeTestRule.onNodeWithTag("add_prescription_add_medicine_button").performClick()
         composeTestRule.waitForIdle()
 
@@ -464,6 +498,9 @@ class AddPrescriptionListScreenTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_morning").performScrollTo().performTextClearance()
         composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_morning").performTextInput("0.5")
+        composeTestRule.onNodeWithTag("medicine_form_0_dose_unit_morning").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_dose_unit_item_morning_pcs").performClick()
         composeTestRule.onNodeWithTag("medicine_form_0_food_rule_morning_before").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("medicine_form_0_interval_chip_1").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("medicine_form_0_duration_input").performScrollTo().performTextInput("14")
@@ -515,7 +552,24 @@ class AddPrescriptionListScreenTest {
         }
         composeTestRule.waitForIdle()
 
-        // 1. Save with missing Date and 0 medicines -> inline errors on both
+        // 1. In Manual Details popup, Continue without Date shows inline Bengali error & blocks navigation
+        composeTestRule.onNodeWithTag("create_manually_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("manual_details_continue_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("error_date_required")
+            .assertIsDisplayed()
+            .assertTextEquals("তারিখ সিলেক্ট করুন")
+        composeTestRule.onNodeWithTag("manual_prescription_details_dialog").assertIsDisplayed()
+
+        // 2. Enter Date -> Continue -> on Medicines page, clearing date & saving with 0 medicines shows both inline errors
+        viewModel.updateDate(LocalDate.now().plusDays(1).format(DateTimeFormatter.ISO_LOCAL_DATE))
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("manual_details_continue_button").performClick()
+        composeTestRule.waitForIdle()
+
+        viewModel.updateDate("")
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("add_prescription_save_button").performClick()
         composeTestRule.waitForIdle()
 
@@ -527,7 +581,7 @@ class AddPrescriptionListScreenTest {
             .assertTextEquals("কমপক্ষে একটি ওষুধ যোগ করা আবশ্যক")
         assertTrue(prescriptionDao.getAllPrescriptionsWithMedicines().first().isEmpty())
 
-        // 2. Set Date, add medicine, collapse it, then click Save -> auto-expands and shows Name, Type, Slots, Duration errors
+        // 3. Set Date, add medicine, collapse it, then click Save -> auto-expands and shows Name, Type, Slots, Duration errors
         viewModel.updateDate(LocalDate.now().plusDays(1).format(DateTimeFormatter.ISO_LOCAL_DATE))
         composeTestRule.onNodeWithTag("add_prescription_add_medicine_button").performClick()
         composeTestRule.waitForIdle()
@@ -575,7 +629,12 @@ class AddPrescriptionListScreenTest {
         }
         composeTestRule.waitForIdle()
 
+        composeTestRule.onNodeWithTag("create_manually_button").performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("doctor_name_input").performTextInput("ডা. সাদিয়া")
+        composeTestRule.onNodeWithTag("manual_details_continue_button").performClick()
+        composeTestRule.waitForIdle()
+
         composeTestRule.onNodeWithTag("add_prescription_add_medicine_button").performClick()
         composeTestRule.waitForIdle()
 
@@ -583,9 +642,15 @@ class AddPrescriptionListScreenTest {
         composeTestRule.onNodeWithTag("medicine_form_0_type_chip_tablet").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_morning").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_morning").performScrollTo().performTextInput("1")
+        composeTestRule.onNodeWithTag("medicine_form_0_dose_unit_morning").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_dose_unit_item_morning_pcs").performClick()
         composeTestRule.onNodeWithTag("medicine_form_0_food_rule_morning_after").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_night").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_night").performScrollTo().performTextInput("1")
+        composeTestRule.onNodeWithTag("medicine_form_0_dose_unit_night").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_dose_unit_item_night_pcs").performClick()
         composeTestRule.onNodeWithTag("medicine_form_0_food_rule_night_after").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("medicine_form_0_duration_input").performScrollTo().performTextInput("3")
         composeTestRule.waitForIdle()
@@ -703,6 +768,9 @@ class AddPrescriptionListScreenTest {
         composeTestRule.onNodeWithTag("medicine_form_card_content_0").assertIsDisplayed()
         composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_night").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_night").performScrollTo().performTextInput("1")
+        composeTestRule.onNodeWithTag("medicine_form_0_dose_unit_night").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_dose_unit_item_night_pcs").performClick()
         composeTestRule.onNodeWithTag("medicine_form_0_food_rule_night_after").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("medicine_form_0_duration_input").performScrollTo().performTextClearance()
         composeTestRule.onNodeWithTag("medicine_form_0_duration_input").performTextInput("3")
@@ -744,6 +812,7 @@ class AddPrescriptionListScreenTest {
     @Test
     fun testLongMedicineNameWrapsAcrossMultipleLinesWithoutTruncation() {
         val longName = "Tab. Preclot AS 75 mg + 75 mg (Clopidogrel Aspirin)"
+        viewModel.updateDate("2026-11-25")
         composeTestRule.setContent {
             MediciTheme {
                 AddPrescriptionListScreen(
@@ -752,6 +821,11 @@ class AddPrescriptionListScreenTest {
                 )
             }
         }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("create_manually_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("manual_details_continue_button").performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("add_prescription_add_medicine_button").performClick()
@@ -802,13 +876,18 @@ class AddPrescriptionListScreenTest {
         }
         composeTestRule.waitForIdle()
 
-        // Scan/upload dashed entry box inside Card1BaseInfo is visible
+        // Scan/upload dashed entry box AND always-available Not Scan-able options are visible on Upload step
         composeTestRule.onNodeWithTag("add_prescription_unified_box")
             .performScrollTo()
             .assertIsDisplayed()
+        composeTestRule.onNodeWithTag("not_scannable_card")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithTag("create_manually_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("retry_upload_button").assertIsDisplayed()
 
-        // Tapping opens the sheet with both Camera Scan and Gallery Upload options
-        composeTestRule.onNodeWithTag("add_prescription_unified_box").performClick()
+        // Tapping Retry Upload opens the sheet with both Camera Scan and Gallery Upload options
+        composeTestRule.onNodeWithTag("retry_upload_button").performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("add_prescription_options_sheet").assertIsDisplayed()
@@ -926,5 +1005,73 @@ class AddPrescriptionListScreenTest {
         val latestFull = prescriptionDao.getPrescriptionWithMedicinesById(latestVersion.id)!!
         assertEquals(1, latestFull.medicines.size)
         assertEquals(existingImageFileName, latestFull.medicines.first().medicine.imagePath)
+    }
+
+    @Test
+    fun testCreateFlowOrderUploadToPopupContinueToAddMedicine() {
+        composeTestRule.setContent {
+            MediciTheme {
+                AddPrescriptionListScreen(
+                    viewModel = viewModel,
+                    onDismiss = {}
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        // Step 1: Upload step with Not Scan-able options always visible; no popup or Add Medicine button yet
+        composeTestRule.onNodeWithTag("create_prescription_upload_screen").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("not_scannable_card").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("create_manually_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("retry_upload_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("manual_prescription_details_dialog").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("add_prescription_add_medicine_button").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("medicine_form_card_0").assertDoesNotExist()
+
+        // Step 2: Tap Create Manually -> opens popup with Date/Doctor/Location and Continue button
+        composeTestRule.onNodeWithTag("create_manually_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("manual_prescription_details_dialog").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("manual_details_continue_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("add_prescription_add_medicine_button").assertDoesNotExist()
+
+        // Tapping Continue without Date is blocked with inline Bengali error
+        composeTestRule.onNodeWithTag("manual_details_continue_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("error_date_required")
+            .assertIsDisplayed()
+            .assertTextEquals("তারিখ সিলেক্ট করুন")
+        composeTestRule.onNodeWithTag("manual_prescription_details_dialog").assertIsDisplayed()
+
+        // Select date via DatePickerDialog & tap Continue -> moves to Step 3 (Medicines page)
+        composeTestRule.onNodeWithTag("prescription_date_click_overlay").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("prescription_date_picker_confirm").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("doctor_name_input").performTextInput("ডা. মাহবুব")
+        composeTestRule.onNodeWithTag("manual_details_continue_button").performClick()
+        composeTestRule.waitForIdle()
+
+        // Step 3: Popup closed, Add Medicine button visible, 0 medicine cards until user taps Add Medicine
+        composeTestRule.onNodeWithTag("manual_prescription_details_dialog").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("prescription_details_summary_card").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("add_prescription_add_medicine_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("add_prescription_empty_medicines_card").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("medicine_form_card_0").assertDoesNotExist()
+        assertEquals(0, viewModel.draftPrescription.value.medicines.size)
+
+        // Tap Add Medicine -> creates first medicine card ("ওষুধ ১")
+        composeTestRule.onNodeWithTag("add_prescription_add_medicine_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_card_0").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("medicine_form_card_title_0", useUnmergedTree = true)
+            .assertIsDisplayed()
+            .assertTextEquals("ওষুধ ১")
+        assertEquals(1, viewModel.draftPrescription.value.medicines.size)
+
+        // Back button returns from Medicines page to Upload step
+        composeTestRule.onNodeWithTag("create_prescription_back_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("create_prescription_upload_screen").assertIsDisplayed()
     }
 }

@@ -49,6 +49,7 @@ import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
 import com.mediciplanner.app.core.util.SlotActivationHelper
 import com.mediciplanner.app.core.util.formatTime
+import com.mediciplanner.app.core.util.isSlotEnabled
 import com.mediciplanner.app.data.local.entity.DoseScheduleEntity
 import com.mediciplanner.app.data.local.entity.MedicineEntity
 import com.mediciplanner.app.data.local.entity.ReminderEntity
@@ -57,6 +58,7 @@ import com.mediciplanner.app.ui.screens.home.toBengaliDigits
 import com.mediciplanner.app.ui.screens.prescription.getDoseSlotResId
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.time.LocalTime
 
 @Composable
 fun NextReminderCard(
@@ -67,7 +69,13 @@ fun NextReminderCard(
     onMarkAsTaken: (String) -> Unit,
     onNavigateToTrack: () -> Unit = {},
     is24Hour: Boolean = false,
-    isSlotActive: Boolean = SlotActivationHelper.isSlotActive(schedule?.time),
+    isSlotActive: Boolean = schedule?.let {
+        isSlotEnabled(
+            now = LocalTime.now(),
+            slot = it.slot,
+            customStartTime = SlotActivationHelper.parseScheduledTime(it.time)
+        )
+    } ?: true,
     modifier: Modifier = Modifier
 ) {
     if (reminder == null || medicine == null || schedule == null) {

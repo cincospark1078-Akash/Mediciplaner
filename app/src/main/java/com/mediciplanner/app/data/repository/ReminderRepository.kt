@@ -64,6 +64,10 @@ class ReminderRepository(
         reminderDao.updateReminderStatus(id, ReminderStatus.TAKEN, takenAt)
     }
 
+    suspend fun markAsMissed(id: String) {
+        reminderDao.updateReminderStatus(id, ReminderStatus.MISSED, null)
+    }
+
     suspend fun markAsMissed(id: String, reason: MissReason) {
         reminderDao.updateReminderStatusWithMissReason(id, ReminderStatus.MISSED, reason)
     }
