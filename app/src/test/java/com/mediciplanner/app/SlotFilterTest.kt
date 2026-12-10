@@ -220,8 +220,8 @@ class SlotFilterTest {
         composeTestRule.onNodeWithTag("medicine_card_med-night-1").assertExists()
         composeTestRule.onNodeWithTag("medicine_card_med-morning-1").assertDoesNotExist()
 
-        // Filter by বিকেল -> empty filter state
-        composeTestRule.onNodeWithTag("slot_filter_chip_afternoon").performScrollTo().performClick()
+        // Filter by দুপুর -> empty filter state
+        composeTestRule.onNodeWithTag("slot_filter_chip_noon").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("detail_filtered_empty_text").assertExists()
 
@@ -275,8 +275,8 @@ class SlotFilterTest {
             DoseScheduleEntity(
                 id = UUID.randomUUID().toString(),
                 medicineId = medId,
-                slot = DoseSlot.EVENING,
-                time = "18:30",
+                slot = DoseSlot.NIGHT,
+                time = "22:00",
                 doseAmount = 1.0,
                 doseUnit = "টি"
             )
@@ -285,17 +285,17 @@ class SlotFilterTest {
         val viewModel = TrackViewModel(prescriptionRepository, reminderRepository)
         val initialState = viewModel.uiState.first { !it.isLoading && it.trackedDoses.size == 2 }
         assertNull(initialState.selectedSlot)
-        assertEquals(setOf(DoseSlot.MORNING, DoseSlot.EVENING), initialState.filteredGroupedHistory.keys)
+        assertEquals(setOf(DoseSlot.MORNING, DoseSlot.NIGHT), initialState.filteredGroupedHistory.keys)
 
-        viewModel.selectSlot(DoseSlot.EVENING)
-        val eveningState = viewModel.uiState.first { it.selectedSlot == DoseSlot.EVENING }
-        assertEquals(setOf(DoseSlot.EVENING), eveningState.filteredGroupedHistory.keys)
-        assertFalse(eveningState.filteredGroupedHistory.containsKey(DoseSlot.MORNING))
+        viewModel.selectSlot(DoseSlot.NIGHT)
+        val nightState = viewModel.uiState.first { it.selectedSlot == DoseSlot.NIGHT }
+        assertEquals(setOf(DoseSlot.NIGHT), nightState.filteredGroupedHistory.keys)
+        assertFalse(nightState.filteredGroupedHistory.containsKey(DoseSlot.MORNING))
 
         viewModel.selectSlot(null)
         val allState = viewModel.uiState.first { it.selectedSlot == null }
         assertTrue(allState.filteredGroupedHistory.containsKey(DoseSlot.MORNING))
-        assertTrue(allState.filteredGroupedHistory.containsKey(DoseSlot.EVENING))
+        assertTrue(allState.filteredGroupedHistory.containsKey(DoseSlot.NIGHT))
     }
 
     @Test

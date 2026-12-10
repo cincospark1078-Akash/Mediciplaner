@@ -509,7 +509,7 @@ class MediciCarouselTest {
         // Add multiple slots
         viewModel.toggleSlot(DoseSlot.MORNING)
         viewModel.toggleSlot(DoseSlot.NOON)
-        viewModel.toggleSlot(DoseSlot.AFTERNOON)
+        viewModel.toggleSlot(DoseSlot.CUSTOM)
         viewModel.toggleSlot(DoseSlot.NIGHT)
 
         // Set initial independent values
@@ -519,8 +519,8 @@ class MediciCarouselTest {
         viewModel.updateScheduleDoseAmount(DoseSlot.NOON, "2")
         viewModel.updateScheduleDoseUnit(DoseSlot.NOON, "টি")
 
-        viewModel.updateScheduleDoseAmount(DoseSlot.AFTERNOON, "1.5")
-        viewModel.updateScheduleDoseUnit(DoseSlot.AFTERNOON, "mL")
+        viewModel.updateScheduleDoseAmount(DoseSlot.CUSTOM, "1.5")
+        viewModel.updateScheduleDoseUnit(DoseSlot.CUSTOM, "mL")
 
         viewModel.updateScheduleDoseAmount(DoseSlot.NIGHT, "3")
         viewModel.updateScheduleDoseUnit(DoseSlot.NIGHT, "pcs")
@@ -535,7 +535,7 @@ class MediciCarouselTest {
         val updatedSchedules = viewModel.draftMedicine.value.schedules
         val morningSched = updatedSchedules.first { it.slot == DoseSlot.MORNING }
         val noonSched = updatedSchedules.first { it.slot == DoseSlot.NOON }
-        val afternoonSched = updatedSchedules.first { it.slot == DoseSlot.AFTERNOON }
+        val customSched = updatedSchedules.first { it.slot == DoseSlot.CUSTOM }
         val nightSched = updatedSchedules.first { it.slot == DoseSlot.NIGHT }
 
         // Morning is updated
@@ -546,9 +546,9 @@ class MediciCarouselTest {
         assertEquals("2", noonSched.doseAmount)
         assertEquals("টি", noonSched.doseUnit)
 
-        // Afternoon is completely unchanged!
-        assertEquals("1.5", afternoonSched.doseAmount)
-        assertEquals("mL", afternoonSched.doseUnit)
+        // Custom is completely unchanged!
+        assertEquals("1.5", customSched.doseAmount)
+        assertEquals("mL", customSched.doseUnit)
 
         // Night is completely unchanged!
         assertEquals("3", nightSched.doseAmount)
@@ -743,8 +743,6 @@ class MediciCarouselTest {
     fun testGetSlotColorReturnsDistinctSoftPastelColors() {
         assertEquals(Color(0xFFFEF3C7).copy(alpha = 0.5f), getSlotColor(DoseSlot.MORNING))
         assertEquals(Color(0xFFE0F2FE).copy(alpha = 0.5f), getSlotColor(DoseSlot.NOON))
-        assertEquals(Color(0xFFFFEDD5).copy(alpha = 0.5f), getSlotColor(DoseSlot.AFTERNOON))
-        assertEquals(Color(0xFFEDE9FE).copy(alpha = 0.5f), getSlotColor(DoseSlot.EVENING))
         assertEquals(Color(0xFFE2E8F0).copy(alpha = 0.5f), getSlotColor(DoseSlot.NIGHT))
         assertEquals(Color(0xFFD1FAE5).copy(alpha = 0.5f), getSlotColor(DoseSlot.CUSTOM))
 

@@ -123,8 +123,8 @@ class MediciDataLayerTest {
         val sched2 = DoseScheduleEntity(
             id = UUID.randomUUID().toString(),
             medicineId = med1Id,
-            slot = DoseSlot.EVENING,
-            time = "20:00",
+            slot = DoseSlot.NIGHT,
+            time = "22:00",
             doseAmount = 1.0,
             doseUnit = "pcs"
         )
@@ -355,7 +355,7 @@ class MediciDataLayerTest {
 
         // DoseSlot
         assertEquals("MORNING", converters.fromDoseSlot(DoseSlot.MORNING))
-        assertEquals(DoseSlot.EVENING, converters.toDoseSlot("EVENING"))
+        assertEquals(DoseSlot.NIGHT, converters.toDoseSlot("NIGHT"))
 
         // ReminderStatus
         assertEquals("PENDING", converters.fromReminderStatus(ReminderStatus.PENDING))

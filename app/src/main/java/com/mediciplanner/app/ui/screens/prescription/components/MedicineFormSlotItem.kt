@@ -77,6 +77,7 @@ fun MedicineFormSlotItem(
     val slotTitle = stringResource(getDoseSlotResId(schedule.slot))
     var unitDropdownExpanded by remember { mutableStateOf(false) }
 
+    val isTimeMissing = showError && schedule.time.isBlank()
     val isAmountEmpty = schedule.doseAmount.isBlank()
     val isAmountInvalid = !isAmountEmpty && DoseAmountHelper.parseDoseAmount(schedule.doseAmount) == null
     val hasAmountError = showError && (isAmountEmpty || isAmountInvalid)
@@ -122,6 +123,7 @@ fun MedicineFormSlotItem(
             Spacer(modifier = Modifier.height(10.dp))
 
             // Time Picker Row
+            val formattedTime = formatTime(schedule.time, is24Hour)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -129,7 +131,7 @@ fun MedicineFormSlotItem(
                     .clip(fieldShape)
                     .border(
                         width = 1.dp,
-                        color = MediciTheme.colors.outline,
+                        color = if (isTimeMissing) MediciTheme.colors.warning else MediciTheme.colors.outline,
                         shape = fieldShape
                     )
                     .background(
@@ -145,7 +147,7 @@ fun MedicineFormSlotItem(
                 Text(
                     text = stringResource(R.string.field_time_picker),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MediciTheme.colors.textSecondary,
+                    color = if (isTimeMissing) MediciTheme.colors.warning else MediciTheme.colors.textSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -156,18 +158,36 @@ fun MedicineFormSlotItem(
                     Icon(
                         imageVector = Icons.Default.AccessTime,
                         contentDescription = stringResource(R.string.field_time_picker),
-                        tint = MediciTheme.colors.primary,
+                        tint = if (isTimeMissing) MediciTheme.colors.warning else MediciTheme.colors.primary,
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
-                        text = formatTime(schedule.time, is24Hour),
+                        text = formattedTime.ifBlank { stringResource(R.string.field_select_time) },
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
-                        color = MediciTheme.colors.textPrimary,
+                        color = if (formattedTime.isBlank()) {
+                            if (isTimeMissing) MediciTheme.colors.warning else MediciTheme.colors.textSecondary
+                        } else {
+                            MediciTheme.colors.textPrimary
+                        },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+            }
+
+            if (isTimeMissing) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = stringResource(R.string.error_time_required),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MediciTheme.colors.warning,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .padding(start = 4.dp)
+                        .testTag("medicine_form_${medicineIndex}_error_time_$slotTag")
+                )
             }
 
             Spacer(modifier = Modifier.height(10.dp))

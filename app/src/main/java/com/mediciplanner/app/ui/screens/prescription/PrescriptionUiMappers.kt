@@ -25,8 +25,6 @@ fun getDoseSlotResId(slot: DoseSlot): Int {
     return when (slot) {
         DoseSlot.MORNING -> R.string.slot_morning
         DoseSlot.NOON -> R.string.slot_noon
-        DoseSlot.AFTERNOON -> R.string.slot_afternoon
-        DoseSlot.EVENING -> R.string.slot_evening
         DoseSlot.NIGHT -> R.string.slot_night
         DoseSlot.CUSTOM -> R.string.slot_custom
     }
@@ -37,8 +35,6 @@ fun getDoseSlotEmojiResId(slot: DoseSlot): Int {
     return when (slot) {
         DoseSlot.MORNING -> R.string.slot_emoji_morning
         DoseSlot.NOON -> R.string.slot_emoji_noon
-        DoseSlot.AFTERNOON -> R.string.slot_emoji_afternoon
-        DoseSlot.EVENING -> R.string.slot_emoji_evening
         DoseSlot.NIGHT -> R.string.slot_emoji_night
         DoseSlot.CUSTOM -> R.string.slot_emoji_custom
     }
@@ -49,8 +45,6 @@ fun getSlotMedicinesHeaderResId(slot: DoseSlot): Int {
     return when (slot) {
         DoseSlot.MORNING -> R.string.slot_medicines_morning
         DoseSlot.NOON -> R.string.slot_medicines_noon
-        DoseSlot.AFTERNOON -> R.string.slot_medicines_afternoon
-        DoseSlot.EVENING -> R.string.slot_medicines_evening
         DoseSlot.NIGHT -> R.string.slot_medicines_night
         DoseSlot.CUSTOM -> R.string.slot_medicines_custom
     }
@@ -61,8 +55,6 @@ fun getSlotSwitchedMessageResId(slot: DoseSlot): Int {
     return when (slot) {
         DoseSlot.MORNING -> R.string.msg_slot_switched_morning
         DoseSlot.NOON -> R.string.msg_slot_switched_noon
-        DoseSlot.AFTERNOON -> R.string.msg_slot_switched_afternoon
-        DoseSlot.EVENING -> R.string.msg_slot_switched_evening
         DoseSlot.NIGHT -> R.string.msg_slot_switched_night
         DoseSlot.CUSTOM -> R.string.msg_slot_switched_custom
     }

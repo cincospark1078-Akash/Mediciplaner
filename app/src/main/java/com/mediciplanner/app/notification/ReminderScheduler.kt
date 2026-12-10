@@ -245,7 +245,7 @@ class ReminderScheduler(
             return
         }
 
-        val customStartTime = if (slot == DoseSlot.CUSTOM || slot == DoseSlot.AFTERNOON || slot == DoseSlot.EVENING) {
+        val customStartTime = if (slot == DoseSlot.CUSTOM) {
             reminderDao.earliestPendingScheduledAtInSlot(patientId, date, slot)
                 ?.let { SlotActivationHelper.parseScheduledTime(it) }
         } else {

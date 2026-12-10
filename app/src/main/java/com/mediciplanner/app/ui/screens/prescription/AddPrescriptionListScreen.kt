@@ -878,7 +878,8 @@ fun AddPrescriptionListScreen(
                                 UnitHelper.getStrengthUnitsForType(med.type).isNotEmpty() &&
                                 med.strengthUnit.isBlank()
                             val hasSlotError = !med.isAsNeeded && (med.schedules.isEmpty() || med.schedules.any { sched ->
-                                DoseAmountHelper.parseDoseAmount(sched.doseAmount) == null ||
+                                sched.time.isBlank() ||
+                                    DoseAmountHelper.parseDoseAmount(sched.doseAmount) == null ||
                                     sched.doseUnit.isBlank() ||
                                     sched.foodRule == null
                             })

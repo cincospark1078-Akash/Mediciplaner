@@ -9,8 +9,6 @@ import java.util.UUID
 enum class DoseSlot {
     MORNING,
     NOON,
-    AFTERNOON,
-    EVENING,
     NIGHT,
     CUSTOM
 }

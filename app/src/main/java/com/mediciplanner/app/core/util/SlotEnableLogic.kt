@@ -14,8 +14,6 @@ fun slotWindowTimes(
     DoseSlot.MORNING -> LocalTime.of(6, 0) to LocalTime.of(11, 0)
     DoseSlot.NOON -> LocalTime.of(12, 0) to LocalTime.of(15, 0)
     DoseSlot.NIGHT -> LocalTime.of(18, 0) to LocalTime.of(23, 0)
-    DoseSlot.AFTERNOON -> (customStartTime ?: LocalTime.of(16, 0)) to LocalTime.MAX
-    DoseSlot.EVENING -> (customStartTime ?: LocalTime.of(19, 0)) to LocalTime.MAX
     DoseSlot.CUSTOM -> customStartTime?.let { it to LocalTime.MAX }
 }
 

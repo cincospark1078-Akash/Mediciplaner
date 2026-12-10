@@ -52,14 +52,12 @@ private val defaultSlotFilterOptions = listOf(
     SlotFilterOption(null, R.string.filter_slot_all, "slot_filter_chip_all"),
     SlotFilterOption(DoseSlot.MORNING, R.string.slot_morning, "slot_filter_chip_morning"),
     SlotFilterOption(DoseSlot.NOON, R.string.slot_noon, "slot_filter_chip_noon"),
-    SlotFilterOption(DoseSlot.AFTERNOON, R.string.slot_afternoon, "slot_filter_chip_afternoon"),
-    SlotFilterOption(DoseSlot.EVENING, R.string.slot_evening, "slot_filter_chip_evening"),
     SlotFilterOption(DoseSlot.NIGHT, R.string.slot_night, "slot_filter_chip_night")
 )
 
 /**
  * Reusable horizontal row of slot FilterChips:
- * "সব" (All / null), "সকাল", "দুপুর", "বিকেল", "সন্ধ্যা", "রাত".
+ * "সব" (All / null), "সকাল", "দুপুর", "রাত".
  * Includes left/right gradient fade & scroll indicators when overflowing horizontally.
  */
 @Composable

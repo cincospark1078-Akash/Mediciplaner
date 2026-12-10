@@ -480,7 +480,7 @@ class TrackUndoTest {
         seedMedicineDose(
             date = yesterday,
             time = "08:00",
-            slot = DoseSlot.AFTERNOON,
+            slot = DoseSlot.NOON,
             status = ReminderStatus.TAKEN,
             scheduleId = yesterdayTakenSchedId,
             medicineName = "গতকাল TAKEN"

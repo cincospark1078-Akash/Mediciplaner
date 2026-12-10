@@ -358,8 +358,6 @@ class HomeViewModel(
         val slotOrder = listOf(
             DoseSlot.MORNING.name,
             DoseSlot.NOON.name,
-            DoseSlot.AFTERNOON.name,
-            DoseSlot.EVENING.name,
             DoseSlot.NIGHT.name,
             DoseSlot.CUSTOM.name
         )
@@ -592,8 +590,6 @@ class HomeViewModel(
         return when (slot) {
             DoseSlot.MORNING -> R.string.msg_slot_completed_morning
             DoseSlot.NOON -> R.string.msg_slot_completed_noon
-            DoseSlot.AFTERNOON -> R.string.msg_slot_completed_afternoon
-            DoseSlot.EVENING -> R.string.msg_slot_completed_evening
             DoseSlot.NIGHT -> R.string.msg_slot_completed_night
             DoseSlot.CUSTOM -> R.string.msg_slot_completed_custom
         }

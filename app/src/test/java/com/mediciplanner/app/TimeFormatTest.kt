@@ -207,15 +207,15 @@ class TimeFormatTest {
         val sched = DoseScheduleEntity(
             id = "s1",
             medicineId = "m1",
-            slot = DoseSlot.EVENING,
-            time = "19:00",
+            slot = DoseSlot.NIGHT,
+            time = "20:00",
             doseAmount = 1.0,
             doseUnit = "টি"
         )
         val rem = ReminderEntity(
             id = "r1",
             doseScheduleId = "s1",
-            scheduledAt = "2026-11-12T19:00:00",
+            scheduledAt = "2026-11-12T20:00:00",
             status = ReminderStatus.PENDING
         )
 
@@ -231,11 +231,11 @@ class TimeFormatTest {
                 )
             }
         }
-        composeTestRule.onNodeWithText("সন্ধ্যা ০৭:০০ PM").assertIsDisplayed()
+        composeTestRule.onNodeWithText("রাত ০৮:০০ PM").assertIsDisplayed()
 
         use24HourState.value = true
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithText("সন্ধ্যা ১৯:০০").assertIsDisplayed()
+        composeTestRule.onNodeWithText("রাত ২০:০০").assertIsDisplayed()
     }
 
     @Test
@@ -245,8 +245,8 @@ class TimeFormatTest {
             type = MedicineType.CAPSULE,
             schedules = listOf(
                 DraftSchedule(
-                    slot = DoseSlot.EVENING,
-                    time = "19:00",
+                    slot = DoseSlot.NIGHT,
+                    time = "20:00",
                     doseAmount = "1",
                     doseUnit = "টি",
                     isExpanded = true
@@ -270,11 +270,11 @@ class TimeFormatTest {
         }
 
         // 12H formatted time shown in header & row
-        composeTestRule.onNodeWithText("(07:00 PM)").assertIsDisplayed()
-        composeTestRule.onNodeWithText("07:00 PM").assertIsDisplayed()
+        composeTestRule.onNodeWithText("(08:00 PM)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("08:00 PM").assertIsDisplayed()
 
         // Open time picker in 12H mode -> AM/PM selector should be shown
-        composeTestRule.onNodeWithTag("slot_time_row_evening").performClick()
+        composeTestRule.onNodeWithTag("slot_time_row_night").performClick()
         composeTestRule.onNodeWithTag("time_input_dialog").assertIsDisplayed()
         assertTrue(
             composeTestRule.onAllNodesWithText("PM").fetchSemanticsNodes().isNotEmpty()
@@ -288,8 +288,8 @@ class TimeFormatTest {
             type = MedicineType.CAPSULE,
             schedules = listOf(
                 DraftSchedule(
-                    slot = DoseSlot.EVENING,
-                    time = "19:00",
+                    slot = DoseSlot.NIGHT,
+                    time = "20:00",
                     doseAmount = "1",
                     doseUnit = "টি",
                     isExpanded = true
@@ -312,10 +312,10 @@ class TimeFormatTest {
             }
         }
 
-        composeTestRule.onNodeWithText("(19:00)").assertIsDisplayed()
-        composeTestRule.onNodeWithText("19:00").assertIsDisplayed()
+        composeTestRule.onNodeWithText("(20:00)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("20:00").assertIsDisplayed()
 
-        composeTestRule.onNodeWithTag("slot_time_row_evening").performClick()
+        composeTestRule.onNodeWithTag("slot_time_row_night").performClick()
         composeTestRule.onNodeWithTag("time_input_dialog").assertIsDisplayed()
         assertTrue(
             composeTestRule.onAllNodesWithText("PM").fetchSemanticsNodes().isEmpty()

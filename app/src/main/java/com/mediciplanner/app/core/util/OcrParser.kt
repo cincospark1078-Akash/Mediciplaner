@@ -414,7 +414,7 @@ object OcrParser {
             1 -> listOf(DoseSlot.MORNING)
             2 -> listOf(DoseSlot.MORNING, DoseSlot.NIGHT)
             3 -> listOf(DoseSlot.MORNING, DoseSlot.NOON, DoseSlot.NIGHT)
-            4 -> listOf(DoseSlot.MORNING, DoseSlot.NOON, DoseSlot.EVENING, DoseSlot.NIGHT)
+            4 -> listOf(DoseSlot.MORNING, DoseSlot.NOON, DoseSlot.CUSTOM, DoseSlot.NIGHT)
             else -> return emptyList()
         }
 
@@ -454,10 +454,8 @@ object OcrParser {
         return when (slot) {
             DoseSlot.MORNING -> "08:00"
             DoseSlot.NOON -> "13:00"
-            DoseSlot.AFTERNOON -> "16:00"
-            DoseSlot.EVENING -> "19:00"
             DoseSlot.NIGHT -> "22:00"
-            DoseSlot.CUSTOM -> "08:00"
+            DoseSlot.CUSTOM -> ""
         }
     }
 

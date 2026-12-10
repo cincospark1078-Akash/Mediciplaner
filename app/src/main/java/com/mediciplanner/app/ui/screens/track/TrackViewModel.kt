@@ -259,8 +259,6 @@ class TrackViewModel(
         val slotOrder = listOf(
             DoseSlot.MORNING,
             DoseSlot.NOON,
-            DoseSlot.AFTERNOON,
-            DoseSlot.EVENING,
             DoseSlot.NIGHT,
             DoseSlot.CUSTOM
         )
@@ -278,7 +276,7 @@ class TrackViewModel(
             }
         }
 
-        // Group all doses for date by slot in strict order: MORNING, NOON, AFTERNOON, EVENING, NIGHT, CUSTOM
+        // Group all doses for date by slot in strict order: MORNING, NOON, NIGHT, CUSTOM
         val groupedHistory = LinkedHashMap<DoseSlot, List<TrackDoseItem>>()
         val allDosesGrouped = LinkedHashMap<String, MutableList<TrackDoseItem>>()
         for (slot in slotOrder) {

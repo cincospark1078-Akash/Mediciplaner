@@ -32,7 +32,7 @@ import com.mediciplanner.app.data.local.entity.SlotReminderState
         PatientEntity::class,
         SlotReminderState::class
     ],
-    version = 21,
+    version = 22,
     exportSchema = false
 )
 @TypeConverters(Converters::class, ListConverter::class)
@@ -288,6 +288,57 @@ abstract class MediciDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_21_22 = object : Migration(21, 22) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                val collisions = mutableListOf<String>()
+                db.query(
+                    """
+                    SELECT s1.patientId, s1.date, s1.id, s1.slot, s2.id, s2.slot
+                    FROM slot_reminder_states s1
+                    INNER JOIN slot_reminder_states s2
+                        ON s1.patientId IS s2.patientId
+                       AND s1.date = s2.date
+                    WHERE (s1.slot IN ('AFTERNOON', 'EVENING') AND s2.slot = 'CUSTOM')
+                       OR (s1.slot = 'AFTERNOON' AND s2.slot = 'EVENING')
+                    ORDER BY s1.date ASC, s1.id ASC, s2.id ASC
+                    """.trimIndent()
+                ).use { cursor ->
+                    while (cursor.moveToNext()) {
+                        val patientId = if (cursor.isNull(0)) "null" else cursor.getLong(0).toString()
+                        val date = cursor.getString(1)
+                        val firstId = cursor.getLong(2)
+                        val firstSlot = cursor.getString(3)
+                        val secondId = cursor.getLong(4)
+                        val secondSlot = cursor.getString(5)
+                        collisions.add(
+                            "patientId=$patientId, date=$date, row1Id=$firstId ($firstSlot), row2Id=$secondId ($secondSlot)"
+                        )
+                    }
+                }
+                if (collisions.isNotEmpty()) {
+                    throw IllegalStateException(
+                        "Migration 21->22 aborted due to slot_reminder_states collision on (patientId, date, slot): " +
+                            collisions.joinToString("; ")
+                    )
+                }
+
+                db.execSQL(
+                    """
+                    UPDATE dose_schedules
+                    SET slot = 'CUSTOM'
+                    WHERE slot IN ('AFTERNOON', 'EVENING')
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    UPDATE slot_reminder_states
+                    SET slot = 'CUSTOM'
+                    WHERE slot IN ('AFTERNOON', 'EVENING')
+                    """.trimIndent()
+                )
+            }
+        }
+
         private val DEFAULT_PATIENT_CALLBACK = object : RoomDatabase.Callback() {
             override fun onCreate(db: SupportSQLiteDatabase) {
                 super.onCreate(db)
@@ -335,7 +386,8 @@ abstract class MediciDatabase : RoomDatabase() {
                     MIGRATION_17_18,
                     MIGRATION_18_19,
                     MIGRATION_19_20,
-                    MIGRATION_20_21
+                    MIGRATION_20_21,
+                    MIGRATION_21_22
                 )
                 .addCallback(DEFAULT_PATIENT_CALLBACK)
                 .build()

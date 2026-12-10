@@ -175,6 +175,8 @@
     <string name="rule_consumption">সেবনের নিয়ম</string>
     <string name="rule_administration">গ্রহণের নিয়ম</string>
     <string name="error_slot_required">সেবনের সময় সিলেক্ট করুন</string>
+    <string name="field_select_time">সময় দিন</string>
+    <string name="error_time_required">অনুগ্রহ করে সময় নির্ধারণ করুন</string>
     <string name="slot_details_header">ডোজ বিস্তারিত</string>
 
     <!-- Card 4: Duration & Notes -->
@@ -232,8 +234,6 @@
     <!-- Dose Slots -->
     <string name="slot_morning">সকাল</string>
     <string name="slot_noon">দুপুর</string>
-    <string name="slot_afternoon">বিকেল</string>
-    <string name="slot_evening">সন্ধ্যা</string>
     <string name="slot_night">রাত</string>
     <string name="slot_custom">কাস্টম</string>
 
@@ -633,8 +633,6 @@
     <string name="msg_home_missed_taken">মিসড ডোজ গ্রহণ করা হয়েছে। \'ট্র্যাক\'-এ দেখুন।</string>
     <string name="msg_slot_completed_morning">সকালের সব ওষুধ সম্পন্ন!</string>
     <string name="msg_slot_completed_noon">দুপুরের সব ওষুধ সম্পন্ন!</string>
-    <string name="msg_slot_completed_afternoon">বিকেলের সব ওষুধ সম্পন্ন!</string>
-    <string name="msg_slot_completed_evening">সন্ধ্যার সব ওষুধ সম্পন্ন!</string>
     <string name="msg_slot_completed_night">রাতের সব ওষুধ সম্পন্ন!</string>
     <string name="msg_slot_completed_custom">কাস্টম সময়ের সব ওষুধ সম্পন্ন!</string>
     <string name="msg_stock_finished_refill">স্টক শেষ, রিফিল করুন</string>
@@ -672,20 +670,14 @@
     <string name="slot_collapse">সংকুচিত করুন</string>
     <string name="slot_emoji_morning">☀️</string>
     <string name="slot_emoji_noon">🌤️</string>
-    <string name="slot_emoji_afternoon">🌇</string>
-    <string name="slot_emoji_evening">🌆</string>
     <string name="slot_emoji_night">🌙</string>
     <string name="slot_emoji_custom">⏰</string>
     <string name="slot_medicines_morning">সকালের ওষুধ</string>
     <string name="slot_medicines_noon">দুপুরের ওষুধ</string>
-    <string name="slot_medicines_afternoon">বিকেলের ওষুধ</string>
-    <string name="slot_medicines_evening">সন্ধ্যার ওষুধ</string>
     <string name="slot_medicines_night">রাতের ওষুধ</string>
     <string name="slot_medicines_custom">কাস্টম সময়ের ওষুধ</string>
     <string name="msg_slot_switched_morning">আপনি এখন সকালের ওষুধে আছেন।</string>
     <string name="msg_slot_switched_noon">আপনি এখন দুপুরের ওষুধে আছেন।</string>
-    <string name="msg_slot_switched_afternoon">আপনি এখন বিকেলের ওষুধে আছেন।</string>
-    <string name="msg_slot_switched_evening">আপনি এখন সন্ধ্যার ওষুধে আছেন।</string>
     <string name="msg_slot_switched_night">আপনি এখন রাতের ওষুধে আছেন।</string>
     <string name="msg_slot_switched_custom">আপনি এখন কাস্টম সময়ের ওষুধে আছেন।</string>
 

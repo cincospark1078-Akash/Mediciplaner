@@ -559,9 +559,7 @@ fun HomeScreen(
 
                                     val currentTimeSlotName = when (currentTime.hour) {
                                         in 5..11 -> DoseSlot.MORNING.name
-                                        in 12..14 -> DoseSlot.NOON.name
-                                        in 15..16 -> DoseSlot.AFTERNOON.name
-                                        in 17..19 -> DoseSlot.EVENING.name
+                                        in 12..15 -> DoseSlot.NOON.name
                                         else -> DoseSlot.NIGHT.name
                                     }
                                     val defaultExpandedSlot = uiState.nextReminderSchedule?.slot?.name

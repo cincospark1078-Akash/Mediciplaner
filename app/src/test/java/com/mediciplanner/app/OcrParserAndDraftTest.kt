@@ -38,6 +38,7 @@ import com.mediciplanner.app.ui.screens.prescription.PrescriptionCarouselScreen
 import com.mediciplanner.app.ui.screens.prescription.PrescriptionCarouselViewModel
 import com.mediciplanner.app.ui.screens.prescription.components.Card1BaseInfo
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -1191,7 +1192,7 @@ class OcrParserAndDraftTest {
             listOf(
                 com.mediciplanner.app.core.util.ParsedDose(DoseSlot.MORNING, 1.0),
                 com.mediciplanner.app.core.util.ParsedDose(DoseSlot.NOON, 1.0),
-                com.mediciplanner.app.core.util.ParsedDose(DoseSlot.EVENING, 1.0),
+                com.mediciplanner.app.core.util.ParsedDose(DoseSlot.CUSTOM, 1.0),
                 com.mediciplanner.app.core.util.ParsedDose(DoseSlot.NIGHT, 1.0)
             ),
             OcrParser.parseDosePattern("1+1+1+1")
@@ -1237,7 +1238,7 @@ class OcrParserAndDraftTest {
 
         assertEquals("1+1+1+1", parsed[1].dose)
         assertEquals(
-            listOf(DoseSlot.MORNING, DoseSlot.NOON, DoseSlot.EVENING, DoseSlot.NIGHT),
+            listOf(DoseSlot.MORNING, DoseSlot.NOON, DoseSlot.CUSTOM, DoseSlot.NIGHT),
             parsed[1].parsedDoses.map { it.slot }
         )
 
@@ -1322,6 +1323,88 @@ class OcrParserAndDraftTest {
             assertTrue(draftMed.schedules.all { it.parsedDoseAmount == 0.5 })
         } finally {
             db.close()
+        }
+    }
+
+    @Test
+    fun toDraftMedicineLeavesCustomTimeBlankForFourPartOcrPattern() {
+        val parsed = com.mediciplanner.app.core.util.ParsedMedicine(
+            name = "Tab. Ace 500 mg",
+            dose = "1+1+1+1",
+            foodRule = com.mediciplanner.app.data.local.entity.FoodRule.AFTER
+        )
+        val draft = OcrParser.toDraftMedicine(parsed)
+        assertEquals(
+            listOf(DoseSlot.MORNING, DoseSlot.NOON, DoseSlot.CUSTOM, DoseSlot.NIGHT),
+            draft.schedules.map { it.slot }
+        )
+        assertEquals("08:00", draft.schedules.first { it.slot == DoseSlot.MORNING }.time)
+        assertEquals("13:00", draft.schedules.first { it.slot == DoseSlot.NOON }.time)
+        assertEquals("", draft.schedules.first { it.slot == DoseSlot.CUSTOM }.time)
+        assertEquals("22:00", draft.schedules.first { it.slot == DoseSlot.NIGHT }.time)
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test
+    fun reviewAndSaveBlocksOcrCustomMedicineUntilUserEntersTime() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, MediciDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val repo = PrescriptionRepository(db.prescriptionDao())
+            val fakeOcrHelper = object : OcrHelper(context) {
+                override fun recognizeText(
+                    imageUri: Uri,
+                    onSuccess: (String) -> Unit,
+                    onFailure: (Exception) -> Unit
+                ) {
+                    onSuccess("Tab. Ace 500 mg 1+1+1+1 খাওয়ার পরে for 5 days")
+                }
+            }
+            val viewModel = PrescriptionCarouselViewModel(
+                prescriptionRepository = repo,
+                ocrHelper = fakeOcrHelper
+            )
+            viewModel.updateDate("2026-12-08")
+            viewModel.processOcrImage(Uri.parse("file:///tmp/rx_custom_time.jpg"))
+            viewModel.confirmAddAllReviewedMedicines {}
+
+            val draftMed = viewModel.draftPrescription.value.medicines.single()
+            assertEquals("", draftMed.schedules.first { it.slot == DoseSlot.CUSTOM }.time)
+
+            // Complete other required dose units while keeping CUSTOM time blank
+            draftMed.schedules.forEach { sched ->
+                viewModel.updateScheduleDoseUnitAt(0, sched.slot, "pcs")
+            }
+
+            var savedCalled = false
+            kotlinx.coroutines.runBlocking {
+                viewModel.reviewAndSave(onSuccess = { savedCalled = true }).join()
+            }
+            assertEquals(false, savedCalled)
+            assertEquals("অনুগ্রহ করে সময় নির্ধারণ করুন", viewModel.saveError.value)
+            kotlinx.coroutines.runBlocking {
+                assertEquals(0, repo.allPrescriptionsWithMedicines.first().size)
+            }
+
+            // Now user enters time for CUSTOM slot -> saving succeeds
+            viewModel.updateScheduleTimeAt(0, DoseSlot.CUSTOM, "16:30")
+            kotlinx.coroutines.runBlocking {
+                viewModel.reviewAndSave(onSuccess = { savedCalled = true }).join()
+            }
+            assertTrue(savedCalled)
+            kotlinx.coroutines.runBlocking {
+                val savedList = repo.allPrescriptionsWithMedicines.first()
+                assertEquals(1, savedList.size)
+                val savedCustom = savedList.single().medicines.single().doseSchedules
+                    .first { it.doseSchedule.slot == DoseSlot.CUSTOM }
+                assertEquals("16:30", savedCustom.doseSchedule.time)
+            }
+        } finally {
+            db.close()
+            Dispatchers.resetMain()
         }
     }
 }

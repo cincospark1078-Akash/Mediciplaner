@@ -208,7 +208,8 @@ class ReminderMigration14To15Test {
                 MediciDatabase.MIGRATION_17_18,
                 MediciDatabase.MIGRATION_18_19,
                 MediciDatabase.MIGRATION_19_20,
-                MediciDatabase.MIGRATION_20_21
+                MediciDatabase.MIGRATION_20_21,
+                MediciDatabase.MIGRATION_21_22
             )
             .allowMainThreadQueries()
             .build()

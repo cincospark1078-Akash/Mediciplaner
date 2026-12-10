@@ -32,8 +32,6 @@ val NeutralTextSecondary = TextSecondary
 // Dose Slot Card Pastel Background Colors
 val SlotMorningColor = Color(0xFFFEF3C7)   // Soft Amber
 val SlotNoonColor = Color(0xFFE0F2FE)      // Soft Sky Blue
-val SlotAfternoonColor = Color(0xFFFFEDD5) // Soft Orange
-val SlotEveningColor = Color(0xFFEDE9FE)   // Soft Lavender
 val SlotNightColor = Color(0xFFE2E8F0)     // Soft Slate
 val SlotCustomColor = Color(0xFFD1FAE5)    // Soft Mint
 

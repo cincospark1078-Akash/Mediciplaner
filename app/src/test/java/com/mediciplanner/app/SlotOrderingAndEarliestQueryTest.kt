@@ -50,10 +50,10 @@ class SlotOrderingAndEarliestQueryTest {
     @Test
     fun nextSlotsAfter_returnsExpectedSlotsForMorningNightAndCustom() {
         assertEquals(
-            listOf(DoseSlot.NOON, DoseSlot.AFTERNOON, DoseSlot.EVENING, DoseSlot.NIGHT),
+            listOf(DoseSlot.NOON, DoseSlot.NIGHT, DoseSlot.CUSTOM),
             nextSlotsAfter(DoseSlot.MORNING)
         )
-        assertEquals(emptyList<DoseSlot>(), nextSlotsAfter(DoseSlot.NIGHT))
+        assertEquals(listOf(DoseSlot.CUSTOM), nextSlotsAfter(DoseSlot.NIGHT))
         assertEquals(emptyList<DoseSlot>(), nextSlotsAfter(DoseSlot.CUSTOM))
     }
 
@@ -82,17 +82,17 @@ class SlotOrderingAndEarliestQueryTest {
             doseAmount = 1.0,
             doseUnit = "টি"
         )
-        val eveningSchedule = DoseScheduleEntity(
-            id = "sched-evening",
+        val nightSchedule = DoseScheduleEntity(
+            id = "sched-night",
             medicineId = "med-1",
-            slot = DoseSlot.EVENING,
-            time = "20:00",
+            slot = DoseSlot.NIGHT,
+            time = "22:00",
             doseAmount = 1.0,
             doseUnit = "টি"
         )
         prescriptionDao.insertPrescription(prescription)
         prescriptionDao.insertMedicines(listOf(med))
-        prescriptionDao.insertDoseSchedules(listOf(noonSchedule, eveningSchedule))
+        prescriptionDao.insertDoseSchedules(listOf(noonSchedule, nightSchedule))
 
         val noonReminder = ReminderEntity(
             id = "rem-noon",
@@ -101,20 +101,20 @@ class SlotOrderingAndEarliestQueryTest {
             status = ReminderStatus.PENDING,
             patientId = 7L
         )
-        val eveningReminder = ReminderEntity(
-            id = "rem-evening",
-            doseScheduleId = "sched-evening",
-            scheduledAt = "${date}T20:00:00",
+        val nightReminder = ReminderEntity(
+            id = "rem-night",
+            doseScheduleId = "sched-night",
+            scheduledAt = "${date}T22:00:00",
             status = ReminderStatus.PENDING,
             patientId = 7L
         )
-        // Insert evening first to ensure ORDER BY scheduledAt ASC selects NOON rather than insertion order
-        reminderDao.insertReminders(listOf(eveningReminder, noonReminder))
+        // Insert night first to ensure ORDER BY scheduledAt ASC selects NOON rather than insertion order
+        reminderDao.insertReminders(listOf(nightReminder, noonReminder))
 
         val earliest = reminderDao.earliestScheduledAtForSlots(
             patientId = 7L,
             date = date,
-            candidateSlots = listOf(DoseSlot.NOON, DoseSlot.AFTERNOON, DoseSlot.EVENING)
+            candidateSlots = listOf(DoseSlot.NOON, DoseSlot.NIGHT)
         )
         assertEquals("${date}T13:00:00", earliest)
     }

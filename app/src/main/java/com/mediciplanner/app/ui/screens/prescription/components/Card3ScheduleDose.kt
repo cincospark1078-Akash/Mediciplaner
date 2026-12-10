@@ -60,9 +60,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
-import com.mediciplanner.app.core.theme.SlotAfternoonColor
 import com.mediciplanner.app.core.theme.SlotCustomColor
-import com.mediciplanner.app.core.theme.SlotEveningColor
 import com.mediciplanner.app.core.theme.SlotMorningColor
 import com.mediciplanner.app.core.theme.SlotNightColor
 import com.mediciplanner.app.core.theme.SlotNoonColor
@@ -85,8 +83,6 @@ fun getSlotColor(slot: DoseSlot): Color {
     return when (slot) {
         DoseSlot.MORNING -> SlotMorningColor.copy(alpha = 0.5f)
         DoseSlot.NOON -> SlotNoonColor.copy(alpha = 0.5f)
-        DoseSlot.AFTERNOON -> SlotAfternoonColor.copy(alpha = 0.5f)
-        DoseSlot.EVENING -> SlotEveningColor.copy(alpha = 0.5f)
         DoseSlot.NIGHT -> SlotNightColor.copy(alpha = 0.5f)
         DoseSlot.CUSTOM -> SlotCustomColor.copy(alpha = 0.5f)
     }
@@ -345,10 +341,19 @@ private fun ScheduleSectionItem(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    val formattedTime = formatTime(schedule.time, is24Hour)
                     Text(
-                        text = "(${formatTime(schedule.time, is24Hour)})",
+                        text = if (formattedTime.isNotBlank()) {
+                            "($formattedTime)"
+                        } else {
+                            "(${stringResource(R.string.field_select_time)})"
+                        },
                         style = MaterialTheme.typography.bodySmall,
-                        color = MediciTheme.colors.textSecondary,
+                        color = if (showError && schedule.time.isBlank()) {
+                            MediciTheme.colors.warning
+                        } else {
+                            MediciTheme.colors.textSecondary
+                        },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -380,12 +385,14 @@ private fun ScheduleSectionItem(
                     verticalArrangement = Arrangement.spacedBy(MediciTheme.spacing.small)
                 ) {
                     // Time Picker Row
+                    val isTimeMissing = showError && schedule.time.isBlank()
+                    val formattedTime = formatTime(schedule.time, is24Hour)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .border(
                                 width = 1.dp,
-                                color = MediciTheme.tokens.outline,
+                                color = if (isTimeMissing) MediciTheme.tokens.warning else MediciTheme.tokens.outline,
                                 shape = RoundedCornerShape(8.dp)
                             )
                             .background(
@@ -404,7 +411,7 @@ private fun ScheduleSectionItem(
                         Text(
                             text = stringResource(R.string.field_time_picker),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MediciTheme.tokens.textSecondary,
+                            color = if (isTimeMissing) MediciTheme.tokens.warning else MediciTheme.tokens.textSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -415,16 +422,32 @@ private fun ScheduleSectionItem(
                             Icon(
                                 imageVector = Icons.Default.AccessTime,
                                 contentDescription = stringResource(R.string.field_time_picker),
-                                tint = MediciTheme.tokens.primary
+                                tint = if (isTimeMissing) MediciTheme.tokens.warning else MediciTheme.tokens.primary
                             )
                             Text(
-                                text = formatTime(schedule.time, is24Hour),
+                                text = formattedTime.ifBlank { stringResource(R.string.field_select_time) },
                                 style = MaterialTheme.typography.titleMedium,
-                                color = MediciTheme.tokens.textPrimary,
+                                color = if (formattedTime.isBlank()) {
+                                    if (isTimeMissing) MediciTheme.tokens.warning else MediciTheme.tokens.textSecondary
+                                } else {
+                                    MediciTheme.tokens.textPrimary
+                                },
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
+                    }
+                    if (isTimeMissing) {
+                        Text(
+                            text = stringResource(R.string.error_time_required),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MediciTheme.tokens.warning,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .padding(start = MediciTheme.spacing.extraSmall)
+                                .testTag("error_time_${schedule.slot.name.lowercase()}")
+                        )
                     }
 
                     // Reusable DoseInputRow component ensuring uniform design and independent state across all slots

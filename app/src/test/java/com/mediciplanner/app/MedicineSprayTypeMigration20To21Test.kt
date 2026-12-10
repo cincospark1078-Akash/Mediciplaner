@@ -219,7 +219,10 @@ class MedicineSprayTypeMigration20To21Test {
         }
 
         val db = Room.databaseBuilder(context, MediciDatabase::class.java, dbFile.name)
-            .addMigrations(MediciDatabase.MIGRATION_20_21)
+            .addMigrations(
+                MediciDatabase.MIGRATION_20_21,
+                MediciDatabase.MIGRATION_21_22
+            )
             .allowMainThreadQueries()
             .build()
             .also { migratedDb = it }

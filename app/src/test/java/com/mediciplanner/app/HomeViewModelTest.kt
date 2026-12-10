@@ -21,8 +21,10 @@ import com.mediciplanner.app.data.repository.ReminderRepository
 import com.mediciplanner.app.ui.screens.home.HomeViewModel
 import com.mediciplanner.app.ui.screens.home.formatBengaliDate
 import com.mediciplanner.app.ui.screens.home.toBengaliDigits
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -74,6 +76,9 @@ class HomeViewModelTest {
 
     @After
     fun tearDown() {
+        if (::viewModel.isInitialized) {
+            viewModel.viewModelScope.cancel()
+        }
         Dispatchers.resetMain()
         database.close()
     }
@@ -493,7 +498,7 @@ class HomeViewModelTest {
             date = todayStr,
             createdAt = nowIso
         )
-        // Start with 6 pcs; morning dose is 2 pcs (6 -> 4 crosses <= 5), afternoon is 3 pcs (4 -> 1), night is 3 pcs (1 -> 0 clamped)
+        // Start with 6 pcs; morning dose is 2 pcs (6 -> 4 crosses <= 5), noon is 3 pcs (4 -> 1), night is 3 pcs (1 -> 0 clamped)
         val medicine = MedicineEntity(
             id = UUID.randomUUID().toString(),
             prescriptionId = prescription.id,
@@ -513,11 +518,11 @@ class HomeViewModelTest {
             doseAmount = 2.0,
             doseUnit = "pcs"
         )
-        val afternoonSched = DoseScheduleEntity(
+        val noonSched = DoseScheduleEntity(
             id = UUID.randomUUID().toString(),
             medicineId = medicine.id,
-            slot = DoseSlot.AFTERNOON,
-            time = "15:00",
+            slot = DoseSlot.NOON,
+            time = "13:00",
             doseAmount = 3.0,
             doseUnit = "pcs"
         )
@@ -532,7 +537,7 @@ class HomeViewModelTest {
         prescriptionRepository.saveFullPrescription(
             prescription = prescription,
             medicines = listOf(medicine),
-            schedules = listOf(morningSched, afternoonSched, nightSched)
+            schedules = listOf(morningSched, noonSched, nightSched)
         )
 
         val app = ApplicationProvider.getApplicationContext<android.app.Application>()
@@ -543,7 +548,7 @@ class HomeViewModelTest {
 
         val initialState = viewModel.uiState.first { it.todayScheduleInfoList.size == 3 }
         val morningReminderId = initialState.todayScheduleInfoList.first { it.schedule.id == morningSched.id }.reminder!!.id
-        val afternoonReminderId = initialState.todayScheduleInfoList.first { it.schedule.id == afternoonSched.id }.reminder!!.id
+        val noonReminderId = initialState.todayScheduleInfoList.first { it.schedule.id == noonSched.id }.reminder!!.id
         val nightReminderId = initialState.todayScheduleInfoList.first { it.schedule.id == nightSched.id }.reminder!!.id
 
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
@@ -559,13 +564,13 @@ class HomeViewModelTest {
         assertEquals(4, prescriptionDao.getMedicineById(medicine.id)?.stockCount)
         assertNotNull("Expected low stock notification when stock crosses from 6 to 4", shadowNm.getNotification(notifId))
 
-        // 2. Afternoon dose (3 pcs): 4 -> 1 (no duplicate low-stock notification)
+        // 2. Noon dose (3 pcs): 4 -> 1 (no duplicate low-stock notification)
         nm.cancelAll()
         viewModel.clearToastMessage()
-        viewModel.markAsTaken(afternoonReminderId)
+        viewModel.markAsTaken(noonReminderId)
         viewModel.toastMessage.first { it != null }
-        val afterAfternoon = viewModel.uiState.first { it.todayScheduleInfoList.first().medicine.stockCount == 1 }
-        assertEquals(1, afterAfternoon.todayScheduleInfoList.first().medicine.stockCount)
+        val afterNoon = viewModel.uiState.first { it.todayScheduleInfoList.first().medicine.stockCount == 1 }
+        assertEquals(1, afterNoon.todayScheduleInfoList.first().medicine.stockCount)
         assertNull("Low stock notification must not re-fire when already <= 5", shadowNm.getNotification(notifId))
 
         // 3. Night dose (3 pcs when stockCount is 1): 1 -> 0 (clamped at 0, shows refill toast)
