@@ -1,24 +1,30 @@
 package com.mediciplanner.app
 
+import android.app.AlarmManager
 import android.content.Context
 import androidx.room.Room
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
+import com.mediciplanner.app.data.backup.BackupManager
 import com.mediciplanner.app.data.local.MediciDatabase
 import com.mediciplanner.app.data.local.entity.DoseSlot
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import java.io.File
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -31,6 +37,9 @@ class SlotRemovalMigration21To22Test {
     @Before
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
+        MediciDatabase.closeDatabase()
+        context.getSharedPreferences("medici_migrations", Context.MODE_PRIVATE).edit().clear().commit()
+        context.getDatabasePath(MediciDatabase.DATABASE_NAME).delete()
         dbFile = context.getDatabasePath("test_migration_21_to_22.db")
         if (dbFile.exists()) {
             dbFile.delete()
@@ -42,15 +51,21 @@ class SlotRemovalMigration21To22Test {
     fun tearDown() {
         migratedDb?.close()
         migratedDb = null
+        MediciDatabase.closeDatabase()
+        context.getSharedPreferences("medici_migrations", Context.MODE_PRIVATE).edit().clear().commit()
+        context.getDatabasePath(MediciDatabase.DATABASE_NAME).delete()
         if (dbFile.exists()) {
             dbFile.delete()
         }
     }
 
-    private fun createV21Database(seedBlock: (SupportSQLiteDatabase) -> Unit) {
+    private fun createV21Database(
+        dbName: String = dbFile.name,
+        seedBlock: (SupportSQLiteDatabase) -> Unit
+    ) {
         val openHelper = FrameworkSQLiteOpenHelperFactory().create(
             SupportSQLiteOpenHelper.Configuration.builder(context)
-                .name(dbFile.name)
+                .name(dbName)
                 .callback(object : SupportSQLiteOpenHelper.Callback(21) {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         db.execSQL(
@@ -253,7 +268,7 @@ class SlotRemovalMigration21To22Test {
     }
 
     @Test
-    fun migration21To22_abortsAndReportsCollision_withoutUpdatingRows() {
+    fun migration21To22_deletesCollidingSlotReminderStates_keepingExistingCustomUntouched() = runTest {
         createV21Database { v21Db ->
             v21Db.execSQL(
                 """
@@ -278,7 +293,11 @@ class SlotRemovalMigration21To22Test {
                 INSERT INTO slot_reminder_states (id, patientId, date, slot, repeatCount, nextRepeatAt, lastNotifiedAt)
                 VALUES
                     (10, 1, '2026-12-01', 'AFTERNOON', 1, 1000, 900),
-                    (11, 1, '2026-12-01', 'CUSTOM', 1, 2000, 1900)
+                    (11, 1, '2026-12-01', 'CUSTOM', 5, 2500, 2400),
+                    (12, 1, '2026-12-02', 'EVENING', 3, 3000, 2900),
+                    (13, 1, '2026-12-02', 'CUSTOM', 7, 3500, 3400),
+                    (14, 1, '2026-12-03', 'AFTERNOON', 2, 4000, 3900),
+                    (15, 1, '2026-12-03', 'EVENING', 4, 4500, 4400)
                 """.trimIndent()
             )
         }
@@ -289,45 +308,141 @@ class SlotRemovalMigration21To22Test {
             .build()
             .also { migratedDb = it }
 
-        var caught: IllegalStateException? = null
-        try {
-            db.openHelper.writableDatabase
-        } catch (e: IllegalStateException) {
-            caught = e
-        }
-        assertNotNull("Expected IllegalStateException on slot_reminder_states collision", caught)
-        val message = caught!!.message.orEmpty()
-        assertTrue(message.contains("patientId=1"))
-        assertTrue(message.contains("date=2026-12-01"))
-        assertTrue(message.contains("10"))
-        assertTrue(message.contains("11"))
-        db.close()
-        migratedDb = null
+        // Should migrate cleanly without throwing IllegalStateException
+        val writableDb = db.openHelper.writableDatabase
 
-        // Re-open raw v21 database without Room migration to verify zero rows were updated
-        val verifyHelper = FrameworkSQLiteOpenHelperFactory().create(
-            SupportSQLiteOpenHelper.Configuration.builder(context)
-                .name(dbFile.name)
-                .callback(object : SupportSQLiteOpenHelper.Callback(21) {
-                    override fun onCreate(db: SupportSQLiteDatabase) {}
-                    override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) {}
-                })
-                .build()
-        )
-        verifyHelper.readableDatabase.use { rawDb ->
-            rawDb.query("SELECT slot FROM dose_schedules WHERE id = 'sched-aft'").use { c ->
-                assertTrue(c.moveToFirst())
-                assertEquals("AFTERNOON", c.getString(0))
+        writableDb.query("SELECT id, slot, repeatCount, nextRepeatAt, lastNotifiedAt FROM slot_reminder_states ORDER BY id ASC").use { cursor ->
+            val rows = mutableListOf<Long>()
+            while (cursor.moveToNext()) {
+                rows.add(cursor.getLong(0))
             }
-            rawDb.query("SELECT id, slot FROM slot_reminder_states ORDER BY id ASC").use { c ->
-                assertTrue(c.moveToFirst())
-                assertEquals(10L, c.getLong(0))
-                assertEquals("AFTERNOON", c.getString(1))
-                assertTrue(c.moveToNext())
-                assertEquals(11L, c.getLong(0))
-                assertEquals("CUSTOM", c.getString(1))
-            }
+            assertEquals(listOf(11L, 13L, 14L), rows)
         }
-        verifyHelper.close()
+
+        val stateDao = db.slotReminderStateDao()
+        val dec1 = stateDao.getByPatientDateSlot(1L, "2026-12-01", DoseSlot.CUSTOM)
+        assertEquals(11L, dec1?.id)
+        assertEquals(5, dec1?.repeatCount)
+        assertEquals(2500L, dec1?.nextRepeatAt)
+        assertEquals(2400L, dec1?.lastNotifiedAt)
+
+        val dec2 = stateDao.getByPatientDateSlot(1L, "2026-12-02", DoseSlot.CUSTOM)
+        assertEquals(13L, dec2?.id)
+        assertEquals(7, dec2?.repeatCount)
+
+        val dec3 = stateDao.getByPatientDateSlot(1L, "2026-12-03", DoseSlot.CUSTOM)
+        assertEquals(14L, dec3?.id)
+        assertEquals(2, dec3?.repeatCount)
+    }
+
+    @Test
+    fun migration21To22_mergesDoseSchedulesOnlyWhenMedicineIdAndTimeMatch() = runTest {
+        createV21Database { v21Db ->
+            v21Db.execSQL(
+                """
+                INSERT INTO prescriptions (id, parentId, versionNumber, isLatest, date, doctorName, location, note, createdAt, prescriptionImagePaths, patientId)
+                VALUES ('pres-m', 'pres-m', 1, 1, '2026-12-01', NULL, NULL, NULL, '2026-12-01T08:00:00', '[]', 1)
+                """.trimIndent()
+            )
+            v21Db.execSQL(
+                """
+                INSERT INTO medicines (id, prescriptionId, name, type, strength, strengthUnit, durationDays, intervalDays, foodRule, note, createdAt, imagePath, lineageId, stockCount, initialStock, isAsNeeded)
+                VALUES ('med-m', 'pres-m', 'Napa Extra', 'TABLET', 500.0, 'mg', 5, 1, 'AFTER', NULL, '2026-12-01T08:00:00', NULL, 'med-m', 10, 10, 0)
+                """.trimIndent()
+            )
+            v21Db.execSQL(
+                """
+                INSERT INTO dose_schedules (id, medicineId, slot, time, doseAmount, doseUnit, foodRuleOverride, foodRule)
+                VALUES
+                    ('sched-custom', 'med-m', 'CUSTOM', '16:00', 1.0, 'টি', NULL, 'AFTER'),
+                    ('sched-aft-same', 'med-m', 'AFTERNOON', '16:00', 1.0, 'টি', NULL, 'AFTER'),
+                    ('sched-eve-diff', 'med-m', 'EVENING', '19:30', 1.0, 'টি', NULL, 'AFTER')
+                """.trimIndent()
+            )
+            v21Db.execSQL(
+                """
+                INSERT INTO reminders (id, doseScheduleId, scheduledAt, status, takenAt, patientId, missReason)
+                VALUES
+                    ('rem-1', 'sched-custom', '2026-12-01T16:00:00', 'TAKEN', '2026-12-01T16:05:00', 1, NULL),
+                    ('rem-2', 'sched-aft-same', '2026-12-02T16:00:00', 'PENDING', NULL, 1, NULL),
+                    ('rem-3', 'sched-eve-diff', '2026-12-02T19:30:00', 'PENDING', NULL, 1, NULL)
+                """.trimIndent()
+            )
+        }
+
+        val db = Room.databaseBuilder(context, MediciDatabase::class.java, dbFile.name)
+            .addMigrations(MediciDatabase.MIGRATION_21_22)
+            .allowMainThreadQueries()
+            .build()
+            .also { migratedDb = it }
+
+        val schedules = db.prescriptionDao().getDoseSchedulesByMedicineId("med-m")
+        assertEquals(2, schedules.size)
+        val byId = schedules.associateBy { it.id }
+        assertTrue(byId.containsKey("sched-custom"))
+        assertNull(byId["sched-aft-same"])
+        assertTrue(byId.containsKey("sched-eve-diff"))
+        assertEquals(DoseSlot.CUSTOM, byId.getValue("sched-custom").slot)
+        assertEquals("16:00", byId.getValue("sched-custom").time)
+        assertEquals(DoseSlot.CUSTOM, byId.getValue("sched-eve-diff").slot)
+        assertEquals("19:30", byId.getValue("sched-eve-diff").time)
+
+        val reminders = db.reminderDao().getAllPendingReminders().associateBy { it.id }
+        assertEquals("sched-custom", reminders.getValue("rem-2").doseScheduleId)
+        assertEquals("sched-eve-diff", reminders.getValue("rem-3").doseScheduleId)
+    }
+
+    @Test
+    fun migration21To22_marksPendingRescheduleAndReschedulesAlarms() = runTest {
+        val tomorrow = LocalDate.now().plusDays(1).format(DateTimeFormatter.ISO_LOCAL_DATE)
+        createV21Database(dbName = MediciDatabase.DATABASE_NAME) { v21Db ->
+            v21Db.execSQL(
+                """
+                INSERT INTO patients (id, name, relation, photoPath, createdAt, isArchived)
+                VALUES (1, 'নিজে', 'নিজে', NULL, 1700000000000, 0)
+                """.trimIndent()
+            )
+            v21Db.execSQL(
+                """
+                INSERT INTO prescriptions (id, parentId, versionNumber, isLatest, date, doctorName, location, note, createdAt, prescriptionImagePaths, patientId)
+                VALUES ('pres-r', 'pres-r', 1, 1, '$tomorrow', NULL, NULL, NULL, '${tomorrow}T08:00:00', '[]', 1)
+                """.trimIndent()
+            )
+            v21Db.execSQL(
+                """
+                INSERT INTO medicines (id, prescriptionId, name, type, strength, strengthUnit, durationDays, intervalDays, foodRule, note, createdAt, imagePath, lineageId, stockCount, initialStock, isAsNeeded)
+                VALUES ('med-r', 'pres-r', 'Seclo', 'CAPSULE', 20.0, 'mg', 7, 1, 'BEFORE', NULL, '${tomorrow}T08:00:00', NULL, 'med-r', 14, 14, 0)
+                """.trimIndent()
+            )
+            v21Db.execSQL(
+                """
+                INSERT INTO dose_schedules (id, medicineId, slot, time, doseAmount, doseUnit, foodRuleOverride, foodRule)
+                VALUES ('sched-aft-r', 'med-r', 'AFTERNOON', '16:30', 1.0, 'টি', NULL, 'BEFORE')
+                """.trimIndent()
+            )
+            v21Db.execSQL(
+                """
+                INSERT INTO reminders (id, doseScheduleId, scheduledAt, status, takenAt, patientId, missReason)
+                VALUES ('rem-future', 'sched-aft-r', '${tomorrow}T16:30:00', 'PENDING', NULL, 1, NULL)
+                """.trimIndent()
+            )
+        }
+
+        val db = MediciDatabase.getDatabase(context)
+        db.openHelper.writableDatabase
+        assertTrue(MediciDatabase.shouldRescheduleAlarmsAfterV22Migration(context))
+        assertFalse(MediciDatabase.isV22AlarmRescheduleDone(context))
+
+        BackupManager.rescheduleAlarmsAfterRestore(context)
+        MediciDatabase.markV22AlarmRescheduleCompleted(context)
+
+        assertFalse(MediciDatabase.shouldRescheduleAlarmsAfterV22Migration(context))
+        assertTrue(MediciDatabase.isV22AlarmRescheduleDone(context))
+
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val shadowAlarmManager = Shadows.shadowOf(alarmManager)
+        @Suppress("DEPRECATION")
+        val scheduledAlarms = shadowAlarmManager.scheduledAlarms
+        assertTrue("Expected pending migrated CUSTOM reminder to be rescheduled", scheduledAlarms.isNotEmpty())
     }
 }

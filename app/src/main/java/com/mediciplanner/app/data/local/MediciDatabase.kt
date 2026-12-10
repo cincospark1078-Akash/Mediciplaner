@@ -1,6 +1,7 @@
 package com.mediciplanner.app.data.local
 
 import android.content.Context
+import android.util.Log
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -288,38 +289,172 @@ abstract class MediciDatabase : RoomDatabase() {
             }
         }
 
+        private const val MIGRATION_PREFS = "medici_migrations"
+        private const val KEY_PENDING_V22_ALARM_RESCHEDULE = "pending_v22_alarm_reschedule"
+        private const val KEY_DONE_V22_ALARM_RESCHEDULE = "done_v22_alarm_reschedule"
+
+        @Volatile
+        internal var didRunMigration21To22: Boolean = false
+            private set
+
+        internal fun isV22AlarmRescheduleDone(context: Context): Boolean {
+            return context.applicationContext
+                .getSharedPreferences(MIGRATION_PREFS, Context.MODE_PRIVATE)
+                .getBoolean(KEY_DONE_V22_ALARM_RESCHEDULE, false)
+        }
+
+        internal fun shouldRescheduleAlarmsAfterV22Migration(context: Context): Boolean {
+            val prefs = context.applicationContext
+                .getSharedPreferences(MIGRATION_PREFS, Context.MODE_PRIVATE)
+            return prefs.getBoolean(KEY_PENDING_V22_ALARM_RESCHEDULE, false) &&
+                !prefs.getBoolean(KEY_DONE_V22_ALARM_RESCHEDULE, false)
+        }
+
+        internal fun markV22AlarmRescheduleCompleted(context: Context) {
+            context.applicationContext
+                .getSharedPreferences(MIGRATION_PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(KEY_PENDING_V22_ALARM_RESCHEDULE, false)
+                .putBoolean(KEY_DONE_V22_ALARM_RESCHEDULE, true)
+                .apply()
+        }
+
         val MIGRATION_21_22 = object : Migration(21, 22) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                val collisions = mutableListOf<String>()
+                // 1. slot_reminder_states: on collision with existing CUSTOM row on (patientId, date),
+                // log and delete the AFTERNOON/EVENING row while keeping CUSTOM untouched.
+                val collidingIdsWithCustom = mutableListOf<Long>()
                 db.query(
                     """
-                    SELECT s1.patientId, s1.date, s1.id, s1.slot, s2.id, s2.slot
-                    FROM slot_reminder_states s1
-                    INNER JOIN slot_reminder_states s2
-                        ON s1.patientId IS s2.patientId
-                       AND s1.date = s2.date
-                    WHERE (s1.slot IN ('AFTERNOON', 'EVENING') AND s2.slot = 'CUSTOM')
-                       OR (s1.slot = 'AFTERNOON' AND s2.slot = 'EVENING')
-                    ORDER BY s1.date ASC, s1.id ASC, s2.id ASC
+                    SELECT s.id, s.patientId, s.date, s.slot
+                    FROM slot_reminder_states s
+                    WHERE s.slot IN ('AFTERNOON', 'EVENING')
+                      AND EXISTS (
+                          SELECT 1 FROM slot_reminder_states c
+                          WHERE c.patientId IS s.patientId
+                            AND c.date = s.date
+                            AND c.slot = 'CUSTOM'
+                      )
+                    ORDER BY s.date ASC, s.id ASC
                     """.trimIndent()
                 ).use { cursor ->
                     while (cursor.moveToNext()) {
-                        val patientId = if (cursor.isNull(0)) "null" else cursor.getLong(0).toString()
-                        val date = cursor.getString(1)
-                        val firstId = cursor.getLong(2)
-                        val firstSlot = cursor.getString(3)
-                        val secondId = cursor.getLong(4)
-                        val secondSlot = cursor.getString(5)
-                        collisions.add(
-                            "patientId=$patientId, date=$date, row1Id=$firstId ($firstSlot), row2Id=$secondId ($secondSlot)"
-                        )
+                        val rowId = cursor.getLong(0)
+                        val patientId = if (cursor.isNull(1)) "null" else cursor.getLong(1).toString()
+                        val date = cursor.getString(2)
+                        val slot = cursor.getString(3)
+                        collidingIdsWithCustom.add(rowId)
+                        runCatching {
+                            Log.i(
+                                "MediciDatabase",
+                                "MIGRATION_21_22 deleted colliding slot_reminder_states row (CUSTOM kept): patientId=$patientId, date=$date, id=$rowId, slot=$slot"
+                            )
+                        }
                     }
                 }
-                if (collisions.isNotEmpty()) {
-                    throw IllegalStateException(
-                        "Migration 21->22 aborted due to slot_reminder_states collision on (patientId, date, slot): " +
-                            collisions.joinToString("; ")
-                    )
+                for (rowId in collidingIdsWithCustom) {
+                    db.execSQL("DELETE FROM slot_reminder_states WHERE id = ?", arrayOf<Any>(rowId))
+                }
+
+                // If both AFTERNOON and EVENING exist on the same (patientId, date) with no CUSTOM row,
+                // keep AFTERNOON (which becomes CUSTOM) and delete EVENING so the unique index holds.
+                val duplicateEveningIds = mutableListOf<Long>()
+                db.query(
+                    """
+                    SELECT s.id, s.patientId, s.date, s.slot
+                    FROM slot_reminder_states s
+                    WHERE s.slot = 'EVENING'
+                      AND EXISTS (
+                          SELECT 1 FROM slot_reminder_states a
+                          WHERE a.patientId IS s.patientId
+                            AND a.date = s.date
+                            AND a.slot = 'AFTERNOON'
+                      )
+                    ORDER BY s.date ASC, s.id ASC
+                    """.trimIndent()
+                ).use { cursor ->
+                    while (cursor.moveToNext()) {
+                        val rowId = cursor.getLong(0)
+                        val patientId = if (cursor.isNull(1)) "null" else cursor.getLong(1).toString()
+                        val date = cursor.getString(2)
+                        val slot = cursor.getString(3)
+                        duplicateEveningIds.add(rowId)
+                        runCatching {
+                            Log.i(
+                                "MediciDatabase",
+                                "MIGRATION_21_22 deleted duplicate slot_reminder_states row (AFTERNOON kept as CUSTOM): patientId=$patientId, date=$date, id=$rowId, slot=$slot"
+                            )
+                        }
+                    }
+                }
+                for (rowId in duplicateEveningIds) {
+                    db.execSQL("DELETE FROM slot_reminder_states WHERE id = ?", arrayOf<Any>(rowId))
+                }
+
+                db.execSQL(
+                    """
+                    UPDATE slot_reminder_states
+                    SET slot = 'CUSTOM'
+                    WHERE slot IN ('AFTERNOON', 'EVENING')
+                    """.trimIndent()
+                )
+
+                // 2. dose_schedules: only merge duplicate CUSTOM/AFTERNOON/EVENING rows when BOTH medicineId and time match.
+                val duplicateScheduleGroups = mutableListOf<Pair<String, String>>()
+                db.query(
+                    """
+                    SELECT medicineId, time
+                    FROM dose_schedules
+                    WHERE slot IN ('AFTERNOON', 'EVENING', 'CUSTOM')
+                    GROUP BY medicineId, time
+                    HAVING COUNT(*) > 1
+                    """.trimIndent()
+                ).use { cursor ->
+                    while (cursor.moveToNext()) {
+                        duplicateScheduleGroups.add(cursor.getString(0) to cursor.getString(1))
+                    }
+                }
+
+                for ((medicineId, time) in duplicateScheduleGroups) {
+                    val orderedIds = mutableListOf<Pair<String, String>>()
+                    db.query(
+                        """
+                        SELECT id, slot
+                        FROM dose_schedules
+                        WHERE medicineId = ? AND time = ? AND slot IN ('AFTERNOON', 'EVENING', 'CUSTOM')
+                        ORDER BY CASE slot WHEN 'CUSTOM' THEN 0 WHEN 'AFTERNOON' THEN 1 ELSE 2 END, rowid ASC
+                        """.trimIndent(),
+                        arrayOf<Any>(medicineId, time)
+                    ).use { cursor ->
+                        while (cursor.moveToNext()) {
+                            orderedIds.add(cursor.getString(0) to cursor.getString(1))
+                        }
+                    }
+                    if (orderedIds.size > 1) {
+                        val (survivorId, _) = orderedIds.first()
+                        for ((dupId, dupSlot) in orderedIds.drop(1)) {
+                            db.execSQL(
+                                """
+                                UPDATE reminders
+                                SET doseScheduleId = ?
+                                WHERE doseScheduleId = ?
+                                  AND NOT EXISTS (
+                                      SELECT 1 FROM reminders r2
+                                      WHERE r2.doseScheduleId = ?
+                                        AND substr(r2.scheduledAt, 1, 10) = substr(reminders.scheduledAt, 1, 10)
+                                  )
+                                """.trimIndent(),
+                                arrayOf<Any>(survivorId, dupId, survivorId)
+                            )
+                            db.execSQL("DELETE FROM dose_schedules WHERE id = ?", arrayOf<Any>(dupId))
+                            runCatching {
+                                Log.i(
+                                    "MediciDatabase",
+                                    "MIGRATION_21_22 merged identical dose_schedules row: medicineId=$medicineId, time=$time, keptId=$survivorId, deletedId=$dupId, deletedSlot=$dupSlot"
+                                )
+                            }
+                        }
+                    }
                 }
 
                 db.execSQL(
@@ -329,13 +464,8 @@ abstract class MediciDatabase : RoomDatabase() {
                     WHERE slot IN ('AFTERNOON', 'EVENING')
                     """.trimIndent()
                 )
-                db.execSQL(
-                    """
-                    UPDATE slot_reminder_states
-                    SET slot = 'CUSTOM'
-                    WHERE slot IN ('AFTERNOON', 'EVENING')
-                    """.trimIndent()
-                )
+
+                didRunMigration21To22 = true
             }
         }
 
@@ -361,8 +491,9 @@ abstract class MediciDatabase : RoomDatabase() {
                     }
                 }
 
+                val appContext = context.applicationContext
                 val instance = Room.databaseBuilder(
-                    context.applicationContext,
+                    appContext,
                     MediciDatabase::class.java,
                     DATABASE_NAME
                 )
@@ -390,6 +521,19 @@ abstract class MediciDatabase : RoomDatabase() {
                     MIGRATION_21_22
                 )
                 .addCallback(DEFAULT_PATIENT_CALLBACK)
+                .addCallback(object : RoomDatabase.Callback() {
+                    override fun onOpen(db: SupportSQLiteDatabase) {
+                        super.onOpen(db)
+                        if (didRunMigration21To22) {
+                            didRunMigration21To22 = false
+                            appContext.getSharedPreferences(MIGRATION_PREFS, Context.MODE_PRIVATE)
+                                .edit()
+                                .putBoolean(KEY_PENDING_V22_ALARM_RESCHEDULE, true)
+                                .putBoolean(KEY_DONE_V22_ALARM_RESCHEDULE, false)
+                                .apply()
+                        }
+                    }
+                })
                 .build()
                 INSTANCE = instance
                 instance

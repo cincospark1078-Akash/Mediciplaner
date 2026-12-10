@@ -2,6 +2,7 @@ package com.mediciplanner.app
 
 import android.app.Application
 import com.mediciplanner.app.core.util.OcrHelper
+import com.mediciplanner.app.data.backup.BackupManager
 import com.mediciplanner.app.data.local.MediciDatabase
 import com.mediciplanner.app.data.preferences.ThemePreferences
 import com.mediciplanner.app.data.repository.ActivePatientRepository
@@ -11,11 +12,17 @@ import com.mediciplanner.app.data.repository.PrescriptionRepository
 import com.mediciplanner.app.data.repository.ReminderRepository
 import com.mediciplanner.app.notification.NotificationHelper
 import com.mediciplanner.app.notification.ReminderScheduler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class MediciApplication : Application() {
 
     lateinit var themePreferences: ThemePreferences
         private set
+
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     val database: MediciDatabase by lazy {
         MediciDatabase.getDatabase(this)
@@ -66,5 +73,25 @@ class MediciApplication : Application() {
 
         themePreferences = ThemePreferences(this)
         NotificationHelper.createNotificationChannel(this)
+
+        schedulePostMigration22RescheduleIfNeeded()
+    }
+
+    private fun schedulePostMigration22RescheduleIfNeeded() {
+        val dbFileExists = getDatabasePath(MediciDatabase.DATABASE_NAME).exists() ||
+            getDatabasePath("medici_planner_db").exists()
+        val pendingAlready = MediciDatabase.shouldRescheduleAlarmsAfterV22Migration(this)
+        if ((!dbFileExists && !pendingAlready) || MediciDatabase.isV22AlarmRescheduleDone(this)) {
+            return
+        }
+        appScope.launch {
+            runCatching {
+                database.openHelper.writableDatabase
+                if (MediciDatabase.shouldRescheduleAlarmsAfterV22Migration(this@MediciApplication)) {
+                    BackupManager.rescheduleAlarmsAfterRestore(this@MediciApplication)
+                    MediciDatabase.markV22AlarmRescheduleCompleted(this@MediciApplication)
+                }
+            }
+        }
     }
 }
