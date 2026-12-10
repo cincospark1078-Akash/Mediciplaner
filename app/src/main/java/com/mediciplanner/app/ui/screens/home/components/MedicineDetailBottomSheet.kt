@@ -364,9 +364,7 @@ private fun MedicineDetailPageContent(
                         text = medicine.name,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
-                        color = MediciTheme.colors.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        color = MediciTheme.colors.textPrimary
                     )
                     val typeText = stringResource(getMedicineTypeResId(medicine.type))
                     Text(
