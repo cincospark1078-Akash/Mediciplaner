@@ -28,8 +28,10 @@ import com.mediciplanner.app.ui.components.SlotFilterRow
 import com.mediciplanner.app.ui.screens.prescription.components.PrescriptionDetailBottomSheet
 import com.mediciplanner.app.ui.screens.track.TrackScreen
 import com.mediciplanner.app.ui.screens.track.TrackViewModel
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -109,6 +111,11 @@ class SlotFilterTest {
         // Scroll to রাত and click -> NIGHT
         composeTestRule.onNodeWithTag("slot_filter_chip_night").performScrollTo().performClick()
         assertEquals(DoseSlot.NIGHT, selectedHistory.last())
+
+        // Scroll to কাস্টম and click -> CUSTOM
+        composeTestRule.onNodeWithTag("slot_filter_chip_custom").performScrollTo().performClick()
+        composeTestRule.onNodeWithText("কাস্টম").assertIsDisplayed()
+        assertEquals(DoseSlot.CUSTOM, selectedHistory.last())
 
         // Scroll back to সব and click -> null
         composeTestRule.onNodeWithTag("slot_filter_chip_all").performScrollTo().performClick()
@@ -386,6 +393,112 @@ class SlotFilterTest {
             }
             composeTestRule.onNodeWithTag("slot_section_morning").assertExists()
             composeTestRule.onNodeWithTag("slot_section_night").assertExists()
+        }
+    }
+
+    @Test
+    fun testTrackScreenCustomChipFiltersCustomDosesWithAccurateCount() {
+        runBlocking {
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val app = context.applicationContext as MediciApplication
+            val today = LocalDate.of(2026, 12, 10)
+            val todayIso = today.format(DateTimeFormatter.ISO_LOCAL_DATE)
+            val createdAtIso = "${todayIso}T08:00:00"
+            val prescId = "custom-filter-pres-${UUID.randomUUID()}"
+            val medId = "custom-filter-med-${UUID.randomUUID()}"
+
+            val dao = app.database.prescriptionDao()
+            val defaultPatientId = app.database.patientDao().getAllPatients().first().minOfOrNull { it.id }
+            dao.insertPrescription(
+                PrescriptionEntity(
+                    id = prescId,
+                    date = todayIso,
+                    doctorName = "ডা. আহমেদ",
+                    createdAt = createdAtIso,
+                    patientId = defaultPatientId
+                )
+            )
+            dao.insertMedicine(
+                MedicineEntity(
+                    id = medId,
+                    prescriptionId = prescId,
+                    name = "ইনসুলিন",
+                    type = MedicineType.INJECTION,
+                    strength = 10.0,
+                    strengthUnit = "IU",
+                    durationDays = 10,
+                    foodRule = FoodRule.BEFORE,
+                    createdAt = createdAtIso
+                )
+            )
+            dao.insertDoseSchedule(
+                DoseScheduleEntity(
+                    id = "custom-test-morning",
+                    medicineId = medId,
+                    slot = DoseSlot.MORNING,
+                    time = "08:00",
+                    doseAmount = 1.0,
+                    doseUnit = "ডোজ"
+                )
+            )
+            dao.insertDoseSchedule(
+                DoseScheduleEntity(
+                    id = "custom-test-custom-1",
+                    medicineId = medId,
+                    slot = DoseSlot.CUSTOM,
+                    time = "10:15",
+                    doseAmount = 1.0,
+                    doseUnit = "ডোজ"
+                )
+            )
+            dao.insertDoseSchedule(
+                DoseScheduleEntity(
+                    id = "custom-test-custom-2",
+                    medicineId = medId,
+                    slot = DoseSlot.CUSTOM,
+                    time = "16:45",
+                    doseAmount = 1.0,
+                    doseUnit = "ডোজ"
+                )
+            )
+
+            val trackVm = TrackViewModel(
+                prescriptionRepository = app.prescriptionRepository,
+                reminderRepository = app.reminderRepository,
+                reminderScheduler = app.reminderScheduler,
+                themePreferences = app.themePreferences,
+                activePatientRepository = app.activePatientRepository,
+                nowProvider = { LocalDateTime.of(today, java.time.LocalTime.of(10, 0)) }
+            )
+            try {
+                composeTestRule.setContent {
+                    MediciTheme {
+                        TrackScreen(trackViewModelOverride = trackVm)
+                    }
+                }
+                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                    composeTestRule.onAllNodesWithTagCompat("slot_section_custom")
+                }
+
+                composeTestRule.onNodeWithTag("slot_filter_row").performScrollTo()
+                composeTestRule.waitForIdle()
+                composeTestRule.onNodeWithTag("slot_filter_chip_custom").performScrollTo()
+                composeTestRule.waitForIdle()
+                composeTestRule.onNodeWithTag("slot_filter_chip_custom").assertIsDisplayed().performClick()
+
+                composeTestRule.waitUntil(timeoutMillis = 3_000) {
+                    !composeTestRule.onAllNodesWithTagCompat("slot_section_morning")
+                }
+                composeTestRule.onNodeWithTag("slot_filter_chip_custom").assertIsSelected()
+                composeTestRule.onNodeWithTag("slot_section_custom").assertExists()
+                composeTestRule.onNodeWithTag("slot_section_morning").assertDoesNotExist()
+                composeTestRule.onNodeWithTag("history_dose_custom-test-custom-1").assertExists()
+                composeTestRule.onNodeWithTag("history_dose_custom-test-custom-2").assertExists()
+                // Custom group count badge reflects 2 doses: "(২)"
+                composeTestRule.onNodeWithText("(২)").assertExists()
+            } finally {
+                trackVm.viewModelScope.cancel()
+            }
         }
     }
 

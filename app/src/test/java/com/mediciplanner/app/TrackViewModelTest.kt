@@ -32,8 +32,18 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.UUID
 
@@ -48,10 +58,12 @@ class TrackViewModelTest {
     private lateinit var prescriptionRepository: PrescriptionRepository
     private lateinit var reminderRepository: ReminderRepository
     private lateinit var viewModel: TrackViewModel
+    private val createdViewModels = mutableListOf<ViewModel>()
 
     @Before
     fun setup() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
+        createdViewModels.clear()
         val context = ApplicationProvider.getApplicationContext<Context>()
         database = Room.inMemoryDatabaseBuilder(context, MediciDatabase::class.java)
             .allowMainThreadQueries()
@@ -62,10 +74,16 @@ class TrackViewModelTest {
         prescriptionRepository = PrescriptionRepository(prescriptionDao)
         reminderRepository = ReminderRepository(reminderDao)
         viewModel = TrackViewModel(prescriptionRepository, reminderRepository)
+        createdViewModels.add(viewModel)
     }
 
     @After
-    fun tearDown() {
+    fun tearDown() = kotlinx.coroutines.runBlocking {
+        createdViewModels.forEach { vm ->
+            vm.viewModelScope.cancel()
+            vm.viewModelScope.coroutineContext[Job]?.join()
+        }
+        createdViewModels.clear()
         Dispatchers.resetMain()
         database.close()
     }
@@ -242,5 +260,260 @@ class TrackViewModelTest {
         assertEquals(0, futureState.missedCount)
         assertEquals(ReminderStatus.PENDING, futureState.trackedDoses.first().status)
         assertEquals("নাপা এক্সট্রা", futureState.trackedDoses.first().medicine.name)
+    }
+
+    @Test
+    fun resolvedStatus_neverBecomesMissedWithoutDbRow_onTodayPastAndFuture() = runTest {
+        val fixedToday = LocalDate.of(2026, 12, 10)
+        // Late at night: well past 08:00 + 30 min, yet no DB MISSED row exists
+        val fixedNow = LocalDateTime.of(fixedToday, LocalTime.of(23, 30))
+        val pastPrescDate = fixedToday.minusDays(5)
+        val pastPrescIso = pastPrescDate.format(DateTimeFormatter.ISO_LOCAL_DATE)
+        val prescId = UUID.randomUUID().toString()
+        val medId = UUID.randomUUID().toString()
+        val schedId = UUID.randomUUID().toString()
+
+        prescriptionDao.insertPrescription(
+            PrescriptionEntity(
+                id = prescId,
+                date = pastPrescIso,
+                doctorName = "ডা. রহমান",
+                createdAt = "${pastPrescIso}T08:00:00"
+            )
+        )
+        prescriptionDao.insertMedicine(
+            MedicineEntity(
+                id = medId,
+                prescriptionId = prescId,
+                name = "অ্যামোক্সিসিলিন",
+                type = MedicineType.CAPSULE,
+                strength = 500.0,
+                strengthUnit = "mg",
+                durationDays = 14,
+                foodRule = FoodRule.AFTER,
+                createdAt = "${pastPrescIso}T08:00:00"
+            )
+        )
+        prescriptionDao.insertDoseSchedule(
+            DoseScheduleEntity(
+                id = schedId,
+                medicineId = medId,
+                slot = DoseSlot.MORNING,
+                time = "08:00",
+                doseAmount = 1.0,
+                doseUnit = "টি"
+            )
+        )
+
+        val vm = TrackViewModel(
+            prescriptionRepository = prescriptionRepository,
+            reminderRepository = reminderRepository,
+            nowProvider = { fixedNow }
+        ).also { createdViewModels.add(it) }
+
+        // Today (without DB MISSED row) -> PENDING, missedCount = 0
+        val todayState = vm.uiState.first {
+            !it.isLoading && it.selectedDate == fixedToday && it.trackedDoses.size == 1
+        }
+        assertEquals(ReminderStatus.PENDING, todayState.trackedDoses.first().status)
+        assertEquals(0, todayState.missedCount)
+        assertTrue(todayState.missedDoseItemsGroupedBySlot.isEmpty())
+
+        // Past date (without DB MISSED row) -> PENDING, missedCount = 0
+        val pastTarget = fixedToday.minusDays(2)
+        vm.selectDate(pastTarget)
+        val pastState = vm.uiState.first {
+            !it.isLoading && it.selectedDate == pastTarget && it.trackedDoses.size == 1
+        }
+        assertEquals(ReminderStatus.PENDING, pastState.trackedDoses.first().status)
+        assertEquals(0, pastState.missedCount)
+
+        // Future date -> PENDING, missedCount = 0
+        val futureTarget = fixedToday.plusDays(2)
+        vm.selectDate(futureTarget)
+        val futureState = vm.uiState.first {
+            !it.isLoading && it.selectedDate == futureTarget && it.trackedDoses.size == 1
+        }
+        assertEquals(ReminderStatus.PENDING, futureState.trackedDoses.first().status)
+        assertEquals(0, futureState.missedCount)
+    }
+
+    @Test
+    fun nullDurationDays_isTreatedAsOngoingWithNo30DayCutoff() = runTest {
+        val fixedToday = LocalDate.of(2026, 12, 10)
+        val oldPrescDate = fixedToday.minusDays(45)
+        val oldPrescIso = oldPrescDate.format(DateTimeFormatter.ISO_LOCAL_DATE)
+        val prescId = UUID.randomUUID().toString()
+        val ongoingMedId = UUID.randomUUID().toString()
+        val finiteMedId = UUID.randomUUID().toString()
+
+        prescriptionDao.insertPrescription(
+            PrescriptionEntity(
+                id = prescId,
+                date = oldPrescIso,
+                doctorName = "ডা. নাসরিন",
+                createdAt = "${oldPrescIso}T09:00:00"
+            )
+        )
+        prescriptionDao.insertMedicine(
+            MedicineEntity(
+                id = ongoingMedId,
+                prescriptionId = prescId,
+                name = "মেটফরমিন",
+                type = MedicineType.TABLET,
+                strength = 500.0,
+                strengthUnit = "mg",
+                durationDays = null,
+                foodRule = FoodRule.AFTER,
+                createdAt = "${oldPrescIso}T09:00:00"
+            )
+        )
+        prescriptionDao.insertMedicine(
+            MedicineEntity(
+                id = finiteMedId,
+                prescriptionId = prescId,
+                name = "এজিথ্রোমাইসিন",
+                type = MedicineType.TABLET,
+                strength = 500.0,
+                strengthUnit = "mg",
+                durationDays = 30,
+                foodRule = FoodRule.AFTER,
+                createdAt = "${oldPrescIso}T09:00:00"
+            )
+        )
+        prescriptionDao.insertDoseSchedule(
+            DoseScheduleEntity(
+                id = "ongoing-sched",
+                medicineId = ongoingMedId,
+                slot = DoseSlot.MORNING,
+                time = "08:00",
+                doseAmount = 1.0,
+                doseUnit = "টি"
+            )
+        )
+        prescriptionDao.insertDoseSchedule(
+            DoseScheduleEntity(
+                id = "finite-sched",
+                medicineId = finiteMedId,
+                slot = DoseSlot.MORNING,
+                time = "08:00",
+                doseAmount = 1.0,
+                doseUnit = "টি"
+            )
+        )
+
+        val vm = TrackViewModel(
+            prescriptionRepository = prescriptionRepository,
+            reminderRepository = reminderRepository,
+            nowProvider = { LocalDateTime.of(fixedToday, LocalTime.of(8, 0)) }
+        ).also { createdViewModels.add(it) }
+
+        val todayState = vm.uiState.first {
+            !it.isLoading && it.selectedDate == fixedToday && it.trackedDoses.isNotEmpty()
+        }
+        assertEquals(listOf("মেটফরমিন"), todayState.trackedDoses.map { it.medicine.name })
+
+        val futureDate = fixedToday.plusDays(4)
+        vm.selectDate(futureDate)
+        val futureState = vm.uiState.first {
+            !it.isLoading && it.selectedDate == futureDate && it.trackedDoses.isNotEmpty()
+        }
+        assertEquals(listOf("মেটফরমিন"), futureState.trackedDoses.map { it.medicine.name })
+    }
+
+    @Test
+    fun nonHHmmTimeFormats_parseSameAsHomeForSlotEnableSortingAndMarkAsTaken() = kotlinx.coroutines.runBlocking {
+        val fixedToday = LocalDate.of(2026, 12, 10)
+        val todayIso = fixedToday.format(DateTimeFormatter.ISO_LOCAL_DATE)
+        val prescId = UUID.randomUUID().toString()
+        val medId = UUID.randomUUID().toString()
+
+        prescriptionDao.insertPrescription(
+            PrescriptionEntity(
+                id = prescId,
+                date = todayIso,
+                doctorName = "ডা. ফাহিম",
+                createdAt = "${todayIso}T07:00:00"
+            )
+        )
+        prescriptionDao.insertMedicine(
+            MedicineEntity(
+                id = medId,
+                prescriptionId = prescId,
+                name = "লসারটান",
+                type = MedicineType.TABLET,
+                strength = 50.0,
+                strengthUnit = "mg",
+                durationDays = 10,
+                foodRule = FoodRule.AFTER,
+                createdAt = "${todayIso}T07:00:00"
+            )
+        )
+        // Non-HH:mm formats: 12-hour AM/PM and HH:mm:ss
+        prescriptionDao.insertDoseSchedule(
+            DoseScheduleEntity(
+                id = "sched-seconds",
+                medicineId = medId,
+                slot = DoseSlot.CUSTOM,
+                time = "19:30:00",
+                doseAmount = 1.0,
+                doseUnit = "টি"
+            )
+        )
+        prescriptionDao.insertDoseSchedule(
+            DoseScheduleEntity(
+                id = "sched-pm",
+                medicineId = medId,
+                slot = DoseSlot.CUSTOM,
+                time = "02:30 PM",
+                doseAmount = 1.0,
+                doseUnit = "টি"
+            )
+        )
+        prescriptionDao.insertDoseSchedule(
+            DoseScheduleEntity(
+                id = "sched-am",
+                medicineId = medId,
+                slot = DoseSlot.MORNING,
+                time = "08:00 AM",
+                doseAmount = 1.0,
+                doseUnit = "টি"
+            )
+        )
+
+        // At 14:00 (2:00 PM):
+        // - MORNING ("08:00 AM"): disabled (outside 05:30-11:00)
+        // - CUSTOM ("02:30 PM"): enabled (from 14:00 = 14:30 - 30 min)
+        // - CUSTOM ("19:30:00"): disabled (before 19:00)
+        val vm = TrackViewModel(
+            prescriptionRepository = prescriptionRepository,
+            reminderRepository = reminderRepository,
+            nowProvider = { LocalDateTime.of(fixedToday, LocalTime.of(14, 0)) }
+        ).also { createdViewModels.add(it) }
+
+        val state = withTimeout(5000) {
+            vm.uiState.first { !it.isLoading && it.trackedDoses.size == 3 }
+        }
+
+        // Sorted chronologically: 08:00 AM -> 02:30 PM -> 19:30:00
+        assertEquals(
+            listOf("sched-am", "sched-pm", "sched-seconds"),
+            state.trackedDoses.map { it.schedule.id }
+        )
+
+        val byId = state.trackedDoses.associateBy { it.schedule.id }
+        assertFalse(byId.getValue("sched-am").isSlotActive)
+        assertTrue(byId.getValue("sched-pm").isSlotActive)
+        assertFalse(byId.getValue("sched-seconds").isSlotActive)
+
+        // Marking "02:30 PM" as taken produces valid ISO scheduledAt (2026-12-10T14:30:00), not malformed "...T02:30 PM:00"
+        val pmDose = byId.getValue("sched-pm")
+        vm.markAsTaken(pmDose)
+        val savedPmReminder = withTimeout(5000) {
+            reminderDao.getAllReminders().first { list ->
+                list.any { it.doseScheduleId == "sched-pm" && it.status == ReminderStatus.TAKEN }
+            }.first { it.doseScheduleId == "sched-pm" }
+        }
+        assertEquals("${todayIso}T14:30:00", savedPmReminder.scheduledAt)
     }
 }

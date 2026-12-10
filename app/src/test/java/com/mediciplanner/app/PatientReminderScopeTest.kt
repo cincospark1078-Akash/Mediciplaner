@@ -289,6 +289,18 @@ class PatientReminderScopeTest {
         val targetDate = LocalDate.now().minusDays(2)
         val targetDateIso = targetDate.format(DateTimeFormatter.ISO_LOCAL_DATE)
         val secondScheduleId = seedPrescription(secondPatientId, "সেকলো", targetDate)
+        val expectedReminderId = ReminderIdGenerator.generate(secondScheduleId, targetDateIso)
+
+        // Track now relies strictly on persisted DB MISSED reminders (no auto-computed MISSED)
+        reminderDao.insertReminder(
+            ReminderEntity(
+                id = expectedReminderId,
+                doseScheduleId = secondScheduleId,
+                scheduledAt = "${targetDateIso}T08:00:00",
+                status = ReminderStatus.MISSED,
+                patientId = secondPatientId
+            )
+        )
 
         val trackViewModel = TrackViewModel(
             prescriptionRepository = prescriptionRepository,
@@ -298,13 +310,12 @@ class PatientReminderScopeTest {
         )
         trackViewModel.selectDate(targetDate)
 
-        val state = trackViewModel.uiState.first { ui ->
-            !ui.isLoading && ui.selectedDate == targetDate && ui.missedCount == 1
+        val state = withTimeout(5000) {
+            trackViewModel.uiState.first { ui ->
+                !ui.isLoading && ui.selectedDate == targetDate && ui.missedCount == 1
+            }
         }
-        assertNull(state.trackedDoses.first().reminderId)
-
-        val expectedReminderId = ReminderIdGenerator.generate(secondScheduleId, targetDateIso)
-        assertNull(reminderDao.getReminderById(expectedReminderId))
+        assertEquals(expectedReminderId, state.trackedDoses.first().reminderId)
 
         trackViewModel.markAllMissedAsTaken()
 
@@ -315,6 +326,7 @@ class PatientReminderScopeTest {
         }
         val savedReminder = reminderDao.getReminderById(expectedReminderId)
         assertNotNull(savedReminder)
+        assertEquals(ReminderStatus.TAKEN, savedReminder?.status)
         assertEquals(secondPatientId, savedReminder?.patientId)
         assertNotEquals(firstPatientId, savedReminder?.patientId)
     }

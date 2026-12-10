@@ -615,6 +615,7 @@
 
     <!-- Slot Activation Window -->
     <string name="slot_not_time_yet">সময় হয়নি</string>
+    <string name="track_future_date_disabled">তারিখ এখনো আসেনি</string>
 
     <!-- Follow-up Draft Section -->
     <string name="followup_draft_card_title">আপনার একটি অসম্পূর্ণ ড্রাফট আছে</string>

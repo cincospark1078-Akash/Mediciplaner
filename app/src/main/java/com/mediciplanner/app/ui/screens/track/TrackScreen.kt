@@ -96,6 +96,7 @@ import com.mediciplanner.app.ui.screens.patient.ActivePatientLabel
 import com.mediciplanner.app.ui.screens.prescription.getDoseSlotResId
 import com.mediciplanner.app.ui.screens.prescription.getFoodRuleResId
 import com.mediciplanner.app.ui.screens.prescription.getMedicineTypeResId
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -167,7 +168,15 @@ fun TrackScreen(
 
     var showMissedSheet by remember { mutableStateOf(false) }
     var pendingUndoDose by remember { mutableStateOf<TrackDoseItem?>(null) }
-    val isSelectedDateToday = selectedDate == LocalDate.now()
+    val isSelectedDateToday = selectedDate == uiState.todayDate
+    val isFutureDate = uiState.isFutureDate
+
+    LaunchedEffect(trackViewModel) {
+        while (true) {
+            delay(15_000L)
+            trackViewModel.refreshTime()
+        }
+    }
 
     val backgroundGradient = Brush.verticalGradient(
         colors = listOf(
@@ -219,6 +228,7 @@ fun TrackScreen(
         DateStrip(
             dates = uiState.dateStripDates,
             selectedDate = selectedDate,
+            today = uiState.todayDate,
             onSelectDate = { trackViewModel.selectDate(it) },
             modifier = Modifier.fillMaxWidth()
         )
@@ -544,6 +554,7 @@ fun TrackScreen(
                         doses = dosesInSlot,
                         is24Hour = uiState.is24Hour,
                         canUndo = isSelectedDateToday,
+                        isFutureDate = isFutureDate,
                         onMarkTaken = { trackViewModel.markAsTaken(it) },
                         onUndoTaken = { pendingUndoDose = it }
                     )
@@ -560,6 +571,7 @@ fun TrackScreen(
         MissedDosesBottomSheet(
             missedGrouped = uiState.missedDoseItemsGroupedBySlot,
             is24Hour = uiState.is24Hour,
+            isFutureDate = isFutureDate,
             onDismiss = { showMissedSheet = false },
             onMarkTaken = { trackViewModel.markAsTaken(it) },
             onMarkAllTaken = {
@@ -644,10 +656,10 @@ fun TrackScreen(
 private fun DateStrip(
     dates: List<LocalDate>,
     selectedDate: LocalDate,
+    today: LocalDate = LocalDate.now(),
     onSelectDate: (LocalDate) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val today = remember { LocalDate.now() }
     val listState = rememberLazyListState()
 
     // Scroll so today is comfortably visible with past dates on the left and future dates on the right
@@ -875,6 +887,7 @@ private fun SlotGroupSection(
     doses: List<TrackDoseItem>,
     is24Hour: Boolean = false,
     canUndo: Boolean = false,
+    isFutureDate: Boolean = false,
     onMarkTaken: (TrackDoseItem) -> Unit,
     onUndoTaken: (TrackDoseItem) -> Unit = {},
     modifier: Modifier = Modifier
@@ -925,6 +938,7 @@ private fun SlotGroupSection(
                     doseItem = doseItem,
                     is24Hour = is24Hour,
                     canUndo = canUndo,
+                    isFutureDate = isFutureDate,
                     onMarkTaken = { onMarkTaken(doseItem) },
                     onUndoTaken = { onUndoTaken(doseItem) }
                 )
@@ -938,6 +952,7 @@ private fun MedicineCard(
     doseItem: TrackDoseItem,
     is24Hour: Boolean = false,
     canUndo: Boolean = false,
+    isFutureDate: Boolean = false,
     onMarkTaken: () -> Unit,
     onUndoTaken: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -946,6 +961,7 @@ private fun MedicineCard(
         doseItem = doseItem,
         is24Hour = is24Hour,
         canUndo = canUndo,
+        isFutureDate = isFutureDate,
         onMarkTaken = onMarkTaken,
         onUndoTaken = onUndoTaken,
         modifier = modifier
@@ -955,14 +971,15 @@ private fun MedicineCard(
 /**
  * 4. Taken History Item Card:
  * - Taken State: Mint Green Checkmark and the time it was taken
- * - Pending State: Grey clock icon and "অপেক্ষমাণ"
- * - Missed State: Amber alert icon and "মিস হয়েছে"
+ * - Pending State: Grey clock icon and slot/future-date gated mark-taken action
+ * - Missed State: Amber alert icon and "গ্রহণ করেছি" action
  */
 @Composable
 private fun HistoryDoseCard(
     doseItem: TrackDoseItem,
     is24Hour: Boolean = false,
     canUndo: Boolean = false,
+    isFutureDate: Boolean = false,
     onMarkTaken: () -> Unit,
     onUndoTaken: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -1056,6 +1073,26 @@ private fun HistoryDoseCard(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+
+                if (isPending && isFutureDate) {
+                    Text(
+                        text = stringResource(R.string.track_future_date_disabled),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MediciTheme.colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.testTag("track_future_date_disabled_${doseItem.schedule.id}")
+                    )
+                } else if (isPending && !doseItem.isSlotActive) {
+                    Text(
+                        text = stringResource(R.string.slot_not_time_yet),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MediciTheme.colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.testTag("track_not_time_yet_${doseItem.schedule.id}")
+                    )
+                }
             }
 
             // Right Status Badge or Action Button
@@ -1126,9 +1163,12 @@ private fun HistoryDoseCard(
                     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
                     OutlinedButton(
                         onClick = {
-                            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                            onMarkTaken()
+                            if (!isFutureDate) {
+                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                onMarkTaken()
+                            }
                         },
+                        enabled = !isFutureDate,
                         colors = ButtonDefaults.outlinedButtonColors(
                             contentColor = softAmber
                         ),
@@ -1151,19 +1191,28 @@ private fun HistoryDoseCard(
                 else -> {
                     // Pending state
                     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+                    val canMarkPending = !isFutureDate && doseItem.isSlotActive
                     IconButton(
                         onClick = {
-                            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                            onMarkTaken()
+                            if (canMarkPending) {
+                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                onMarkTaken()
+                            }
                         },
+                        enabled = canMarkPending,
                         modifier = Modifier
                             .size(48.dp)
+                            .testTag("track_mark_taken_${doseItem.schedule.id}")
                     ) {
                         Box(
                             modifier = Modifier
                                 .size(36.dp)
                                 .background(
-                                    color = MediciTheme.colors.primaryContainer,
+                                    color = if (canMarkPending) {
+                                        MediciTheme.colors.primaryContainer
+                                    } else {
+                                        MediciTheme.colors.textSecondary.copy(alpha = 0.14f)
+                                    },
                                     shape = CircleShape
                                 ),
                             contentAlignment = Alignment.Center
@@ -1171,7 +1220,11 @@ private fun HistoryDoseCard(
                             Icon(
                                 imageVector = Icons.Default.Check,
                                 contentDescription = stringResource(R.string.action_mark_taken),
-                                tint = MediciTheme.colors.primary,
+                                tint = if (canMarkPending) {
+                                    MediciTheme.colors.primary
+                                } else {
+                                    MediciTheme.colors.textSecondary.copy(alpha = 0.55f)
+                                },
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -1194,6 +1247,7 @@ private fun HistoryDoseCard(
 private fun MissedDosesBottomSheet(
     missedGrouped: Map<String, List<TrackDoseItem>>,
     is24Hour: Boolean = false,
+    isFutureDate: Boolean = false,
     onDismiss: () -> Unit,
     onMarkTaken: (TrackDoseItem) -> Unit,
     onMarkAllTaken: () -> Unit
@@ -1311,6 +1365,7 @@ private fun MissedDosesBottomSheet(
                                 MissedItemRow(
                                     item = item,
                                     is24Hour = is24Hour,
+                                    enabled = !isFutureDate,
                                     onTakeNow = { onMarkTaken(item) }
                                 )
                             }
@@ -1320,6 +1375,7 @@ private fun MissedDosesBottomSheet(
                     // Bottom "সবগুলো গ্রহণ সম্পন্ন" (Take All) button
                     com.mediciplanner.app.ui.components.BouncingButton(
                         onClick = onMarkAllTaken,
+                        enabled = !isFutureDate,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MediciTheme.colors.success,
                             contentColor = MediciTheme.colors.onPrimary
@@ -1358,6 +1414,7 @@ private fun MissedDosesBottomSheet(
 private fun MissedItemRow(
     item: TrackDoseItem,
     is24Hour: Boolean = false,
+    enabled: Boolean = true,
     onTakeNow: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -1431,9 +1488,12 @@ private fun MissedItemRow(
             val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
             OutlinedButton(
                 onClick = {
-                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                    onTakeNow()
+                    if (enabled) {
+                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                        onTakeNow()
+                    }
                 },
+                enabled = enabled,
                 colors = ButtonDefaults.outlinedButtonColors(
                     contentColor = amberColor
                 ),

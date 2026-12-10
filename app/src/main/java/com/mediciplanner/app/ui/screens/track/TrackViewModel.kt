@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.mediciplanner.app.R
+import com.mediciplanner.app.core.util.SlotActivationHelper
+import com.mediciplanner.app.core.util.isSlotEnabled
 import com.mediciplanner.app.data.local.entity.DoseScheduleEntity
 import com.mediciplanner.app.data.local.entity.DoseSlot
 import com.mediciplanner.app.data.local.entity.FoodRule
@@ -50,11 +52,13 @@ data class TrackDoseItem(
     val status: ReminderStatus,
     val scheduledTime: String,
     val takenAt: String? = null,
-    val patientId: Long? = null
+    val patientId: Long? = null,
+    val isSlotActive: Boolean = true
 )
 
 data class TrackUiState(
     val selectedDate: LocalDate = LocalDate.now(),
+    val todayDate: LocalDate = LocalDate.now(),
     val dateStripDates: List<LocalDate> = buildDateStripDates(LocalDate.now()),
     val missedCount: Int = 0,
     val missedMedicinesGroupedBySlot: Map<String, List<MedicineEntity>> = emptyMap(),
@@ -72,6 +76,7 @@ data class TrackUiState(
     val selectedFoodRules: Set<FoodRule> = emptySet(),
     val nameQuery: String = ""
 ) {
+    val isFutureDate: Boolean get() = selectedDate.isAfter(todayDate)
     val is24Hour: Boolean get() = timeFormat == ThemePreferences.TIME_FORMAT_24H
     val hasActiveFilters: Boolean
         get() = selectedSlot != null ||
@@ -126,11 +131,18 @@ class TrackViewModel(
     private val reminderRepository: ReminderRepository,
     private val reminderScheduler: ReminderScheduler? = null,
     private val themePreferences: ThemePreferences? = null,
-    private val activePatientRepository: ActivePatientRepository? = null
+    private val activePatientRepository: ActivePatientRepository? = null,
+    private val nowProvider: () -> LocalDateTime = { LocalDateTime.now() }
 ) : ViewModel() {
 
-    private val _selectedDate = MutableStateFlow(LocalDate.now())
+    private val _selectedDate = MutableStateFlow(nowProvider().toLocalDate())
     val selectedDate: StateFlow<LocalDate> = _selectedDate
+
+    private val _clockTick = MutableStateFlow(0L)
+
+    fun refreshTime() {
+        _clockTick.update { it + 1 }
+    }
 
     private val _selectedSlot = MutableStateFlow<DoseSlot?>(null)
     val selectedSlot: StateFlow<DoseSlot?> = _selectedSlot
@@ -172,38 +184,49 @@ class TrackViewModel(
     }
 
     val uiState: StateFlow<TrackUiState> = combine(
-        _selectedDate,
+        combine(_selectedDate, _clockTick) { date, _ -> date },
         scopedPrescriptionsWithMedicines,
         reminderRepository.allReminders,
         themePreferences?.timeFormatFlow ?: flowOf(ThemePreferences.TIME_FORMAT_12H),
         filterStateFlow
     ) { date, prescriptions, allReminders, timeFormat, filterState ->
         val dateIso = date.format(DateTimeFormatter.ISO_LOCAL_DATE)
-        val today = LocalDate.now()
-        val now = LocalDateTime.now()
+        val now = nowProvider()
+        val today = now.toLocalDate()
         val dateStripDates = buildDateStripDates(today)
 
         // Find medicines active on selected date
         val activeDoseItems = mutableListOf<TrackDoseItem>()
 
         for (prescWithMeds in prescriptions) {
+            val dateStr = prescWithMeds.prescription.date.ifBlank { prescWithMeds.prescription.createdAt }
             val prescDate = try {
-                LocalDate.parse(prescWithMeds.prescription.date.take(10))
+                if (dateStr.length >= 10) {
+                    LocalDate.parse(dateStr.substring(0, 10))
+                } else {
+                    date
+                }
             } catch (e: Exception) {
                 date
             }
 
             for (medWithSched in prescWithMeds.medicines) {
                 val med = medWithSched.medicine
-                val durationDays = med.durationDays?.toLong() ?: 30L
-                val endDate = prescDate.plusDays(durationDays)
+                val duration = med.durationDays
 
                 val daysBetween = java.time.temporal.ChronoUnit.DAYS.between(prescDate, date)
                 val interval = maxOf(1, med.intervalDays)
                 val isIntervalDay = daysBetween >= 0 && (daysBetween % interval == 0L)
 
-                // Check if selected date falls within prescription duration and matches interval
-                if (!date.isBefore(prescDate) && !date.isAfter(endDate) && isIntervalDay) {
+                // Check if selected date falls within prescription duration (null/<=0 = ongoing) and matches interval
+                val isActiveOnDate = if (duration == null || duration <= 0) {
+                    !date.isBefore(prescDate) && isIntervalDay
+                } else {
+                    val endDate = prescDate.plusDays(duration.toLong())
+                    !date.isBefore(prescDate) && !date.isAfter(endDate) && isIntervalDay
+                }
+
+                if (isActiveOnDate) {
                     for (schedWithRem in medWithSched.doseSchedules) {
                         val sched = schedWithRem.doseSchedule
 
@@ -212,25 +235,20 @@ class TrackViewModel(
                             rem.doseScheduleId == sched.id && rem.scheduledAt.startsWith(dateIso)
                         }
 
-                        val isPastBy30Minutes = try {
-                            if (date.isBefore(today)) {
-                                true
-                            } else if (date == today) {
-                                val schedDateTime = LocalDateTime.parse("${dateIso}T${sched.time}:00")
-                                // Dose is missed if its scheduled time has passed by more than 30 minutes
-                                now.isAfter(schedDateTime.plusMinutes(30))
-                            } else {
-                                false
-                            }
-                        } catch (e: Exception) {
-                            date.isBefore(today)
-                        }
-
                         val resolvedStatus = when {
                             matchingReminder?.status == ReminderStatus.TAKEN -> ReminderStatus.TAKEN
                             matchingReminder?.status == ReminderStatus.MISSED -> ReminderStatus.MISSED
-                            isPastBy30Minutes -> ReminderStatus.MISSED
                             else -> ReminderStatus.PENDING
+                        }
+
+                        val isSlotActive = when {
+                            date.isBefore(today) -> true
+                            date.isAfter(today) -> false
+                            else -> isSlotEnabled(
+                                now = now.toLocalTime(),
+                                slot = sched.slot,
+                                customStartTime = SlotActivationHelper.parseScheduledTime(sched.time)
+                            )
                         }
 
                         activeDoseItems.add(
@@ -241,7 +259,8 @@ class TrackViewModel(
                                 status = resolvedStatus,
                                 scheduledTime = sched.time,
                                 takenAt = matchingReminder?.takenAt,
-                                patientId = prescWithMeds.prescription.patientId
+                                patientId = prescWithMeds.prescription.patientId,
+                                isSlotActive = isSlotActive
                             )
                         )
                     }
@@ -249,8 +268,13 @@ class TrackViewModel(
             }
         }
 
-        // Sort dose items by scheduled time
-        activeDoseItems.sortBy { it.scheduledTime }
+        // Sort dose items by parsed scheduled time (fallback to raw string)
+        activeDoseItems.sortWith(
+            compareBy<TrackDoseItem>(
+                { SlotActivationHelper.parseScheduledTime(it.scheduledTime) ?: LocalTime.MAX },
+                { it.scheduledTime }
+            )
+        )
 
         val completed = activeDoseItems.count { it.status == ReminderStatus.TAKEN }
         val missedItems = activeDoseItems.filter { it.status == ReminderStatus.MISSED }
@@ -291,6 +315,7 @@ class TrackViewModel(
 
         TrackUiState(
             selectedDate = date,
+            todayDate = today,
             dateStripDates = dateStripDates,
             missedCount = missedCount,
             missedMedicinesGroupedBySlot = missedMedsGrouped,
@@ -345,12 +370,26 @@ class TrackViewModel(
         _nameQuery.value = ""
     }
 
+    private fun buildScheduledAt(date: LocalDate, rawTime: String): String {
+        val dateIso = date.format(DateTimeFormatter.ISO_LOCAL_DATE)
+        val parsedTime = SlotActivationHelper.parseScheduledTime(rawTime)
+        return if (parsedTime != null) {
+            LocalDateTime.of(date, parsedTime).format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+        } else {
+            "${dateIso}T${rawTime}:00"
+        }
+    }
+
     fun markAsTaken(doseItem: TrackDoseItem) {
         viewModelScope.launch {
+            val now = nowProvider()
+            val selected = _selectedDate.value
+            if (selected.isAfter(now.toLocalDate())) return@launch
+
             val wasAlreadyTaken = doseItem.status == ReminderStatus.TAKEN
             val wasMissed = doseItem.status == ReminderStatus.MISSED
-            val dateIso = _selectedDate.value.format(DateTimeFormatter.ISO_LOCAL_DATE)
-            val nowIso = LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+            val dateIso = selected.format(DateTimeFormatter.ISO_LOCAL_DATE)
+            val nowIso = now.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
 
             val resolvedReminderId = if (doseItem.reminderId != null) {
                 reminderRepository.markAsTaken(doseItem.reminderId, nowIso)
@@ -359,7 +398,7 @@ class TrackViewModel(
                 val reminder = reminderRepository.createDeterministicReminder(
                     doseScheduleId = doseItem.schedule.id,
                     scheduledDate = dateIso,
-                    scheduledAt = "$dateIso ${doseItem.schedule.time}:00",
+                    scheduledAt = buildScheduledAt(selected, doseItem.schedule.time),
                     status = ReminderStatus.TAKEN,
                     patientId = doseItem.patientId
                 )
@@ -422,7 +461,8 @@ class TrackViewModel(
     }
 
     fun undoTaken(doseItem: TrackDoseItem) {
-        val today = LocalDate.now()
+        val now = nowProvider()
+        val today = now.toLocalDate()
         if (_selectedDate.value != today) return
         if (doseItem.status != ReminderStatus.TAKEN) return
         val reminderId = doseItem.reminderId ?: return
@@ -454,14 +494,13 @@ class TrackViewModel(
                     else -> LocalDateTime.parse(normalizedScheduledAt, DateTimeFormatter.ISO_LOCAL_DATE_TIME)
                 }
             } catch (_: Exception) {
-                try {
-                    LocalDateTime.parse("${todayIso}T${doseItem.schedule.time}:00")
-                } catch (_: Exception) {
-                    null
-                }
+                SlotActivationHelper.parseScheduledTime(reminder.scheduledAt)
+                    ?.let { LocalDateTime.of(today, it) }
+                    ?: SlotActivationHelper.parseScheduledTime(doseItem.schedule.time)
+                        ?.let { LocalDateTime.of(today, it) }
             }
 
-            if (scheduledDateTime != null && scheduledDateTime.isAfter(LocalDateTime.now())) {
+            if (scheduledDateTime != null && scheduledDateTime.isAfter(now)) {
                 val updatedReminder = reminder.copy(
                     status = ReminderStatus.PENDING,
                     takenAt = null
@@ -475,10 +514,12 @@ class TrackViewModel(
 
     fun markAllMissedAsTaken() {
         viewModelScope.launch {
+            val now = nowProvider()
             val currentState = uiState.value
+            if (currentState.selectedDate.isAfter(now.toLocalDate())) return@launch
             val missedItems = currentState.trackedDoses.filter { it.status == ReminderStatus.MISSED }
             val dateIso = currentState.selectedDate.format(DateTimeFormatter.ISO_LOCAL_DATE)
-            val nowIso = LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+            val nowIso = now.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
             var anyStockOut = false
 
             for (doseItem in missedItems) {
@@ -489,7 +530,7 @@ class TrackViewModel(
                     val reminder = reminderRepository.createDeterministicReminder(
                         doseScheduleId = doseItem.schedule.id,
                         scheduledDate = dateIso,
-                        scheduledAt = "$dateIso ${doseItem.schedule.time}:00",
+                        scheduledAt = buildScheduledAt(currentState.selectedDate, doseItem.schedule.time),
                         status = ReminderStatus.TAKEN,
                         patientId = doseItem.patientId
                     )
