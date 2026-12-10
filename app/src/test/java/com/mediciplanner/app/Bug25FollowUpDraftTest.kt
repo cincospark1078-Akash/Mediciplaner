@@ -3,7 +3,8 @@ package com.mediciplanner.app
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -27,7 +28,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -38,6 +39,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.RuleChain
+import org.junit.rules.TestWatcher
+import org.junit.runner.Description
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -47,8 +51,23 @@ import org.robolectric.annotation.Config
 @Config(sdk = [36], qualifiers = "w411dp-h891dp")
 class Bug25FollowUpDraftTest {
 
+    private val mainDispatcher = StandardTestDispatcher()
+    private val mainDispatcherRule = object : TestWatcher() {
+        override fun starting(description: Description) {
+            Dispatchers.setMain(mainDispatcher)
+        }
+
+        override fun finished(description: Description) {
+            Dispatchers.resetMain()
+        }
+    }
+
+    val composeTestRule = createComposeRule(mainDispatcher)
+
     @get:Rule
-    val composeTestRule = createComposeRule()
+    val ruleChain: RuleChain = RuleChain
+        .outerRule(mainDispatcherRule)
+        .around(composeTestRule)
 
     private lateinit var database: MediciDatabase
     private lateinit var followUpRepository: FollowUpRepository
@@ -57,7 +76,6 @@ class Bug25FollowUpDraftTest {
 
     @Before
     fun setup() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
         createdViewModels.clear()
         val context = ApplicationProvider.getApplicationContext<Context>()
         database = Room.inMemoryDatabaseBuilder(context, MediciDatabase::class.java)
@@ -71,7 +89,6 @@ class Bug25FollowUpDraftTest {
     fun tearDown() {
         createdViewModels.forEach { it.viewModelScope.cancel() }
         createdViewModels.clear()
-        Dispatchers.resetMain()
         database.close()
     }
 
@@ -189,6 +206,13 @@ class Bug25FollowUpDraftTest {
             MediciTheme {
                 FollowupScreen(followUpViewModel = vm)
             }
+        }
+        composeTestRule.waitUntil(timeoutMillis = 5000) {
+            vm.uiState.value.hasDraft &&
+                !vm.uiState.value.isLoading &&
+                composeTestRule.onAllNodes(hasTestTag("followup_draft_card"))
+                    .fetchSemanticsNodes()
+                    .isNotEmpty()
         }
         composeTestRule.waitForIdle()
 
