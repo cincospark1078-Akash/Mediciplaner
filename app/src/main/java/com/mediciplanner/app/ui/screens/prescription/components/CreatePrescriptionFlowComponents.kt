@@ -16,6 +16,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,8 +28,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -66,6 +69,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -122,13 +126,23 @@ fun CreatePrescriptionUploadStep(
     onCreateManuallyClick: () -> Unit,
     onRetryUploadClick: () -> Unit,
     onDismiss: () -> Unit,
+    scrollToNotScannableTrigger: Long = 0L,
+    onNotScannableScrolled: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onDismiss)
 
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
+    val uploadListState = rememberLazyListState()
     var showAddPrescriptionSheet by remember { mutableStateOf(false) }
+
+    LaunchedEffect(scrollToNotScannableTrigger) {
+        if (scrollToNotScannableTrigger > 0L) {
+            uploadListState.animateScrollToItem(1)
+            onNotScannableScrolled()
+        }
+    }
 
     val scanPrescriptionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
@@ -372,16 +386,18 @@ fun CreatePrescriptionUploadStep(
             }
         }
 
-        Column(
+        LazyColumn(
+            state = uploadListState,
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
+                .testTag("create_prescription_upload_list"),
+            contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Existing Upload Prescription Card
-            Card(
+            item(key = "upload_prescription_card") {
+                // Existing Upload Prescription Card
+                Card(
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("upload_prescription_card"),
@@ -552,9 +568,11 @@ fun CreatePrescriptionUploadStep(
                     }
                 }
             }
+            }
 
-            // Always-available "Not scan-able" Card with Create Manually and Retry Upload buttons
-            Card(
+            item(key = "not_scannable_card") {
+                // Always-available "Not scan-able" Card with Create Manually and Retry Upload buttons
+                Card(
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("not_scannable_card"),
@@ -649,6 +667,7 @@ fun CreatePrescriptionUploadStep(
                         )
                     }
                 }
+            }
             }
         }
     }

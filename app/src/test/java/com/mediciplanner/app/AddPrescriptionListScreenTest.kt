@@ -2,8 +2,13 @@ package com.mediciplanner.app
 
 import android.app.AlarmManager
 import android.content.Context
+import android.net.Uri
 import android.os.Looper
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
@@ -15,9 +20,11 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.core.util.OcrHelper
 import com.mediciplanner.app.data.local.MediciDatabase
 import com.mediciplanner.app.data.local.dao.PrescriptionDao
 import com.mediciplanner.app.data.local.entity.DoseScheduleEntity
@@ -1073,5 +1080,139 @@ class AddPrescriptionListScreenTest {
         composeTestRule.onNodeWithTag("create_prescription_back_button").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("create_prescription_upload_screen").assertIsDisplayed()
+    }
+
+    @Test
+    fun blankOcrTextShowsToastAndScrollsNotScannableCardIntoView() {
+        val fakeOcrHelper = object : OcrHelper(context) {
+            override fun recognizeText(
+                imageUri: Uri,
+                onSuccess: (String) -> Unit,
+                onFailure: (Exception) -> Unit
+            ) {
+                onSuccess("   ")
+            }
+        }
+        val ocrViewModel = PrescriptionCarouselViewModel(
+            prescriptionRepository = prescriptionRepository,
+            reminderRepository = reminderRepository,
+            reminderScheduler = reminderScheduler,
+            ocrHelper = fakeOcrHelper
+        )
+
+        composeTestRule.setContent {
+            MediciTheme {
+                Box(modifier = Modifier.size(width = 411.dp, height = 260.dp)) {
+                    AddPrescriptionListScreen(
+                        viewModel = ocrViewModel,
+                        onDismiss = {}
+                    )
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        // On a short viewport, not_scannable_card starts below the fold
+        composeTestRule.onNodeWithTag("not_scannable_card").assertIsNotDisplayed()
+
+        // Trigger OCR yielding blank text
+        composeTestRule.runOnUiThread {
+            ocrViewModel.processOcrImage(Uri.parse("file:///tmp/blank_rx.jpg"))
+        }
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            ShadowLooper.idleMainLooper()
+            ocrViewModel.ocrNotScannableScrollEvent.value == 0L
+        }
+        composeTestRule.waitForIdle()
+
+        assertEquals("ছবিতে কোনো টেক্সট পাওয়া যায়নি", ShadowToast.getTextOfLatestToast())
+        assertFalse(ocrViewModel.showOcrReview.value)
+        composeTestRule.onNodeWithTag("not_scannable_card").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("create_manually_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("retry_upload_button").assertIsDisplayed()
+    }
+
+    @Test
+    fun mlKitExceptionShowsErrorAndScrollsNotScannableCardIntoView() {
+        val fakeOcrHelper = object : OcrHelper(context) {
+            override fun recognizeText(
+                imageUri: Uri,
+                onSuccess: (String) -> Unit,
+                onFailure: (Exception) -> Unit
+            ) {
+                onFailure(RuntimeException("ML Kit failed"))
+            }
+        }
+        val ocrViewModel = PrescriptionCarouselViewModel(
+            prescriptionRepository = prescriptionRepository,
+            reminderRepository = reminderRepository,
+            reminderScheduler = reminderScheduler,
+            ocrHelper = fakeOcrHelper
+        )
+
+        composeTestRule.setContent {
+            MediciTheme {
+                Box(modifier = Modifier.size(width = 411.dp, height = 260.dp)) {
+                    AddPrescriptionListScreen(
+                        viewModel = ocrViewModel,
+                        onDismiss = {}
+                    )
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("not_scannable_card").assertIsNotDisplayed()
+
+        composeTestRule.runOnUiThread {
+            ocrViewModel.processOcrImage(Uri.parse("file:///tmp/error_rx.jpg"))
+        }
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            ShadowLooper.idleMainLooper()
+            ocrViewModel.ocrNotScannableScrollEvent.value == 0L && ocrViewModel.errorMessage.value != null
+        }
+        composeTestRule.waitForIdle()
+
+        assertFalse(ocrViewModel.showOcrReview.value)
+        composeTestRule.onNodeWithTag("add_prescription_error_banner").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("not_scannable_card").assertIsDisplayed()
+    }
+
+    @Test
+    fun nonBlankUnparsedOcrTextStillOpensOcrReviewScreen() {
+        val fakeOcrHelper = object : OcrHelper(context) {
+            override fun recognizeText(
+                imageUri: Uri,
+                onSuccess: (String) -> Unit,
+                onFailure: (Exception) -> Unit
+            ) {
+                onSuccess("Chamber header without medicines")
+            }
+        }
+        val ocrViewModel = PrescriptionCarouselViewModel(
+            prescriptionRepository = prescriptionRepository,
+            reminderRepository = reminderRepository,
+            reminderScheduler = reminderScheduler,
+            ocrHelper = fakeOcrHelper
+        )
+
+        composeTestRule.setContent {
+            MediciTheme {
+                AddPrescriptionListScreen(
+                    viewModel = ocrViewModel,
+                    onDismiss = {}
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.runOnUiThread {
+            ocrViewModel.processOcrImage(Uri.parse("file:///tmp/header_only.jpg"))
+        }
+        composeTestRule.waitForIdle()
+
+        assertTrue(ocrViewModel.showOcrReview.value)
+        assertEquals(0L, ocrViewModel.ocrNotScannableScrollEvent.value)
+        composeTestRule.onNodeWithTag("ocr_review_empty_card").assertIsDisplayed()
     }
 }

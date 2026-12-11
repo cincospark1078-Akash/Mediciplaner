@@ -2,9 +2,14 @@ package com.mediciplanner.app.ui.screens.prescription
 
 import android.net.Uri
 import android.util.Log
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.CreationExtras
+import com.google.gson.Gson
+import com.google.gson.reflect.TypeToken
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.util.DoseAmountHelper
 import com.mediciplanner.app.core.util.OcrHelper
@@ -25,6 +30,8 @@ import com.mediciplanner.app.data.repository.PrescriptionRepository
 import com.mediciplanner.app.data.repository.ReminderRepository
 import com.mediciplanner.app.notification.ReminderScheduler
 import com.mediciplanner.app.ui.screens.prescription.components.parsePrescriptionDateToLocalDate
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -34,6 +41,8 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.SimpleDateFormat
@@ -311,14 +320,61 @@ fun hasPrescriptionChanged(
     return false
 }
 
+private class SavedMutableStateFlow<T>(
+    private val backing: MutableStateFlow<T>,
+    private val onPersist: (T) -> Unit
+) {
+    var value: T
+        get() = backing.value
+        set(newValue) {
+            synchronized(this) {
+                backing.value = newValue
+                onPersist(newValue)
+            }
+        }
+
+    fun update(transform: (T) -> T) {
+        synchronized(this) {
+            val newValue = transform(backing.value)
+            backing.value = newValue
+            onPersist(newValue)
+        }
+    }
+
+    fun restoreWithoutPersist(restored: T) {
+        synchronized(this) {
+            backing.value = restored
+        }
+    }
+
+    fun asStateFlow(): StateFlow<T> = backing.asStateFlow()
+}
+
 class PrescriptionCarouselViewModel(
     private val prescriptionRepository: PrescriptionRepository,
     private val reminderRepository: ReminderRepository? = null,
     private val reminderScheduler: ReminderScheduler? = null,
     private val themePreferences: ThemePreferences? = null,
     private val ocrHelper: OcrHelper? = null,
-    private val activePatientRepository: ActivePatientRepository? = null
+    private val activePatientRepository: ActivePatientRepository? = null,
+    private val savedStateHandle: SavedStateHandle = SavedStateHandle(),
+    private val filesDir: File? = null,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : ViewModel() {
+
+    companion object {
+        const val KEY_DRAFT_PRESCRIPTION = "draft_prescription_json"
+        const val KEY_DRAFT_MEDICINE = "draft_medicine_json"
+        const val KEY_SELECTED_MEDICINE_INDEX = "selected_medicine_index"
+        const val KEY_EXTRACTED_TEXT = "extracted_text"
+        const val KEY_PARSED_MEDICINES = "parsed_medicines_json"
+        const val KEY_REVIEW_MEDICINES = "review_medicines_json"
+        const val KEY_SHOW_OCR_REVIEW = "show_ocr_review"
+        const val KEY_PENDING_OCR_IMAGE_URI = "pending_ocr_image_uri"
+    }
+
+    private val gson = Gson()
+    private val parsedMedicineListType = object : TypeToken<List<ParsedMedicine>>() {}.type
 
     val timeFormat: StateFlow<String> = (themePreferences?.timeFormatFlow ?: flowOf(ThemePreferences.TIME_FORMAT_12H))
         .stateIn(
@@ -342,13 +398,29 @@ class PrescriptionCarouselViewModel(
     private val _initialPage = MutableStateFlow(0)
     val initialPage: StateFlow<Int> = _initialPage.asStateFlow()
 
-    private val _draftPrescription = MutableStateFlow(DraftPrescription())
+    private val _draftPrescription = SavedMutableStateFlow(
+        MutableStateFlow(DraftPrescription())
+    ) { draft ->
+        savedStateHandle[KEY_DRAFT_PRESCRIPTION] = gson.toJson(draft)
+    }
     val draftPrescription: StateFlow<DraftPrescription> = _draftPrescription.asStateFlow()
 
-    private val _draftMedicine = MutableStateFlow(DraftMedicine())
+    private val _draftMedicine = SavedMutableStateFlow(
+        MutableStateFlow(DraftMedicine())
+    ) { med ->
+        savedStateHandle[KEY_DRAFT_MEDICINE] = gson.toJson(med)
+    }
     val draftMedicine: StateFlow<DraftMedicine> = _draftMedicine.asStateFlow()
 
-    private val _selectedMedicineIndex = MutableStateFlow<Int?>(null)
+    private val _selectedMedicineIndex = SavedMutableStateFlow(
+        MutableStateFlow<Int?>(null)
+    ) { idx ->
+        if (idx == null) {
+            savedStateHandle.remove<Int>(KEY_SELECTED_MEDICINE_INDEX)
+        } else {
+            savedStateHandle[KEY_SELECTED_MEDICINE_INDEX] = idx
+        }
+    }
     val selectedMedicineIndex: StateFlow<Int?> = _selectedMedicineIndex.asStateFlow()
 
     private val _isSaving = MutableStateFlow(false)
@@ -369,26 +441,148 @@ class PrescriptionCarouselViewModel(
     private val _saveMode = MutableStateFlow(PrescriptionSaveType.SAVE_NEW)
     val saveMode: StateFlow<PrescriptionSaveType> = _saveMode.asStateFlow()
 
-    private val _pendingOcrImageUri = MutableStateFlow<Uri?>(null)
+    private val _pendingOcrImageUri = SavedMutableStateFlow(
+        MutableStateFlow<Uri?>(null)
+    ) { uri ->
+        if (uri == null) {
+            savedStateHandle.remove<String>(KEY_PENDING_OCR_IMAGE_URI)
+        } else {
+            savedStateHandle[KEY_PENDING_OCR_IMAGE_URI] = uri.toString()
+        }
+    }
     val pendingOcrImageUri: StateFlow<Uri?> = _pendingOcrImageUri.asStateFlow()
 
-    private val _extractedText = MutableStateFlow("")
+    private val _extractedText = SavedMutableStateFlow(
+        MutableStateFlow("")
+    ) { text ->
+        savedStateHandle[KEY_EXTRACTED_TEXT] = text
+    }
     val extractedText: StateFlow<String> = _extractedText.asStateFlow()
 
     private val _isScanningOcr = MutableStateFlow(false)
     val isScanningOcr: StateFlow<Boolean> = _isScanningOcr.asStateFlow()
 
-    private val _parsedMedicines = MutableStateFlow<List<ParsedMedicine>>(emptyList())
+    private val _parsedMedicines = SavedMutableStateFlow(
+        MutableStateFlow<List<ParsedMedicine>>(emptyList())
+    ) { list ->
+        savedStateHandle[KEY_PARSED_MEDICINES] = gson.toJson(list)
+    }
     val parsedMedicines: StateFlow<List<ParsedMedicine>> = _parsedMedicines.asStateFlow()
 
-    private val _showOcrReview = MutableStateFlow(false)
+    private val _showOcrReview = SavedMutableStateFlow(
+        MutableStateFlow(false)
+    ) { show ->
+        savedStateHandle[KEY_SHOW_OCR_REVIEW] = show
+    }
     val showOcrReview: StateFlow<Boolean> = _showOcrReview.asStateFlow()
 
-    private val _reviewMedicines = MutableStateFlow<List<ParsedMedicine>>(emptyList())
+    private val _reviewMedicines = SavedMutableStateFlow(
+        MutableStateFlow<List<ParsedMedicine>>(emptyList())
+    ) { list ->
+        savedStateHandle[KEY_REVIEW_MEDICINES] = gson.toJson(list)
+    }
     val reviewMedicines: StateFlow<List<ParsedMedicine>> = _reviewMedicines.asStateFlow()
 
     private val _ocrReviewErrorRes = MutableStateFlow<Int?>(null)
     val ocrReviewErrorRes: StateFlow<Int?> = _ocrReviewErrorRes.asStateFlow()
+
+    private val _ocrNotScannableScrollEvent = MutableStateFlow(0L)
+    val ocrNotScannableScrollEvent: StateFlow<Long> = _ocrNotScannableScrollEvent.asStateFlow()
+
+    init {
+        restoreDraftFromSavedStateHandle()
+        cleanupOrphanedPrescriptionImages()
+    }
+
+    private fun restoreDraftFromSavedStateHandle() {
+        val restoredPrescription = savedStateHandle.get<String>(KEY_DRAFT_PRESCRIPTION)
+            ?.takeIf { it.isNotBlank() }
+            ?.let { json -> runCatching { gson.fromJson(json, DraftPrescription::class.java) }.getOrNull() }
+            ?: DraftPrescription()
+        val restoredMedicine = savedStateHandle.get<String>(KEY_DRAFT_MEDICINE)
+            ?.takeIf { it.isNotBlank() }
+            ?.let { json -> runCatching { gson.fromJson(json, DraftMedicine::class.java) }.getOrNull() }
+            ?: DraftMedicine()
+        val restoredSelectedIndex = savedStateHandle.get<Int>(KEY_SELECTED_MEDICINE_INDEX)
+        val restoredExtractedText = savedStateHandle.get<String>(KEY_EXTRACTED_TEXT) ?: ""
+        val restoredParsedMedicines = savedStateHandle.get<String>(KEY_PARSED_MEDICINES)
+            ?.takeIf { it.isNotBlank() }
+            ?.let { json ->
+                runCatching { gson.fromJson<List<ParsedMedicine>>(json, parsedMedicineListType) }.getOrNull()
+            }
+            ?: emptyList()
+        val restoredReviewMedicines = savedStateHandle.get<String>(KEY_REVIEW_MEDICINES)
+            ?.takeIf { it.isNotBlank() }
+            ?.let { json ->
+                runCatching { gson.fromJson<List<ParsedMedicine>>(json, parsedMedicineListType) }.getOrNull()
+            }
+            ?: emptyList()
+        val restoredShowOcrReview = savedStateHandle.get<Boolean>(KEY_SHOW_OCR_REVIEW) ?: false
+        val restoredPendingUri = savedStateHandle.get<String>(KEY_PENDING_OCR_IMAGE_URI)
+            ?.takeIf { it.isNotBlank() }
+            ?.let { raw -> runCatching { Uri.parse(raw) }.getOrNull() }
+
+        _draftPrescription.restoreWithoutPersist(restoredPrescription)
+        _draftMedicine.restoreWithoutPersist(restoredMedicine)
+        _selectedMedicineIndex.restoreWithoutPersist(restoredSelectedIndex)
+        _extractedText.restoreWithoutPersist(restoredExtractedText)
+        _parsedMedicines.restoreWithoutPersist(restoredParsedMedicines)
+        _reviewMedicines.restoreWithoutPersist(restoredReviewMedicines)
+        _showOcrReview.restoreWithoutPersist(restoredShowOcrReview)
+        _pendingOcrImageUri.restoreWithoutPersist(restoredPendingUri)
+    }
+
+    internal var lastCleanupJob: kotlinx.coroutines.Job? = null
+
+    fun cleanupOrphanedPrescriptionImages(): kotlinx.coroutines.Job? {
+        val baseDir = filesDir ?: return null
+        val imagesDir = File(baseDir, "prescription_images")
+        val job = viewModelScope.launch {
+            val savedNames = runCatching {
+                prescriptionRepository.getAllSavedPrescriptionImagePaths()
+            }.getOrDefault(emptySet())
+            val draftNames = _draftPrescription.value.prescriptionImagePaths
+                .mapNotNull { path -> File(path).name.takeIf { it.isNotBlank() } }
+                .toSet()
+            val referencedNames = draftNames + savedNames
+
+            withContext(ioDispatcher) {
+                if (imagesDir.exists() && imagesDir.isDirectory) {
+                    imagesDir.listFiles()?.forEach { file ->
+                        if (file.isFile && file.name !in referencedNames) {
+                            file.delete()
+                        }
+                    }
+                }
+            }
+        }
+        lastCleanupJob = job
+        return job
+    }
+
+    private fun clearSavedDraftState() {
+        savedStateHandle.remove<String>(KEY_DRAFT_PRESCRIPTION)
+        savedStateHandle.remove<String>(KEY_DRAFT_MEDICINE)
+        savedStateHandle.remove<Int>(KEY_SELECTED_MEDICINE_INDEX)
+        savedStateHandle.remove<String>(KEY_EXTRACTED_TEXT)
+        savedStateHandle.remove<String>(KEY_PARSED_MEDICINES)
+        savedStateHandle.remove<String>(KEY_REVIEW_MEDICINES)
+        savedStateHandle.remove<Boolean>(KEY_SHOW_OCR_REVIEW)
+        savedStateHandle.remove<String>(KEY_PENDING_OCR_IMAGE_URI)
+
+        _selectedMedicineIndex.restoreWithoutPersist(null)
+        _draftPrescription.restoreWithoutPersist(DraftPrescription())
+        _draftMedicine.restoreWithoutPersist(DraftMedicine())
+        _pendingOcrImageUri.restoreWithoutPersist(null)
+        _extractedText.restoreWithoutPersist("")
+        _parsedMedicines.restoreWithoutPersist(emptyList())
+        _showOcrReview.restoreWithoutPersist(false)
+        _reviewMedicines.restoreWithoutPersist(emptyList())
+    }
+
+    fun consumeOcrNotScannableScrollEvent() {
+        _ocrNotScannableScrollEvent.value = 0L
+    }
 
     fun clearToastMessage() {
         _toastMessage.value = null
@@ -405,19 +599,14 @@ class PrescriptionCarouselViewModel(
         _editingParentId.value = null
         _editingMedicineId.value = null
         _initialPage.value = 0
-        _selectedMedicineIndex.value = null
-        _draftPrescription.value = DraftPrescription()
-        _draftMedicine.value = DraftMedicine()
+        clearSavedDraftState()
         _errorMessage.value = null
         _saveError.value = null
         _durationError.value = null
         _intervalError.value = null
-        _pendingOcrImageUri.value = null
-        _extractedText.value = ""
         _isScanningOcr.value = false
-        _parsedMedicines.value = emptyList()
-        _showOcrReview.value = false
-        _reviewMedicines.value = emptyList()
+        _ocrNotScannableScrollEvent.value = 0L
+        cleanupOrphanedPrescriptionImages()
     }
 
     fun setErrorMessage(msg: String?) {
@@ -638,6 +827,7 @@ class PrescriptionCarouselViewModel(
                     } else {
                         _toastMessage.value = "ছবিতে কোনো টেক্সট পাওয়া যায়নি"
                     }
+                    _ocrNotScannableScrollEvent.update { it + 1L }
                 } else {
                     _reviewMedicines.value = mergedParsed
                     _showOcrReview.value = true
@@ -1591,9 +1781,8 @@ class PrescriptionCarouselViewModel(
                         _editingParentId.value = null
                         _editingMedicineId.value = null
                         _initialPage.value = 0
-                        _selectedMedicineIndex.value = null
-                        _draftPrescription.value = DraftPrescription()
-                        _draftMedicine.value = DraftMedicine()
+                        clearSavedDraftState()
+                        cleanupOrphanedPrescriptionImages()
                         _isSaving.value = false
                         if (onNoChanges != null) {
                             onNoChanges()
@@ -1774,9 +1963,8 @@ class PrescriptionCarouselViewModel(
                 _editingParentId.value = null
                 _editingMedicineId.value = null
                 _initialPage.value = 0
-                _selectedMedicineIndex.value = null
-                _draftPrescription.value = DraftPrescription()
-                _draftMedicine.value = DraftMedicine()
+                clearSavedDraftState()
+                cleanupOrphanedPrescriptionImages()
                 _saveMode.value = PrescriptionSaveType.SAVE_NEW
                 _isSaving.value = false
                 onSuccessWithType?.invoke(completedSaveType)
@@ -2275,8 +2463,25 @@ class PrescriptionCarouselViewModelFactory(
     private val reminderScheduler: ReminderScheduler? = null,
     private val themePreferences: ThemePreferences? = null,
     private val ocrHelper: OcrHelper? = null,
-    private val activePatientRepository: ActivePatientRepository? = null
+    private val activePatientRepository: ActivePatientRepository? = null,
+    private val filesDir: File? = null
 ) : ViewModelProvider.Factory {
+    @Suppress("UNCHECKED_CAST")
+    override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
+        val savedStateHandle = runCatching { extras.createSavedStateHandle() }
+            .getOrElse { SavedStateHandle() }
+        return PrescriptionCarouselViewModel(
+            prescriptionRepository = repository,
+            reminderRepository = reminderRepository,
+            reminderScheduler = reminderScheduler,
+            themePreferences = themePreferences,
+            ocrHelper = ocrHelper,
+            activePatientRepository = activePatientRepository,
+            savedStateHandle = savedStateHandle,
+            filesDir = filesDir
+        ) as T
+    }
+
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         return PrescriptionCarouselViewModel(
@@ -2285,7 +2490,9 @@ class PrescriptionCarouselViewModelFactory(
             reminderScheduler = reminderScheduler,
             themePreferences = themePreferences,
             ocrHelper = ocrHelper,
-            activePatientRepository = activePatientRepository
+            activePatientRepository = activePatientRepository,
+            savedStateHandle = SavedStateHandle(),
+            filesDir = filesDir
         ) as T
     }
 }

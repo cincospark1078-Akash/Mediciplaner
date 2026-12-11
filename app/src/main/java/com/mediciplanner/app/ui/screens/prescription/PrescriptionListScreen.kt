@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.Alignment
@@ -80,11 +81,12 @@ fun PrescriptionListScreen(
             reminderScheduler = app.reminderScheduler,
             themePreferences = app.themePreferences,
             ocrHelper = app.ocrHelper,
-            activePatientRepository = app.activePatientRepository
+            activePatientRepository = app.activePatientRepository,
+            filesDir = app.filesDir
         )
     )
 
-    var showAddPrescriptionList by remember { mutableStateOf(false) }
+    var showAddPrescriptionList by rememberSaveable { mutableStateOf(false) }
     var selectedPrescriptionForDetail by remember { mutableStateOf<PrescriptionWithMedicines?>(null) }
 
     val prescriptionsWithMedicines by remember(app, repository) {

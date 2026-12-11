@@ -62,6 +62,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.mediciplanner.app.core.util.SlotActivationHelper
 import com.mediciplanner.app.core.util.isSlotEnabled
@@ -120,7 +121,8 @@ fun HomeScreen(
             reminderScheduler = app.reminderScheduler,
             themePreferences = app.themePreferences,
             ocrHelper = app.ocrHelper,
-            activePatientRepository = app.activePatientRepository
+            activePatientRepository = app.activePatientRepository,
+            filesDir = app.filesDir
         )
     )
 
@@ -251,7 +253,7 @@ fun HomeScreen(
     var selectedScheduleForDetail by remember { mutableStateOf<DoseScheduleEntity?>(null) }
     var editingMedicineId by remember { mutableStateOf<String?>(null) }
     var editingPrescriptionId by remember { mutableStateOf<String?>(null) }
-    var showNewPrescriptionList by remember { mutableStateOf(false) }
+    var showNewPrescriptionList by rememberSaveable { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
     var expandedSlots by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
 

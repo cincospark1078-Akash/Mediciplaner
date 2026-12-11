@@ -36,6 +36,9 @@ interface PrescriptionDao {
     @Query("SELECT * FROM prescriptions WHERE isLatest = 1 ORDER BY date DESC")
     fun getAllPrescriptions(): Flow<List<PrescriptionEntity>>
 
+    @Query("SELECT prescriptionImagePaths FROM prescriptions")
+    suspend fun getAllPrescriptionImagePathsJson(): List<String>
+
     // --- Medicines & Schedules Inserts / Queries ---
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)

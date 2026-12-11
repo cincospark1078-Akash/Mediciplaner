@@ -32,6 +32,23 @@ class PrescriptionRepository(
         return prescriptionDao.getPrescriptionById(id)
     }
 
+    suspend fun getAllSavedPrescriptionImagePaths(): Set<String> {
+        val rawRows = prescriptionDao.getAllPrescriptionImagePathsJson()
+        if (rawRows.isEmpty()) return emptySet()
+        val result = mutableSetOf<String>()
+        val listType = object : com.google.gson.reflect.TypeToken<List<String>>() {}.type
+        val gson = com.google.gson.Gson()
+        for (json in rawRows) {
+            if (json.isBlank()) continue
+            val parsed: List<String>? = runCatching { gson.fromJson<List<String>>(json, listType) }.getOrNull()
+            parsed?.forEach { path ->
+                val name = java.io.File(path).name
+                if (name.isNotBlank()) result.add(name)
+            }
+        }
+        return result
+    }
+
     suspend fun getPrescriptionWithMedicinesById(id: String): PrescriptionWithMedicines? {
         return prescriptionDao.getPrescriptionWithMedicinesById(id)
     }

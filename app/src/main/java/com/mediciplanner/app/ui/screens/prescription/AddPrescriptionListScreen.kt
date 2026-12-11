@@ -56,6 +56,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -117,6 +118,7 @@ fun AddPrescriptionListScreen(
     val reviewMedicines by viewModel.reviewMedicines.collectAsStateWithLifecycle()
     val ocrReviewErrorRes by viewModel.ocrReviewErrorRes.collectAsStateWithLifecycle()
     val pendingOcrImageUri by viewModel.pendingOcrImageUri.collectAsStateWithLifecycle()
+    val ocrNotScannableScrollEvent by viewModel.ocrNotScannableScrollEvent.collectAsStateWithLifecycle()
 
     val saveMode by viewModel.saveMode.collectAsStateWithLifecycle()
     val timeFormat by viewModel.timeFormat.collectAsStateWithLifecycle()
@@ -127,7 +129,7 @@ fun AddPrescriptionListScreen(
         medicineId != null ||
         saveMode != PrescriptionSaveType.SAVE_NEW
 
-    var createStep by remember {
+    var createStep by rememberSaveable {
         mutableStateOf(
             if (isEditMode || draftPrescription.medicines.isNotEmpty()) {
                 CreatePrescriptionStep.MEDICINES
@@ -136,7 +138,7 @@ fun AddPrescriptionListScreen(
             }
         )
     }
-    var showManualDetailsPopup by remember { mutableStateOf(false) }
+    var showManualDetailsPopup by rememberSaveable { mutableStateOf(false) }
 
     var showDateError by remember { mutableStateOf(false) }
     var showFormErrors by remember { mutableStateOf(false) }
@@ -273,6 +275,8 @@ fun AddPrescriptionListScreen(
                 viewModel.clearErrorMessage()
             },
             onDismiss = onDismiss,
+            scrollToNotScannableTrigger = ocrNotScannableScrollEvent,
+            onNotScannableScrolled = { viewModel.consumeOcrNotScannableScrollEvent() },
             modifier = modifier.testTag("add_prescription_list_screen")
         )
         return
