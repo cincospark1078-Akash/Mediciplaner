@@ -21,7 +21,8 @@ data class ParsedMedicine(
     val duration: String? = null,
     val strength: String? = null,
     val parsedDoses: List<ParsedDose> = OcrParser.parseDosePattern(dose),
-    val isAsNeeded: Boolean = false
+    val isAsNeeded: Boolean = false,
+    val customTime: String = ""
 )
 
 object OcrParser {
@@ -351,7 +352,7 @@ object OcrParser {
         val schedules = if (parsed.isAsNeeded) {
             emptyList()
         } else {
-            parseSchedules(parsed.dose, doseUnit, parsed.foodRule)
+            parseSchedules(parsed.dose, doseUnit, parsed.foodRule, parsed.customTime)
         }
         val durationDays = if (parsed.isAsNeeded) "" else parseDurationDays(parsed.duration)
 
@@ -423,10 +424,25 @@ object OcrParser {
         }
     }
 
+    fun requiresCustomTime(medicine: ParsedMedicine): Boolean {
+        if (medicine.isAsNeeded) return false
+        val doses = if (medicine.dose.isNullOrBlank()) {
+            medicine.parsedDoses
+        } else {
+            parseDosePattern(medicine.dose).ifEmpty { medicine.parsedDoses }
+        }
+        return doses.any { it.slot == DoseSlot.CUSTOM }
+    }
+
+    fun isMissingRequiredCustomTime(medicine: ParsedMedicine): Boolean {
+        return requiresCustomTime(medicine) && medicine.customTime.isBlank()
+    }
+
     private fun parseSchedules(
         dosePattern: String?,
         doseUnit: String,
-        foodRule: FoodRule?
+        foodRule: FoodRule?,
+        customTime: String = ""
     ): List<DraftSchedule> {
         val parsedDoses = parseDosePattern(dosePattern)
         if (parsedDoses.isEmpty()) return emptyList()
@@ -441,7 +457,11 @@ object OcrParser {
             }
             DraftSchedule(
                 slot = parsedDose.slot,
-                time = defaultTimeForSlot(parsedDose.slot),
+                time = if (parsedDose.slot == DoseSlot.CUSTOM) {
+                    customTime.trim()
+                } else {
+                    defaultTimeForSlot(parsedDose.slot)
+                },
                 doseAmount = formattedAmount,
                 doseUnit = doseUnit,
                 isExpanded = true,

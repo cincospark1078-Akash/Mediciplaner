@@ -188,6 +188,9 @@ fun AddPrescriptionListScreen(
             onUpdateAsNeeded = { index, isAsNeeded ->
                 viewModel.updateReviewMedicineAsNeeded(index, isAsNeeded)
             },
+            onUpdateCustomTime = { index, customTime ->
+                viewModel.updateReviewMedicineCustomTime(index, customTime)
+            },
             onDeleteMedicine = { index ->
                 viewModel.removeReviewMedicine(index)
             },
@@ -215,6 +218,7 @@ fun AddPrescriptionListScreen(
                 viewModel.cancelOcrReview()
             },
             errorResId = ocrReviewErrorRes,
+            is24Hour = is24Hour,
             modifier = modifier
         )
         return

@@ -32,6 +32,7 @@ import com.mediciplanner.app.data.local.entity.DoseSlot
 import com.mediciplanner.app.data.local.entity.FoodRule
 import com.mediciplanner.app.data.local.entity.MedicineType
 import com.mediciplanner.app.data.repository.PrescriptionRepository
+import com.mediciplanner.app.ui.screens.prescription.AddPrescriptionListScreen
 import com.mediciplanner.app.ui.screens.prescription.DraftPrescription
 import com.mediciplanner.app.ui.screens.prescription.OcrReviewScreen
 import com.mediciplanner.app.ui.screens.prescription.PrescriptionCarouselScreen
@@ -1369,8 +1370,17 @@ class OcrParserAndDraftTest {
             )
             viewModel.updateDate("2026-12-08")
             viewModel.processOcrImage(Uri.parse("file:///tmp/rx_custom_time.jpg"))
-            viewModel.confirmAddAllReviewedMedicines {}
 
+            // Review confirmation must block adding a 4-dose CUSTOM medicine until time is entered
+            var navigatedToCard2 = false
+            viewModel.confirmAddAllReviewedMedicines { navigatedToCard2 = true }
+            assertFalse(navigatedToCard2)
+            assertTrue(viewModel.showOcrReview.value)
+            assertEquals(R.string.error_time_required, viewModel.ocrReviewErrorRes.value)
+            assertTrue(viewModel.draftPrescription.value.medicines.isEmpty())
+
+            // Even if inserted directly into draft, reviewAndSave still blocks blank CUSTOM time
+            viewModel.addAllParsedMedicinesToDraft(viewModel.reviewMedicines.value)
             val draftMed = viewModel.draftPrescription.value.medicines.single()
             assertEquals("", draftMed.schedules.first { it.slot == DoseSlot.CUSTOM }.time)
 
@@ -1405,6 +1415,88 @@ class OcrParserAndDraftTest {
         } finally {
             db.close()
             Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun ocrReviewScreenBlocksFourDoseMedicineUntilCustomTimeEnteredAndShowsInlineError() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, MediciDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val repo = PrescriptionRepository(db.prescriptionDao())
+            val fakeOcrHelper = object : OcrHelper(context) {
+                override fun recognizeText(
+                    imageUri: Uri,
+                    onSuccess: (String) -> Unit,
+                    onFailure: (Exception) -> Unit
+                ) {
+                    onSuccess("Tab. Ace 500 mg 1+1+1+1 খাওয়ার পরে for 5 days")
+                }
+            }
+            val viewModel = PrescriptionCarouselViewModel(
+                prescriptionRepository = repo,
+                ocrHelper = fakeOcrHelper
+            )
+            viewModel.processOcrImage(Uri.parse("file:///tmp/rx_four_dose_review.jpg"))
+
+            assertEquals("", viewModel.reviewMedicines.value.single().customTime)
+
+            composeTestRule.setContent {
+                MediciTheme {
+                    AddPrescriptionListScreen(
+                        viewModel = viewModel,
+                        onDismiss = {}
+                    )
+                }
+            }
+            composeTestRule.waitForIdle()
+
+            // Card displays missing CUSTOM time prompt and inline warning before user taps add
+            composeTestRule.onNodeWithTag("ocr_review_custom_time_row_0")
+                .performScrollTo()
+                .assertIsDisplayed()
+                .assertTextContains(context.getString(R.string.field_select_time))
+            composeTestRule.onNodeWithTag("ocr_review_custom_time_error_0")
+                .performScrollTo()
+                .assertIsDisplayed()
+                .assertTextContains(context.getString(R.string.error_time_required))
+
+            // Tapping Add All blocks adding to draft and shows validation banner
+            composeTestRule.onNodeWithTag("ocr_review_add_all_button").performClick()
+            composeTestRule.waitForIdle()
+
+            assertTrue(viewModel.showOcrReview.value)
+            assertTrue(viewModel.draftPrescription.value.medicines.isEmpty())
+            composeTestRule.onNodeWithTag("ocr_review_validation_error")
+                .assertIsDisplayed()
+                .assertTextContains(context.getString(R.string.error_time_required))
+
+            // Open CUSTOM time picker and confirm a time
+            composeTestRule.onNodeWithTag("ocr_review_custom_time_row_0")
+                .performScrollTo()
+                .performClick()
+            composeTestRule.waitForIdle()
+
+            composeTestRule.onNodeWithTag("time_input_dialog").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("time_input_confirm_button").performClick()
+            composeTestRule.waitForIdle()
+
+            // Inline error clears once CUSTOM time is set
+            composeTestRule.onNodeWithTag("ocr_review_custom_time_error_0").assertDoesNotExist()
+            assertEquals("16:00", viewModel.reviewMedicines.value.single().customTime)
+
+            // Now Add All succeeds and carries CUSTOM time into DraftMedicine
+            composeTestRule.onNodeWithTag("ocr_review_add_all_button").performClick()
+            composeTestRule.waitForIdle()
+
+            assertFalse(viewModel.showOcrReview.value)
+            val draftMed = viewModel.draftPrescription.value.medicines.single()
+            assertEquals("Ace", draftMed.name)
+            assertEquals("16:00", draftMed.schedules.first { it.slot == DoseSlot.CUSTOM }.time)
+        } finally {
+            db.close()
         }
     }
 }

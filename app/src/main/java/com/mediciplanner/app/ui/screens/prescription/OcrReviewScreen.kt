@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -82,9 +83,13 @@ import com.mediciplanner.app.core.theme.MediciTheme
 import com.mediciplanner.app.core.util.DoseAmountHelper
 import com.mediciplanner.app.core.util.OcrParser
 import com.mediciplanner.app.core.util.ParsedMedicine
+import com.mediciplanner.app.core.util.formatTime
+import com.mediciplanner.app.data.local.entity.DoseSlot
 import com.mediciplanner.app.data.local.entity.FoodRule
+import com.mediciplanner.app.ui.components.AccessibleTimeInputDialog
 import com.mediciplanner.app.ui.components.FullScreenImageDialog
 import com.mediciplanner.app.ui.screens.home.toBengaliDigits
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -93,17 +98,20 @@ fun OcrReviewScreen(
     medicines: List<ParsedMedicine>,
     onUpdateMedicine: (index: Int, name: String, dose: String?, foodRule: FoodRule?) -> Unit,
     onUpdateAsNeeded: (index: Int, isAsNeeded: Boolean) -> Unit = { _, _ -> },
+    onUpdateCustomTime: (index: Int, customTime: String) -> Unit = { _, _ -> },
     onDeleteMedicine: (index: Int) -> Unit,
     onAddNewMedicine: () -> Unit,
     onAddAll: () -> Unit,
     onCancel: () -> Unit,
     errorResId: Int? = null,
+    is24Hour: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onCancel)
 
     val focusManager = LocalFocusManager.current
     var showFullScreenImage by remember { mutableStateOf(false) }
+    var activeCustomTimeOriginalIndex by remember { mutableStateOf<Int?>(null) }
     var localErrorResId by remember(medicines) { mutableStateOf<Int?>(null) }
     val activeErrorResId = errorResId ?: localErrorResId
 
@@ -123,6 +131,26 @@ fun OcrReviewScreen(
             imageModel = imageUri,
             onDismiss = { showFullScreenImage = false },
             title = stringResource(R.string.ocr_review_original_image)
+        )
+    }
+
+    val editingCustomTimeIndex = activeCustomTimeOriginalIndex
+    val editingCustomTimeMed = editingCustomTimeIndex?.let { medicines.getOrNull(it) }
+    if (editingCustomTimeIndex != null && editingCustomTimeMed != null) {
+        val parts = editingCustomTimeMed.customTime.split(":")
+        val initialHour = parts.getOrNull(0)?.toIntOrNull() ?: 16
+        val initialMinute = parts.getOrNull(1)?.toIntOrNull() ?: 0
+        AccessibleTimeInputDialog(
+            initialHour = initialHour,
+            initialMinute = initialMinute,
+            is24Hour = is24Hour,
+            onConfirm = { h, m ->
+                val formatted = String.format(Locale.US, "%02d:%02d", h, m)
+                onUpdateCustomTime(editingCustomTimeIndex, formatted)
+                localErrorResId = null
+                activeCustomTimeOriginalIndex = null
+            },
+            onDismiss = { activeCustomTimeOriginalIndex = null }
         )
     }
 
@@ -339,6 +367,7 @@ fun OcrReviewScreen(
                     OcrReviewMedicineCard(
                         index = displayIndex,
                         medicine = item,
+                        is24Hour = is24Hour,
                         onNameChanged = { newName ->
                             onUpdateMedicine(originalIndex, newName, item.dose, item.foodRule)
                         },
@@ -350,6 +379,9 @@ fun OcrReviewScreen(
                         },
                         onAsNeededChanged = { isAsNeeded ->
                             onUpdateAsNeeded(originalIndex, isAsNeeded)
+                        },
+                        onCustomTimeClick = {
+                            activeCustomTimeOriginalIndex = originalIndex
                         },
                         onDelete = {
                             onDeleteMedicine(originalIndex)
@@ -470,6 +502,9 @@ fun OcrReviewScreen(
                             validNamed.isEmpty() -> {
                                 localErrorResId = R.string.ocr_review_empty_error
                             }
+                            validNamed.any { OcrParser.isMissingRequiredCustomTime(it) } -> {
+                                localErrorResId = R.string.error_time_required
+                            }
                             validNamed.any { !it.isAsNeeded && it.foodRule == null } -> {
                                 localErrorResId = R.string.ocr_review_food_rule_missing_error
                             }
@@ -513,10 +548,12 @@ fun OcrReviewScreen(
 private fun OcrReviewMedicineCard(
     index: Int,
     medicine: ParsedMedicine,
+    is24Hour: Boolean,
     onNameChanged: (String) -> Unit,
     onDoseChanged: (String) -> Unit,
     onFoodRuleChanged: (FoodRule) -> Unit,
     onAsNeededChanged: (Boolean) -> Unit,
+    onCustomTimeClick: () -> Unit,
     onDelete: () -> Unit
 ) {
     var foodDropdownExpanded by remember { mutableStateOf(false) }
@@ -967,6 +1004,119 @@ private fun OcrReviewMedicineCard(
                             ),
                             modifier = Modifier.testTag("ocr_review_dose_chip_${index}_${preset.tagSuffix}")
                         )
+                    }
+                }
+            }
+
+            // Required CUSTOM slot time input when 4-dose pattern (e.g. 1+1+1+1) contains DoseSlot.CUSTOM
+            val hasCustomSlot = parsedDoses.any { it.slot == DoseSlot.CUSTOM }
+            if (hasCustomSlot) {
+                val isCustomTimeMissing = medicine.customTime.isBlank()
+                val formattedCustomTime = toBengaliDigits(formatTime(medicine.customTime, is24Hour))
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.slot_custom),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isCustomTimeMissing) {
+                            MediciTheme.colors.warning
+                        } else {
+                            MediciTheme.colors.textPrimary
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                            .border(
+                                width = 1.dp,
+                                color = if (isCustomTimeMissing) MediciTheme.colors.warning else MediciTheme.colors.outline,
+                                shape = RoundedCornerShape(20.dp)
+                            )
+                            .background(
+                                color = MediciTheme.colors.surface,
+                                shape = RoundedCornerShape(20.dp)
+                            )
+                            .clickable(onClick = onCustomTimeClick)
+                            .padding(horizontal = 14.dp, vertical = 10.dp)
+                            .testTag("ocr_review_custom_time_row_$index"),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.field_time_picker),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (isCustomTimeMissing) {
+                                MediciTheme.colors.warning
+                            } else {
+                                MediciTheme.colors.textSecondary
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.AccessTime,
+                                contentDescription = stringResource(R.string.field_time_picker),
+                                tint = if (isCustomTimeMissing) {
+                                    MediciTheme.colors.warning
+                                } else {
+                                    MediciTheme.colors.primary
+                                },
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = formattedCustomTime.ifBlank { stringResource(R.string.field_select_time) },
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (formattedCustomTime.isBlank()) {
+                                    MediciTheme.colors.warning
+                                } else {
+                                    MediciTheme.colors.textPrimary
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.testTag("ocr_review_custom_time_value_$index")
+                            )
+                        }
+                    }
+
+                    if (isCustomTimeMissing) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 4.dp)
+                                .semantics(mergeDescendants = true) {}
+                                .testTag("ocr_review_custom_time_error_$index"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Warning,
+                                contentDescription = stringResource(R.string.error_time_required),
+                                tint = MediciTheme.colors.warning,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.error_time_required),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MediciTheme.colors.warning,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                     }
                 }
             }

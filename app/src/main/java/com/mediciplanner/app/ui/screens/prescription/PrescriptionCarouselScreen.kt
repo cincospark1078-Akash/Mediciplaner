@@ -139,6 +139,9 @@ fun PrescriptionCarouselScreen(
             onUpdateAsNeeded = { index, isAsNeeded ->
                 viewModel.updateReviewMedicineAsNeeded(index, isAsNeeded)
             },
+            onUpdateCustomTime = { index, customTime ->
+                viewModel.updateReviewMedicineCustomTime(index, customTime)
+            },
             onDeleteMedicine = { index ->
                 viewModel.removeReviewMedicine(index)
             },
@@ -159,6 +162,7 @@ fun PrescriptionCarouselScreen(
                 viewModel.cancelOcrReview()
             },
             errorResId = ocrReviewErrorRes,
+            is24Hour = is24Hour,
             modifier = modifier
         )
         return

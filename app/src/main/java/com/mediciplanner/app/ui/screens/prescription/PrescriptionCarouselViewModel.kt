@@ -714,6 +714,16 @@ class PrescriptionCarouselViewModel(
         }
     }
 
+    fun updateReviewMedicineCustomTime(index: Int, customTime: String) {
+        _ocrReviewErrorRes.value = null
+        _reviewMedicines.update { list ->
+            if (index !in list.indices) return@update list
+            list.toMutableList().apply {
+                this[index] = this[index].copy(customTime = customTime.trim())
+            }
+        }
+    }
+
     fun removeReviewMedicine(index: Int) {
         _ocrReviewErrorRes.value = null
         _reviewMedicines.update { list ->
@@ -756,6 +766,12 @@ class PrescriptionCarouselViewModel(
         if (validMedicines.isEmpty()) {
             _ocrReviewErrorRes.value = R.string.ocr_review_empty_error
             _toastMessage.value = "কমপক্ষে একটি ওষুধের নাম লিখুন"
+            return
+        }
+
+        if (validMedicines.any { OcrParser.isMissingRequiredCustomTime(it) }) {
+            _ocrReviewErrorRes.value = R.string.error_time_required
+            _toastMessage.value = "অনুগ্রহ করে সময় নির্ধারণ করুন"
             return
         }
 
