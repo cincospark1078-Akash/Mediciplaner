@@ -8,6 +8,7 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.mediciplanner.app.core.util.parsePrescriptionDateToLocalDate
 import com.mediciplanner.app.data.local.converter.Converters
 import com.mediciplanner.app.data.local.converter.ListConverter
 import com.mediciplanner.app.data.local.dao.FollowUpDao
@@ -22,6 +23,8 @@ import com.mediciplanner.app.data.local.entity.PatientEntity
 import com.mediciplanner.app.data.local.entity.PrescriptionEntity
 import com.mediciplanner.app.data.local.entity.ReminderEntity
 import com.mediciplanner.app.data.local.entity.SlotReminderState
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 @Database(
     entities = [
@@ -33,7 +36,7 @@ import com.mediciplanner.app.data.local.entity.SlotReminderState
         PatientEntity::class,
         SlotReminderState::class
     ],
-    version = 22,
+    version = 23,
     exportSchema = false
 )
 @TypeConverters(Converters::class, ListConverter::class)
@@ -469,6 +472,43 @@ abstract class MediciDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_22_23 = object : Migration(22, 23) {
+            private val strictIsoDateRegex = Regex("""^\d{4}-\d{2}-\d{2}$""")
+
+            override fun migrate(db: SupportSQLiteDatabase) {
+                val updates = mutableListOf<Pair<String, String>>()
+                db.query("SELECT id, date FROM prescriptions").use { cursor ->
+                    while (cursor.moveToNext()) {
+                        val id = cursor.getString(0)
+                        val rawDate = cursor.getString(1)
+                        val alreadyStrictIso = rawDate != null &&
+                            strictIsoDateRegex.matches(rawDate) &&
+                            runCatching { LocalDate.parse(rawDate, DateTimeFormatter.ISO_LOCAL_DATE) }.isSuccess
+                        if (alreadyStrictIso) {
+                            continue
+                        }
+                        val parsed = parsePrescriptionDateToLocalDate(rawDate)
+                        if (parsed != null) {
+                            updates.add(id to parsed.format(DateTimeFormatter.ISO_LOCAL_DATE))
+                        } else {
+                            runCatching {
+                                Log.w(
+                                    "MediciDatabase",
+                                    "MIGRATION_22_23 could not parse prescription date; leaving untouched: id=$id, rawDate=$rawDate"
+                                )
+                            }
+                        }
+                    }
+                }
+                for ((id, isoDate) in updates) {
+                    db.execSQL(
+                        "UPDATE prescriptions SET date = ? WHERE id = ?",
+                        arrayOf<Any>(isoDate, id)
+                    )
+                }
+            }
+        }
+
         private val DEFAULT_PATIENT_CALLBACK = object : RoomDatabase.Callback() {
             override fun onCreate(db: SupportSQLiteDatabase) {
                 super.onCreate(db)
@@ -518,7 +558,8 @@ abstract class MediciDatabase : RoomDatabase() {
                     MIGRATION_18_19,
                     MIGRATION_19_20,
                     MIGRATION_20_21,
-                    MIGRATION_21_22
+                    MIGRATION_21_22,
+                    MIGRATION_22_23
                 )
                 .addCallback(DEFAULT_PATIENT_CALLBACK)
                 .addCallback(object : RoomDatabase.Callback() {

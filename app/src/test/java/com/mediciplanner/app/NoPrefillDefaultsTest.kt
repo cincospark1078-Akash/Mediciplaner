@@ -314,4 +314,135 @@ class NoPrefillDefaultsTest {
         composeTestRule.onNodeWithTag("medicine_form_0_food_rule_morning_after").assertIsSelected()
         composeTestRule.onNodeWithTag("medicine_form_0_error_food_rule_morning").assertDoesNotExist()
     }
+
+    @Test
+    fun manualCustomSlotLeavesTimeBlankAndBlocksSaveUntilTimeIsSet() = runTest {
+        // Carousel toggleSlot: MORNING/NOON/NIGHT keep defaults, CUSTOM starts blank
+        viewModel.updateMedicineName("নাপা")
+        viewModel.updateMedicineType(MedicineType.TABLET)
+        viewModel.toggleSlot(DoseSlot.MORNING)
+        viewModel.toggleSlot(DoseSlot.NOON)
+        viewModel.toggleSlot(DoseSlot.NIGHT)
+        viewModel.toggleSlot(DoseSlot.CUSTOM)
+
+        val carouselSchedules = viewModel.draftMedicine.value.schedules
+        assertEquals("08:00", carouselSchedules.first { it.slot == DoseSlot.MORNING }.time)
+        assertEquals("13:00", carouselSchedules.first { it.slot == DoseSlot.NOON }.time)
+        assertEquals("22:00", carouselSchedules.first { it.slot == DoseSlot.NIGHT }.time)
+        assertEquals("", carouselSchedules.first { it.slot == DoseSlot.CUSTOM }.time)
+
+        DoseSlot.entries.forEach { slot ->
+            viewModel.updateScheduleDoseAmount(slot, "1")
+            viewModel.updateScheduleDoseUnit(slot, "টি")
+            viewModel.updateSlotFoodRule(slot, FoodRule.AFTER)
+        }
+        assertFalse("isCard3Valid must be false when CUSTOM time is blank", viewModel.isCard3Valid())
+        assertFalse("validateCard(2) must block when CUSTOM time is blank", viewModel.validateCard(2))
+        assertEquals(context.getString(R.string.error_time_required), viewModel.errorMessage.value)
+
+        // List-form toggleSlotAt: CUSTOM starts blank and blocks reviewAndSave until time is set
+        viewModel.resetDraft()
+        viewModel.updateDate("2026-12-04")
+        val idx = viewModel.addEmptyDraftMedicine()
+        viewModel.updateMedicineNameAt(idx, "অ্যামোক্সিসিলিন")
+        viewModel.updateMedicineTypeAt(idx, MedicineType.CAPSULE)
+        viewModel.toggleSlotAt(idx, DoseSlot.CUSTOM)
+
+        val customSchedule = viewModel.draftPrescription.value.medicines[idx].schedules.single()
+        assertEquals("", customSchedule.time)
+
+        viewModel.updateScheduleDoseAmountAt(idx, DoseSlot.CUSTOM, "1")
+        viewModel.updateScheduleDoseUnitAt(idx, DoseSlot.CUSTOM, "টি")
+        viewModel.updateSlotFoodRuleAt(idx, DoseSlot.CUSTOM, FoodRule.AFTER)
+        viewModel.updateDurationDaysAt(idx, "7")
+
+        var saved = false
+        viewModel.reviewAndSave(onSuccess = { saved = true }).join()
+
+        assertFalse("Save must be blocked when CUSTOM time is blank", saved)
+        assertEquals(context.getString(R.string.error_time_required), viewModel.errorMessage.value)
+        assertEquals(context.getString(R.string.error_time_required), viewModel.saveError.value)
+        assertTrue(prescriptionDao.getAllPrescriptionsWithMedicines().first().isEmpty())
+
+        // Set time as if picked from time picker -> save succeeds
+        viewModel.updateScheduleTimeAt(idx, DoseSlot.CUSTOM, "16:30")
+        viewModel.reviewAndSave(onSuccess = { saved = true }).join()
+
+        assertTrue("Save should succeed after CUSTOM time is set. Error: ${viewModel.saveError.value}", saved)
+        val savedSchedule = prescriptionDao.getAllPrescriptionsWithMedicines().first()
+            .single().medicines.single().doseSchedules.single().doseSchedule
+        assertEquals(DoseSlot.CUSTOM, savedSchedule.slot)
+        assertEquals("16:30", savedSchedule.time)
+    }
+
+    @Test
+    fun manualCustomSlotUiBlocksSaveUntilTimePickerSetsTime() = runTest {
+        viewModel.updateDate("2026-12-04")
+        var dismissed = false
+
+        composeTestRule.setContent {
+            MediciTheme {
+                AddPrescriptionListScreen(
+                    viewModel = viewModel,
+                    onDismiss = { dismissed = true }
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("create_manually_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("manual_details_continue_button").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("add_prescription_add_medicine_button").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("medicine_form_0_name_input").performScrollTo().performTextInput("নাপা")
+        composeTestRule.onNodeWithTag("medicine_form_0_type_chip_tablet").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_custom").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals("", viewModel.draftPrescription.value.medicines.single().schedules.single().time)
+
+        composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_custom").performScrollTo().performTextInput("1")
+        composeTestRule.onNodeWithTag("medicine_form_0_dose_unit_custom").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_dose_unit_item_custom_টি").performClick()
+        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_custom_after").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("medicine_form_0_duration_input").performScrollTo().performTextInput("7")
+        composeTestRule.waitForIdle()
+
+        // Tap Save before picking CUSTOM time -> blocked with inline error
+        composeTestRule.onNodeWithTag("add_prescription_save_button").performClick()
+        composeTestRule.waitForIdle()
+
+        assertFalse(dismissed)
+        assertTrue(prescriptionDao.getAllPrescriptionsWithMedicines().first().isEmpty())
+        composeTestRule.onNodeWithTag("medicine_form_0_error_time_custom")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextEquals(context.getString(R.string.error_time_required))
+
+        // Open time picker and confirm time -> error clears and Save succeeds
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_time_custom").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("time_input_dialog").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("time_input_confirm_button").performClick()
+        composeTestRule.waitForIdle()
+
+        assertTrue(viewModel.draftPrescription.value.medicines.single().schedules.single().time.isNotBlank())
+        composeTestRule.onNodeWithTag("medicine_form_0_error_time_custom").assertDoesNotExist()
+
+        composeTestRule.onNodeWithTag("add_prescription_save_button").performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            dismissed || viewModel.saveError.value != null || viewModel.errorMessage.value != null
+        }
+
+        assertTrue("Save should succeed after picking CUSTOM time", dismissed)
+        val savedSchedule = prescriptionDao.getAllPrescriptionsWithMedicines().first()
+            .single().medicines.single().doseSchedules.single().doseSchedule
+        assertEquals(DoseSlot.CUSTOM, savedSchedule.slot)
+        assertTrue(savedSchedule.time.isNotBlank())
+    }
 }

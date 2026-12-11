@@ -204,7 +204,8 @@ class PatientArchiveMigration19To20Test {
             .addMigrations(
                 MediciDatabase.MIGRATION_19_20,
                 MediciDatabase.MIGRATION_20_21,
-                MediciDatabase.MIGRATION_21_22
+                MediciDatabase.MIGRATION_21_22,
+                MediciDatabase.MIGRATION_22_23
             )
             .allowMainThreadQueries()
             .build()

@@ -168,7 +168,8 @@ class SlotReminderStateMigration16To17Test {
                 MediciDatabase.MIGRATION_18_19,
                 MediciDatabase.MIGRATION_19_20,
                 MediciDatabase.MIGRATION_20_21,
-                MediciDatabase.MIGRATION_21_22
+                MediciDatabase.MIGRATION_21_22,
+                MediciDatabase.MIGRATION_22_23
             )
             .allowMainThreadQueries()
             .build()

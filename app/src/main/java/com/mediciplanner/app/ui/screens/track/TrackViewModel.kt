@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.util.SlotActivationHelper
 import com.mediciplanner.app.core.util.isSlotEnabled
+import com.mediciplanner.app.core.util.parsePrescriptionDateToLocalDate
 import com.mediciplanner.app.data.local.entity.DoseScheduleEntity
 import com.mediciplanner.app.data.local.entity.DoseSlot
 import com.mediciplanner.app.data.local.entity.FoodRule
@@ -200,15 +201,7 @@ class TrackViewModel(
 
         for (prescWithMeds in prescriptions) {
             val dateStr = prescWithMeds.prescription.date.ifBlank { prescWithMeds.prescription.createdAt }
-            val prescDate = try {
-                if (dateStr.length >= 10) {
-                    LocalDate.parse(dateStr.substring(0, 10))
-                } else {
-                    date
-                }
-            } catch (e: Exception) {
-                date
-            }
+            val prescDate = parsePrescriptionDateToLocalDate(dateStr) ?: date
 
             for (medWithSched in prescWithMeds.medicines) {
                 val med = medWithSched.medicine

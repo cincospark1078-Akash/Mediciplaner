@@ -903,7 +903,7 @@ class PrescriptionCarouselViewModel(
                     DoseSlot.MORNING -> "08:00"
                     DoseSlot.NOON -> "13:00"
                     DoseSlot.NIGHT -> "22:00"
-                    DoseSlot.CUSTOM -> "10:00"
+                    DoseSlot.CUSTOM -> ""
                 }
                 current.schedules + DraftSchedule(
                     slot = slot,
@@ -1182,7 +1182,7 @@ class PrescriptionCarouselViewModel(
                     DoseSlot.MORNING -> "08:00"
                     DoseSlot.NOON -> "13:00"
                     DoseSlot.NIGHT -> "22:00"
-                    DoseSlot.CUSTOM -> "10:00"
+                    DoseSlot.CUSTOM -> ""
                 }
                 current.schedules + DraftSchedule(
                     slot = slot,
@@ -1622,12 +1622,15 @@ class PrescriptionCarouselViewModel(
                     activePatientRepository?.activePatientId?.first()
                 }
 
+                val normalizedDate = parsePrescriptionDateToLocalDate(dateStr)
+                    ?.format(DateTimeFormatter.ISO_LOCAL_DATE) ?: dateStr
+
                 val prescriptionEntity = PrescriptionEntity(
                     id = newPrescriptionId,
                     parentId = parentId,
                     versionNumber = versionNumber,
                     isLatest = true,
-                    date = dateStr,
+                    date = normalizedDate,
                     doctorName = _draftPrescription.value.doctorName.ifBlank { null },
                     location = _draftPrescription.value.location.ifBlank { null },
                     note = _draftPrescription.value.note.ifBlank { null },

@@ -145,7 +145,7 @@ class Bug9And14DateFormatTest {
 
         composeTestRule.onNodeWithTag("prescription_date_picker_confirm")
             .assertDoesNotExist()
-        assertEquals("১৯ নভেম্বর, ২০২৬", pickedDate)
+        assertEquals("2026-11-19", pickedDate)
         composeTestRule.onNodeWithTag("prescription_date_input")
             .assertIsDisplayed()
             .assertTextEquals("প্রেসক্রিপশনের তারিখ *", "১৯ নভেম্বর, ২০২৬")

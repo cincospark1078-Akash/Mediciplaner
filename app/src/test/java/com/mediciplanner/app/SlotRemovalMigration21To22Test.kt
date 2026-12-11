@@ -243,7 +243,7 @@ class SlotRemovalMigration21To22Test {
         }
 
         val db = Room.databaseBuilder(context, MediciDatabase::class.java, dbFile.name)
-            .addMigrations(MediciDatabase.MIGRATION_21_22)
+            .addMigrations(MediciDatabase.MIGRATION_21_22, MediciDatabase.MIGRATION_22_23)
             .allowMainThreadQueries()
             .build()
             .also { migratedDb = it }
@@ -303,7 +303,7 @@ class SlotRemovalMigration21To22Test {
         }
 
         val db = Room.databaseBuilder(context, MediciDatabase::class.java, dbFile.name)
-            .addMigrations(MediciDatabase.MIGRATION_21_22)
+            .addMigrations(MediciDatabase.MIGRATION_21_22, MediciDatabase.MIGRATION_22_23)
             .allowMainThreadQueries()
             .build()
             .also { migratedDb = it }
@@ -371,7 +371,7 @@ class SlotRemovalMigration21To22Test {
         }
 
         val db = Room.databaseBuilder(context, MediciDatabase::class.java, dbFile.name)
-            .addMigrations(MediciDatabase.MIGRATION_21_22)
+            .addMigrations(MediciDatabase.MIGRATION_21_22, MediciDatabase.MIGRATION_22_23)
             .allowMainThreadQueries()
             .build()
             .also { migratedDb = it }

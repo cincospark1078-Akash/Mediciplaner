@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.mediciplanner.app.core.theme.AppThemeMode
 import com.mediciplanner.app.core.util.SlotActivationHelper
 import com.mediciplanner.app.core.util.isSlotEnabled
+import com.mediciplanner.app.core.util.parsePrescriptionDateToLocalDate
 import com.mediciplanner.app.data.local.entity.DoseScheduleEntity
 import com.mediciplanner.app.data.local.entity.DoseSlot
 import com.mediciplanner.app.data.local.entity.MedicineEntity
@@ -268,15 +269,7 @@ class HomeViewModel(
         for (presWithMeds in prescriptionsWithMeds) {
             val presPatientId = presWithMeds.prescription.patientId
             val dateStr = presWithMeds.prescription.date.ifBlank { presWithMeds.prescription.createdAt }
-            val prescriptionDate = try {
-                if (dateStr.length >= 10) {
-                    LocalDate.parse(dateStr.substring(0, 10))
-                } else {
-                    today
-                }
-            } catch (e: Exception) {
-                today
-            }
+            val prescriptionDate = parsePrescriptionDateToLocalDate(dateStr) ?: today
 
             for (medWithScheds in presWithMeds.medicines) {
                 val med = medWithScheds.medicine
@@ -404,9 +397,7 @@ class HomeViewModel(
                         var foundForDate = false
                         for (pwm in prescriptionsWithMeds) {
                             val cAt = pwm.prescription.date.ifBlank { pwm.prescription.createdAt }
-                            val pDate = try {
-                                if (cAt.length >= 10) LocalDate.parse(cAt.substring(0, 10)) else today
-                            } catch (_: Exception) { today }
+                            val pDate = parsePrescriptionDateToLocalDate(cAt) ?: today
 
                             for (m in pwm.medicines) {
                                 val med = m.medicine

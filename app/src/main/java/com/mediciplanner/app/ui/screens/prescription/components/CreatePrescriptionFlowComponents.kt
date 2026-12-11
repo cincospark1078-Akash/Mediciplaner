@@ -91,13 +91,13 @@ import coil.compose.AsyncImage
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
 import com.mediciplanner.app.core.util.ParsedMedicine
-import com.mediciplanner.app.ui.screens.home.formatBengaliDate
 import com.mediciplanner.app.ui.screens.patient.ActivePatientLabel
 import com.mediciplanner.app.ui.screens.prescription.DraftPrescription
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 import java.util.UUID
 
 enum class CreatePrescriptionStep {
@@ -706,7 +706,7 @@ fun ManualPrescriptionDetailsDialog(
                             val selectedLocalDate = Instant.ofEpochMilli(millis)
                                 .atZone(ZoneOffset.UTC)
                                 .toLocalDate()
-                            onDateChanged(formatBengaliDate(selectedLocalDate))
+                            onDateChanged(selectedLocalDate.format(DateTimeFormatter.ISO_LOCAL_DATE))
                             showDateError = false
                         }
                         showDatePicker = false
