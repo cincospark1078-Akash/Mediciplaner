@@ -16,6 +16,7 @@ import com.mediciplanner.app.data.local.entity.ReminderStatus
 import com.mediciplanner.app.data.local.relation.PrescriptionWithMedicines
 import com.mediciplanner.app.data.preferences.ThemePreferences
 import com.mediciplanner.app.data.repository.ActivePatientRepository
+import com.mediciplanner.app.data.repository.OngoingReminderRecalculator
 import com.mediciplanner.app.data.repository.PrescriptionRepository
 import com.mediciplanner.app.data.repository.ReminderRepository
 import com.mediciplanner.app.notification.ReminderScheduler
@@ -541,14 +542,30 @@ class HomeViewModel(
                 }
                 if (stockResult != null && stockResult.crossedLowStockThreshold) {
                     reminderScheduler?.notifyLowStockForPatient(
-                        stockResult.medicine.id,
-                        stockResult.medicine.name,
-                        existing?.patientId ?: targetInfo?.patientId
+                        medicineId = stockResult.medicine.id,
+                        medicineName = stockResult.medicine.name,
+                        patientId = existing?.patientId ?: targetInfo?.patientId,
+                        daysRemaining = stockResult.daysRemaining
                     )
                 }
                 stockOut = stockResult?.isOutOfStock == true
                 if (stockResult?.wasInsufficientStock == true) {
                     insufficientStockMedicineName = stockResult.medicine.name
+                }
+                val knownMedicine = targetInfo?.medicine ?: stockResult?.medicine
+                if (knownMedicine == null || (!knownMedicine.isAsNeeded && knownMedicine.durationDays == null)) {
+                    val affectedMedicineId = knownMedicine?.id
+                        ?: existing?.doseScheduleId?.let { scheduleId ->
+                            prescriptionRepository.getDoseScheduleById(scheduleId)?.medicineId
+                        }
+                    if (affectedMedicineId != null) {
+                        OngoingReminderRecalculator.recalculateOngoingRemindersForMedicine(
+                            medicineId = affectedMedicineId,
+                            prescriptionRepository = prescriptionRepository,
+                            reminderRepository = reminderRepository,
+                            reminderScheduler = reminderScheduler
+                        )
+                    }
                 }
             }
 

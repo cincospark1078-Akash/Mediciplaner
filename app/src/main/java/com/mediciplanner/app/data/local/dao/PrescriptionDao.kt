@@ -7,6 +7,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
+import com.mediciplanner.app.core.util.OngoingStockCalculator
 import com.mediciplanner.app.data.local.entity.DoseScheduleEntity
 import com.mediciplanner.app.data.local.entity.MedicineEntity
 import com.mediciplanner.app.data.local.entity.PrescriptionEntity
@@ -76,6 +77,17 @@ interface PrescriptionDao {
 
     @Query("SELECT * FROM dose_schedules WHERE medicineId = :medicineId")
     suspend fun getDoseSchedulesByMedicineId(medicineId: String): List<DoseScheduleEntity>
+
+    @Query("""
+        SELECT m.* FROM medicines m
+        INNER JOIN prescriptions p ON m.prescriptionId = p.id
+        LEFT JOIN patients pat ON p.patientId = pat.id
+        WHERE p.isLatest = 1
+          AND m.isAsNeeded = 0
+          AND m.durationDays IS NULL
+          AND (p.patientId IS NULL OR COALESCE(pat.isArchived, 0) = 0)
+    """)
+    suspend fun getActiveOngoingMedicines(): List<MedicineEntity>
 
     // --- Full Relations ---
 
@@ -172,13 +184,41 @@ interface PrescriptionDao {
         val newStock = (previousStock - decrementBy).coerceAtLeast(0)
         val updated = med.copy(stockCount = newStock)
         updateMedicine(updated)
+
+        val isOngoing = !med.isAsNeeded && med.durationDays == null
+        var daysRemaining: Double? = null
+        var isLowStockNow = newStock <= LOW_STOCK_THRESHOLD
+        var crossedLowStock = previousStock > LOW_STOCK_THRESHOLD && newStock <= LOW_STOCK_THRESHOLD
+
+        if (isOngoing) {
+            val schedules = getDoseSchedulesByMedicineId(medicineId)
+            val doseAmounts = schedules.map { it.doseAmount }
+            val prevPlan = OngoingStockCalculator.calculate(
+                stockCount = previousStock,
+                doseAmounts = doseAmounts,
+                intervalDays = med.intervalDays
+            )
+            val newPlan = OngoingStockCalculator.calculate(
+                stockCount = newStock,
+                doseAmounts = doseAmounts,
+                intervalDays = med.intervalDays
+            )
+            if (newPlan.dailyRate > 0.0) {
+                daysRemaining = newPlan.daysRemaining
+                isLowStockNow = newPlan.isLowStock
+                crossedLowStock = !prevPlan.isLowStock && newPlan.isLowStock
+            }
+        }
+
         return StockDecrementResult(
             medicine = updated,
             previousStock = previousStock,
             decrementedBy = decrementBy,
-            crossedLowStockThreshold = previousStock > LOW_STOCK_THRESHOLD && newStock <= LOW_STOCK_THRESHOLD,
+            crossedLowStockThreshold = crossedLowStock,
             isOutOfStock = newStock == 0,
-            wasInsufficientStock = wasInsufficientStock
+            wasInsufficientStock = wasInsufficientStock,
+            isLowStockNow = isLowStockNow,
+            daysRemaining = daysRemaining
         )
     }
 
@@ -211,5 +251,7 @@ data class StockDecrementResult(
     val decrementedBy: Int,
     val crossedLowStockThreshold: Boolean,
     val isOutOfStock: Boolean,
-    val wasInsufficientStock: Boolean
+    val wasInsufficientStock: Boolean,
+    val isLowStockNow: Boolean = medicine.stockCount <= PrescriptionDao.LOW_STOCK_THRESHOLD,
+    val daysRemaining: Double? = null
 )

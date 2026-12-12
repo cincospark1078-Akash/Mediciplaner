@@ -21,6 +21,12 @@ interface ReminderDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertReminders(reminders: List<ReminderEntity>)
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertRemindersIgnore(reminders: List<ReminderEntity>): List<Long>
+
+    @Query("SELECT id FROM reminders WHERE id IN (:ids)")
+    suspend fun getExistingReminderIds(ids: List<String>): List<String>
+
     @Update
     suspend fun updateReminder(reminder: ReminderEntity)
 

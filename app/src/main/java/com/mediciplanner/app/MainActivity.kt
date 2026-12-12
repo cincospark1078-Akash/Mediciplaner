@@ -25,6 +25,7 @@ import androidx.lifecycle.viewModelScope
 import com.mediciplanner.app.core.theme.AppThemeMode
 import com.mediciplanner.app.core.theme.MediciTheme
 import com.mediciplanner.app.data.preferences.ThemePreferences
+import com.mediciplanner.app.data.repository.OngoingReminderRecalculator
 import com.mediciplanner.app.notification.ReminderConstants
 import com.mediciplanner.app.ui.navigation.AppNavigation
 import com.mediciplanner.app.ui.navigation.AppRoutes
@@ -152,6 +153,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        (application as? MediciApplication)?.scheduleOngoingSafetyCheckIfNeeded()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -189,10 +195,24 @@ class MainActivity : ComponentActivity() {
                             val stockResult = app.prescriptionRepository.decrementStockForSchedule(existing.doseScheduleId)
                             if (stockResult != null && stockResult.crossedLowStockThreshold) {
                                 app.reminderScheduler.notifyLowStockForPatient(
-                                    stockResult.medicine.id,
-                                    stockResult.medicine.name,
-                                    existing.patientId
+                                    medicineId = stockResult.medicine.id,
+                                    medicineName = stockResult.medicine.name,
+                                    patientId = existing.patientId,
+                                    daysRemaining = stockResult.daysRemaining
                                 )
+                            }
+                            val knownMedicine = stockResult?.medicine
+                            if (knownMedicine == null || (!knownMedicine.isAsNeeded && knownMedicine.durationDays == null)) {
+                                val affectedMedicineId = knownMedicine?.id
+                                    ?: app.prescriptionRepository.getDoseScheduleById(existing.doseScheduleId)?.medicineId
+                                if (affectedMedicineId != null) {
+                                    OngoingReminderRecalculator.recalculateOngoingRemindersForMedicine(
+                                        medicineId = affectedMedicineId,
+                                        prescriptionRepository = app.prescriptionRepository,
+                                        reminderRepository = app.reminderRepository,
+                                        reminderScheduler = app.reminderScheduler
+                                    )
+                                }
                             }
                         }
                         app.reminderScheduler.cancelReminder(reminderId)

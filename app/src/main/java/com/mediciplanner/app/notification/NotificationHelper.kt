@@ -15,8 +15,11 @@ import com.mediciplanner.app.MainActivity
 import com.mediciplanner.app.MediciApplication
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.data.preferences.ThemePreferences
+import com.mediciplanner.app.core.util.StockEscalationLevel
 import com.mediciplanner.app.core.util.formatTime
+import com.mediciplanner.app.ui.screens.home.toBengaliDigits
 import kotlinx.coroutines.flow.first
+import kotlin.math.ceil
 
 object NotificationHelper {
     const val CHANNEL_ID = "medici_reminder_channel_v2"
@@ -98,7 +101,9 @@ object NotificationHelper {
         context: Context,
         medicineId: String,
         medicineName: String,
-        patientName: String? = null
+        patientName: String? = null,
+        daysRemaining: Double? = null,
+        escalationLevel: StockEscalationLevel = StockEscalationLevel.NONE
     ) {
         createNotificationChannel(context)
         val notificationId = "low_stock_$medicineId".hashCode()
@@ -112,8 +117,34 @@ object NotificationHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val title = context.getString(R.string.notification_low_stock_title)
-        val baseBody = context.getString(R.string.notification_low_stock_body, medicineName)
+        val (title, baseBody) = when (escalationLevel) {
+            StockEscalationLevel.GENTLE_NUDGE -> {
+                context.getString(R.string.notification_stock_escalation_gentle_title) to
+                    context.getString(R.string.notification_stock_escalation_gentle_body, medicineName)
+            }
+            StockEscalationLevel.FIRM_REMINDER -> {
+                context.getString(R.string.notification_stock_escalation_firm_title) to
+                    context.getString(R.string.notification_stock_escalation_firm_body, medicineName)
+            }
+            StockEscalationLevel.URGENT_PROMPT -> {
+                context.getString(R.string.notification_stock_escalation_urgent_title, medicineName) to
+                    context.getString(R.string.notification_stock_escalation_urgent_body, medicineName)
+            }
+            StockEscalationLevel.NONE -> {
+                val stdTitle = context.getString(R.string.notification_low_stock_title)
+                val stdBody = if (daysRemaining != null && daysRemaining > 0.0) {
+                    val approxDays = ceil(daysRemaining).toInt().coerceAtLeast(1)
+                    context.getString(
+                        R.string.notification_low_stock_days_body,
+                        medicineName,
+                        toBengaliDigits(approxDays.toString())
+                    )
+                } else {
+                    context.getString(R.string.notification_low_stock_body, medicineName)
+                }
+                stdTitle to stdBody
+            }
+        }
         val body = if (!patientName.isNullOrBlank()) {
             context.getString(R.string.notification_body_with_patient, patientName, baseBody)
         } else {

@@ -96,6 +96,7 @@ import coil.compose.AsyncImage
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
 import com.mediciplanner.app.core.util.DoseAmountHelper
+import com.mediciplanner.app.core.util.OngoingStockCalculator
 import com.mediciplanner.app.core.util.UnitHelper
 import com.mediciplanner.app.data.local.entity.DoseSlot
 import com.mediciplanner.app.data.local.entity.FoodRule
@@ -1175,6 +1176,88 @@ fun MedicineFormCard(
                                 .padding(start = 4.dp)
                                 .testTag("medicine_form_${index}_stock_dose_mismatch_warning")
                         )
+                    }
+
+                    if (medicine.isOngoing) {
+                        val parsedDoses = medicine.schedules.mapNotNull {
+                            DoseAmountHelper.parseDoseAmount(it.doseAmount)
+                        }
+                        val ongoingPlan = remember(
+                            medicine.stockCount,
+                            medicine.intervalDays,
+                            parsedDoses
+                        ) {
+                            OngoingStockCalculator.calculate(
+                                stockCount = medicine.stockCount,
+                                doseAmounts = parsedDoses,
+                                intervalDays = medicine.intervalDays
+                            ).takeIf { it.isSchedulable }
+                        }
+                        if (ongoingPlan != null) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            val showEstimate = medicine.stockCount > 0 && ongoingPlan.estimatedDays > 0
+                            val accentColor = if (!showEstimate || ongoingPlan.isLowStock) {
+                                MediciTheme.colors.warning
+                            } else {
+                                MediciTheme.colors.primary
+                            }
+                            val containerColor = if (!showEstimate || ongoingPlan.isLowStock) {
+                                MediciTheme.colors.warning.copy(alpha = 0.10f)
+                            } else {
+                                MediciTheme.colors.primaryContainer.copy(alpha = 0.55f)
+                            }
+                            val borderColor = if (!showEstimate || ongoingPlan.isLowStock) {
+                                MediciTheme.colors.warning.copy(alpha = 0.35f)
+                            } else {
+                                MediciTheme.colors.primary.copy(alpha = 0.25f)
+                            }
+                            val guidanceText = if (showEstimate) {
+                                stringResource(
+                                    R.string.ongoing_stock_estimate_days,
+                                    toBengaliDigits(ongoingPlan.estimatedDays.toString())
+                                )
+                            } else {
+                                stringResource(R.string.ongoing_stock_fallback_notice)
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(
+                                        color = containerColor,
+                                        shape = RoundedCornerShape(14.dp)
+                                    )
+                                    .border(
+                                        width = 1.dp,
+                                        color = borderColor,
+                                        shape = RoundedCornerShape(14.dp)
+                                    )
+                                    .padding(horizontal = 14.dp, vertical = 10.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Info,
+                                        contentDescription = null,
+                                        tint = accentColor,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        text = guidanceText,
+                                        style = MaterialTheme.typography.bodySmall.copy(
+                                            fontSize = 13.sp,
+                                            lineHeight = 18.sp,
+                                            fontWeight = FontWeight.Medium
+                                        ),
+                                        color = if (!showEstimate) MediciTheme.colors.warning else MediciTheme.colors.textPrimary,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.testTag("medicine_form_${index}_ongoing_stock_guidance")
+                                    )
+                                }
+                            }
+                        }
                     }
 
                     // Total Medicine Calculation Summary & Stock Shortfall (never computed or shown when ongoing)

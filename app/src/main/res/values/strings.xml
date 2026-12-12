@@ -443,6 +443,17 @@
     <string name="notification_channel_desc">সময়মতো ওষুধ খাওয়ার জন্য নোটিফিকেশন</string>
     <string name="notification_low_stock_title">ওষুধের স্টক প্রায় শেষ</string>
     <string name="notification_low_stock_body">আপনার %1$s ওষুধ প্রায় শেষ। রিফিল করুন।</string>
+    <string name="notification_low_stock_days_body">আপনার %1$s ওষুধের স্টক আর প্রায় %2$s দিনের আছে। রিফিল করুন।</string>
+    <string name="notification_stock_escalation_gentle_title">ওষুধের স্টক যোগ করুন</string>
+    <string name="notification_stock_escalation_gentle_body">%1$s-এর স্টক তথ্য আপডেট নেই। রিমাইন্ডার চালু রাখতে স্টক যোগ করুন।</string>
+    <string name="notification_stock_escalation_firm_title">স্টক আপডেট প্রয়োজন</string>
+    <string name="notification_stock_escalation_firm_body">%1$s সাময়িক ৭ দিনের ফলব্যাক রিমাইন্ডারে চলছে। অ্যালার্ম চালু আছে—স্টক আপডেট করুন।</string>
+    <string name="notification_stock_escalation_urgent_title">জরুরি: %1$s-এর স্টক আপডেট করুন</string>
+    <string name="notification_stock_escalation_urgent_body">একাধিকবার স্টক আপডেট না হওয়ায় %1$s ফলব্যাক রিমাইন্ডারে চলছে। রিমাইন্ডার সচল আছে—এখনই স্টক যোগ করুন।</string>
+    <string name="stock_add_nudge_gentle">স্টক যোগ করুন</string>
+    <string name="stock_add_nudge_firm">ফলব্যাক চলছে • স্টক আপডেট করুন</string>
+    <string name="stock_add_nudge_urgent">জরুরি: স্টক আপডেট করুন</string>
+    <string name="stock_low_days_badge">প্রায় %1$s দিনের স্টক • রিফিল করুন</string>
     <string name="notification_slot_group_body">আপনার %1$s ওষুধ সেবনের সময় হয়ে গেছে</string>
     <string name="notification_body_with_patient">%1$s: %2$s</string>
     <!-- Error Strings -->
@@ -728,6 +739,10 @@
     <string name="food_rule_required">খাবারের নিয়ম বাছুন</string>
     <string name="medicine_ongoing_toggle_label">চলবে</string>
     <string name="ongoing_info">এই ওষুধ চলবে, নির্দিষ্ট মেয়াদ নেই।</string>
+    <string name="ongoing_supply_estimate_label">চলমান সরবরাহ</string>
+    <string name="ongoing_stock_estimate_days">আপনার মজুত অনুযায়ী আনুমানিক %1$s দিন পর্যন্ত চলবে</string>
+    <string name="ongoing_stock_fallback_notice">স্টক যোগ করুন, নাহলে মাত্র ৭ দিনের রিমাইন্ডার পাবেন</string>
+    <string name="ongoing_stock_below_one_day">মজুত ১ দিনেরও কম—সাময়িক ৭ দিনের ফলব্যাক রিমাইন্ডার চালু আছে।</string>
 
     <!-- Dose sanity & helper strings -->
     <string name="strength_field_helper_text">ওষুধের শক্তি লিখুন (যেমন: 500 mg)</string>

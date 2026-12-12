@@ -18,6 +18,7 @@ import com.mediciplanner.app.data.local.entity.ReminderStatus
 import com.mediciplanner.app.data.local.relation.PrescriptionWithMedicines
 import com.mediciplanner.app.data.preferences.ThemePreferences
 import com.mediciplanner.app.data.repository.ActivePatientRepository
+import com.mediciplanner.app.data.repository.OngoingReminderRecalculator
 import com.mediciplanner.app.data.repository.PrescriptionRepository
 import com.mediciplanner.app.data.repository.ReminderRepository
 import com.mediciplanner.app.notification.ReminderScheduler
@@ -409,9 +410,10 @@ class TrackViewModel(
                 if (stockResult != null) {
                     if (stockResult.crossedLowStockThreshold) {
                         reminderScheduler?.notifyLowStockForPatient(
-                            stockResult.medicine.id,
-                            stockResult.medicine.name,
-                            doseItem.patientId
+                            medicineId = stockResult.medicine.id,
+                            medicineName = stockResult.medicine.name,
+                            patientId = doseItem.patientId,
+                            daysRemaining = stockResult.daysRemaining
                         )
                     }
                     if (stockResult.isOutOfStock) {
@@ -420,6 +422,15 @@ class TrackViewModel(
                     if (stockResult.wasInsufficientStock) {
                         insufficientStockMedicineName = stockResult.medicine.name
                     }
+                }
+                if (!doseItem.medicine.isAsNeeded && doseItem.medicine.durationDays == null) {
+                    OngoingReminderRecalculator.recalculateOngoingRemindersForMedicine(
+                        medicineId = doseItem.medicine.id,
+                        prescriptionRepository = prescriptionRepository,
+                        reminderRepository = reminderRepository,
+                        reminderScheduler = reminderScheduler,
+                        referenceDate = now.toLocalDate()
+                    )
                 }
             }
 
@@ -466,15 +477,15 @@ class TrackViewModel(
             val todayIso = today.format(DateTimeFormatter.ISO_LOCAL_DATE)
             if (!reminder.scheduledAt.startsWith(todayIso)) return@launch
 
+            prescriptionRepository.restoreStockCapped(
+                medicineId = doseItem.medicine.id,
+                doseAmount = doseItem.schedule.doseAmount
+            )
+
             reminderRepository.updateReminderStatus(
                 id = reminderId,
                 status = ReminderStatus.PENDING,
                 takenAt = null
-            )
-
-            prescriptionRepository.restoreStockCapped(
-                medicineId = doseItem.medicine.id,
-                doseAmount = doseItem.schedule.doseAmount
             )
 
             val normalizedScheduledAt = reminder.scheduledAt.trim().replace(" ", "T")
@@ -501,6 +512,16 @@ class TrackViewModel(
                 reminderScheduler?.scheduleReminder(updatedReminder, doseItem.medicine.name)
             }
 
+            if (!doseItem.medicine.isAsNeeded && doseItem.medicine.durationDays == null) {
+                OngoingReminderRecalculator.recalculateOngoingRemindersForMedicine(
+                    medicineId = doseItem.medicine.id,
+                    prescriptionRepository = prescriptionRepository,
+                    reminderRepository = reminderRepository,
+                    reminderScheduler = reminderScheduler,
+                    referenceDate = today
+                )
+            }
+
             _toastMessage.value = TrackToastMessage(messageResId = R.string.msg_track_undo_done)
         }
     }
@@ -514,6 +535,7 @@ class TrackViewModel(
             val dateIso = currentState.selectedDate.format(DateTimeFormatter.ISO_LOCAL_DATE)
             val nowIso = now.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
             var anyStockOut = false
+            val affectedMedicineIds = mutableSetOf<String>()
 
             for (doseItem in missedItems) {
                 val resolvedReminderId = if (doseItem.reminderId != null) {
@@ -537,16 +559,30 @@ class TrackViewModel(
                 if (stockResult != null) {
                     if (stockResult.crossedLowStockThreshold) {
                         reminderScheduler?.notifyLowStockForPatient(
-                            stockResult.medicine.id,
-                            stockResult.medicine.name,
-                            doseItem.patientId
+                            medicineId = stockResult.medicine.id,
+                            medicineName = stockResult.medicine.name,
+                            patientId = doseItem.patientId,
+                            daysRemaining = stockResult.daysRemaining
                         )
                     }
                     if (stockResult.isOutOfStock) {
                         anyStockOut = true
                     }
                 }
+                if (!doseItem.medicine.isAsNeeded && doseItem.medicine.durationDays == null) {
+                    affectedMedicineIds.add(doseItem.medicine.id)
+                }
                 reminderScheduler?.cancelReminder(resolvedReminderId)
+            }
+
+            for (medicineId in affectedMedicineIds) {
+                OngoingReminderRecalculator.recalculateOngoingRemindersForMedicine(
+                    medicineId = medicineId,
+                    prescriptionRepository = prescriptionRepository,
+                    reminderRepository = reminderRepository,
+                    reminderScheduler = reminderScheduler,
+                    referenceDate = now.toLocalDate()
+                )
             }
 
             if (missedItems.isNotEmpty()) {

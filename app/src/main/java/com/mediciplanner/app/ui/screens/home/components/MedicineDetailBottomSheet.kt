@@ -39,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,12 +62,15 @@ import coil.compose.AsyncImage
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
 import com.mediciplanner.app.core.util.DoseAmountHelper
+import com.mediciplanner.app.core.util.OngoingStockCalculator
 import com.mediciplanner.app.core.util.SlotActivationHelper
+import com.mediciplanner.app.core.util.StockEscalationLevel
 import com.mediciplanner.app.core.util.formatTime
 import com.mediciplanner.app.core.util.isSlotEnabled
 import com.mediciplanner.app.data.local.entity.DoseScheduleEntity
 import com.mediciplanner.app.data.local.entity.DoseSlot
 import com.mediciplanner.app.data.local.entity.MedicineEntity
+import com.mediciplanner.app.data.repository.OngoingStockEscalationTracker
 import com.mediciplanner.app.ui.components.BouncingButton
 import com.mediciplanner.app.ui.screens.home.toBengaliDigits
 import com.mediciplanner.app.ui.screens.prescription.getDoseSlotEmojiResId
@@ -78,6 +82,7 @@ import com.mediciplanner.app.ui.screens.prescription.getSlotMedicinesHeaderResId
 import com.mediciplanner.app.ui.screens.prescription.getSlotSwitchedMessageResId
 import java.io.File
 import java.time.LocalTime
+import kotlin.math.ceil
 
 data class MedicineDetailPage(
     val medicine: MedicineEntity,
@@ -535,13 +540,169 @@ private fun MedicineDetailPageContent(
                 modifier = Modifier.testTag("medicine_detail_food_rule")
             )
 
-            // 4. Duration
+            // 4. Duration (Fixed) OR Ongoing Supply Estimate & Fallback Notice
             if (medicine.durationDays != null) {
                 DetailRow(
                     icon = Icons.Default.DateRange,
                     label = stringResource(R.string.field_duration_days),
                     value = stringResource(R.string.medicine_detail_duration, toBengaliDigits(medicine.durationDays.toString()))
                 )
+            } else {
+                val ongoingPlan = remember(
+                    medicine.stockCount,
+                    medicine.intervalDays,
+                    schedules
+                ) {
+                    if (schedules.isNotEmpty()) {
+                        OngoingStockCalculator.calculate(
+                            stockCount = medicine.stockCount,
+                            doseAmounts = schedules.map { it.doseAmount },
+                            intervalDays = medicine.intervalDays
+                        ).takeIf { it.isSchedulable }
+                    } else {
+                        null
+                    }
+                }
+                val escalationMap by OngoingStockEscalationTracker.escalationLevelsFlow.collectAsState()
+                val escalationLevel = escalationMap[medicine.id]
+                    ?: remember(medicine.id, context) {
+                        OngoingStockEscalationTracker.getEscalationLevel(medicine.id, context)
+                    }
+
+                if (ongoingPlan != null && medicine.stockCount > 0 && ongoingPlan.estimatedDays > 0) {
+                    DetailRow(
+                        icon = Icons.Default.DateRange,
+                        label = stringResource(R.string.ongoing_supply_estimate_label),
+                        value = stringResource(
+                            R.string.ongoing_stock_estimate_days,
+                            toBengaliDigits(ongoingPlan.estimatedDays.toString())
+                        ),
+                        maxLines = 2,
+                        valueTestTag = "medicine_detail_ongoing_estimate"
+                    )
+
+                    if (ongoingPlan.isLowStock) {
+                        val approxDays = ceil(ongoingPlan.daysRemaining).toInt().coerceAtLeast(1)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    color = MediciTheme.colors.warning.copy(alpha = 0.12f),
+                                    shape = RoundedCornerShape(12.dp)
+                                )
+                                .border(
+                                    width = 1.dp,
+                                    color = MediciTheme.colors.warning.copy(alpha = 0.35f),
+                                    shape = RoundedCornerShape(12.dp)
+                                )
+                                .padding(horizontal = 12.dp, vertical = 10.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Info,
+                                    contentDescription = null,
+                                    tint = MediciTheme.colors.warning,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = stringResource(
+                                        R.string.stock_low_days_badge,
+                                        toBengaliDigits(approxDays.toString())
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MediciTheme.colors.warning,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.testTag("medicine_detail_ongoing_low_stock")
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    DetailRow(
+                        icon = Icons.Default.DateRange,
+                        label = stringResource(R.string.ongoing_supply_estimate_label),
+                        value = stringResource(R.string.ongoing_info),
+                        maxLines = 2,
+                        modifier = Modifier.testTag("medicine_detail_ongoing_info")
+                    )
+
+                    if (ongoingPlan != null && (medicine.stockCount <= 0 || ongoingPlan.isBelowOneDayStock)) {
+                        val accentColor = if (escalationLevel == StockEscalationLevel.URGENT_PROMPT) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MediciTheme.colors.warning
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    color = accentColor.copy(alpha = 0.10f),
+                                    shape = RoundedCornerShape(12.dp)
+                                )
+                                .border(
+                                    width = 1.dp,
+                                    color = accentColor.copy(alpha = 0.35f),
+                                    shape = RoundedCornerShape(12.dp)
+                                )
+                                .padding(horizontal = 12.dp, vertical = 10.dp)
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                if (escalationLevel != StockEscalationLevel.NONE) {
+                                    val nudgeRes = when (escalationLevel) {
+                                        StockEscalationLevel.GENTLE_NUDGE -> R.string.stock_add_nudge_gentle
+                                        StockEscalationLevel.FIRM_REMINDER -> R.string.stock_add_nudge_firm
+                                        StockEscalationLevel.URGENT_PROMPT -> R.string.stock_add_nudge_urgent
+                                        StockEscalationLevel.NONE -> R.string.stock_add_nudge_gentle
+                                    }
+                                    Text(
+                                        text = stringResource(nudgeRes),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = accentColor,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.testTag("medicine_detail_stock_escalation")
+                                    )
+                                }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Info,
+                                        contentDescription = null,
+                                        tint = accentColor,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.ongoing_stock_fallback_notice),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = accentColor,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.testTag("medicine_detail_ongoing_fallback_notice")
+                                    )
+                                }
+                                if (medicine.stockCount > 0 && ongoingPlan.isBelowOneDayStock) {
+                                    Text(
+                                        text = stringResource(R.string.ongoing_stock_below_one_day),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MediciTheme.colors.textSecondary,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.testTag("medicine_detail_ongoing_below_one_day")
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -645,6 +806,7 @@ private fun DetailRow(
     label: String,
     value: String,
     maxLines: Int = 4,
+    valueTestTag: String? = null,
     modifier: Modifier = Modifier
 ) {
     Row(
@@ -686,7 +848,8 @@ private fun DetailRow(
                 fontWeight = FontWeight.Medium,
                 color = MediciTheme.colors.textPrimary,
                 maxLines = maxLines,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                modifier = if (valueTestTag != null) Modifier.testTag(valueTestTag) else Modifier
             )
         }
     }

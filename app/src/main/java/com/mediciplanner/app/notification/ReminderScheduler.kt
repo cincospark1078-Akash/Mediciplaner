@@ -7,6 +7,7 @@ import android.content.Intent
 import android.os.Build
 import android.util.Log
 import com.mediciplanner.app.core.util.SlotActivationHelper
+import com.mediciplanner.app.core.util.StockEscalationLevel
 import com.mediciplanner.app.data.local.MediciDatabase
 import com.mediciplanner.app.data.local.entity.DoseSlot
 import com.mediciplanner.app.data.local.entity.ReminderEntity
@@ -26,6 +27,7 @@ class ReminderScheduler(
 ) {
 
     private val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+    internal val appContext: Context get() = context.applicationContext
 
     /**
      * Schedules an exact alarm that survives Doze / Sleep mode using setExactAndAllowWhileIdle.
@@ -195,18 +197,38 @@ class ReminderScheduler(
         }
     }
 
-    fun notifyLowStock(medicineId: String, medicineName: String, patientName: String? = null) {
+    fun notifyLowStock(
+        medicineId: String,
+        medicineName: String,
+        patientName: String? = null,
+        daysRemaining: Double? = null,
+        escalationLevel: StockEscalationLevel = StockEscalationLevel.NONE
+    ) {
         NotificationHelper.showLowStockNotification(
             context = context,
             medicineId = medicineId,
             medicineName = medicineName,
-            patientName = patientName
+            patientName = patientName,
+            daysRemaining = daysRemaining,
+            escalationLevel = escalationLevel
         )
     }
 
-    suspend fun notifyLowStockForPatient(medicineId: String, medicineName: String, patientId: Long?) {
+    suspend fun notifyLowStockForPatient(
+        medicineId: String,
+        medicineName: String,
+        patientId: Long?,
+        daysRemaining: Double? = null,
+        escalationLevel: StockEscalationLevel = StockEscalationLevel.NONE
+    ) {
         val patientName = PatientNotificationLabel.resolve(context, patientId)
-        notifyLowStock(medicineId, medicineName, patientName)
+        notifyLowStock(
+            medicineId = medicineId,
+            medicineName = medicineName,
+            patientName = patientName,
+            daysRemaining = daysRemaining,
+            escalationLevel = escalationLevel
+        )
     }
 
     fun scheduleSlotGroupAlarm(

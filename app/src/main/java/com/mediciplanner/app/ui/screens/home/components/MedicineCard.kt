@@ -63,12 +63,17 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.platform.LocalContext
 import com.mediciplanner.app.core.util.DoseAmountHelper
+import com.mediciplanner.app.core.util.OngoingStockCalculator
 import com.mediciplanner.app.core.util.SlotActivationHelper
+import com.mediciplanner.app.core.util.StockEscalationLevel
 import com.mediciplanner.app.core.util.isSlotEnabled
 import com.mediciplanner.app.data.local.entity.DoseScheduleEntity
 import com.mediciplanner.app.data.local.entity.DoseSlot
 import com.mediciplanner.app.data.local.entity.MedicineEntity
+import com.mediciplanner.app.data.repository.OngoingStockEscalationTracker
 import com.mediciplanner.app.ui.components.BouncingButton
 import com.mediciplanner.app.ui.components.FrostedCard
 import com.mediciplanner.app.ui.screens.home.toBengaliDigits
@@ -79,6 +84,7 @@ import com.mediciplanner.app.ui.screens.prescription.getFoodRuleResId
 import com.mediciplanner.app.ui.screens.prescription.getMedicineTypeResId
 import kotlinx.coroutines.delay
 import java.time.LocalTime
+import kotlin.math.ceil
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -492,10 +498,47 @@ fun MedicineCard(
                     }
                 }
 
-                // === 2b. STOCK CHIP (Shown for regular medicine if stockCount > 0 or initialStock > 0) ===
-                if (!medicine.isAsNeeded && (medicine.stockCount > 0 || medicine.initialStock > 0)) {
+                // === 2b. STOCK CHIP (Day-based low-stock & escalation for ongoing, unit/course-based for fixed) ===
+                val context = LocalContext.current
+                val isOngoing = !medicine.isAsNeeded && medicine.durationDays == null
+                val ongoingPlan = remember(
+                    isOngoing,
+                    medicine.stockCount,
+                    medicine.intervalDays,
+                    allSchedules
+                ) {
+                    if (isOngoing && allSchedules.isNotEmpty()) {
+                        OngoingStockCalculator.calculate(
+                            stockCount = medicine.stockCount,
+                            doseAmounts = allSchedules.map { it.doseAmount },
+                            intervalDays = medicine.intervalDays
+                        ).takeIf { it.isSchedulable }
+                    } else {
+                        null
+                    }
+                }
+                val escalationMap by OngoingStockEscalationTracker.escalationLevelsFlow.collectAsState()
+                val escalationLevel = if (isOngoing) {
+                    escalationMap[medicine.id]
+                        ?: remember(medicine.id, context) {
+                            OngoingStockEscalationTracker.getEscalationLevel(medicine.id, context)
+                        }
+                } else {
+                    StockEscalationLevel.NONE
+                }
+                val showStockChip = !medicine.isAsNeeded && (medicine.stockCount > 0 || medicine.initialStock > 0)
+                val showEscalationChip = isOngoing &&
+                    ongoingPlan?.usedFallback == true &&
+                    escalationLevel != StockEscalationLevel.NONE
+                val showOngoingGuidance = isOngoing && ongoingPlan != null
+
+                if (showStockChip || showEscalationChip || showOngoingGuidance) {
                     val isDepleted = medicine.stockCount == 0 && medicine.initialStock > 0
-                    val isLowStock = isDepleted || medicine.stockCount <= 5
+                    val isLowStock = isDepleted || if (ongoingPlan != null) {
+                        ongoingPlan.isLowStock
+                    } else {
+                        medicine.stockCount <= 5
+                    }
                     val totalNeededQuantity = computeTotalMedicineQuantity(medicine, allSchedules)?.first
                     val needsRefill = totalNeededQuantity != null && medicine.stockCount.toDouble() < totalNeededQuantity
                     val stockTextColor = if (isLowStock) {
@@ -514,73 +557,270 @@ fun MedicineCard(
                         MediciTheme.colors.outline.copy(alpha = 0.25f)
                     }
 
-                    Spacer(modifier = Modifier.height(6.dp))
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .background(
-                                    color = stockBackgroundColor,
-                                    shape = RoundedCornerShape(20.dp)
-                                )
-                                .border(
-                                    width = 1.dp,
-                                    color = stockBorderColor,
-                                    shape = RoundedCornerShape(20.dp)
-                                )
-                                .padding(horizontal = 10.dp, vertical = 4.dp)
-                                .testTag("medicine_card_stock_chip_${medicine.id}")
+                    if (showStockChip || showEscalationChip) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Text(
-                                text = if (isDepleted) {
-                                    stringResource(R.string.stock_depleted)
-                                } else {
-                                    stringResource(
-                                        R.string.medicine_stock_badge,
-                                        toBengaliDigits(medicine.stockCount.toString())
+                            if (showStockChip) {
+                                Box(
+                                    modifier = Modifier
+                                        .background(
+                                            color = stockBackgroundColor,
+                                            shape = RoundedCornerShape(20.dp)
+                                        )
+                                        .border(
+                                            width = 1.dp,
+                                            color = stockBorderColor,
+                                            shape = RoundedCornerShape(20.dp)
+                                        )
+                                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                                        .testTag("medicine_card_stock_chip_${medicine.id}")
+                                ) {
+                                    Text(
+                                        text = if (isDepleted) {
+                                            stringResource(R.string.stock_depleted)
+                                        } else {
+                                            stringResource(
+                                                R.string.medicine_stock_badge,
+                                                toBengaliDigits(medicine.stockCount.toString())
+                                            )
+                                        },
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = 12.sp,
+                                            lineHeight = 16.sp,
+                                            fontWeight = if (isLowStock) FontWeight.SemiBold else FontWeight.Medium
+                                        ),
+                                        color = stockTextColor,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.testTag("medicine_card_stock_${medicine.id}")
                                     )
-                                },
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 12.sp,
-                                    lineHeight = 16.sp,
-                                    fontWeight = if (isLowStock) FontWeight.SemiBold else FontWeight.Medium
-                                ),
-                                color = stockTextColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.testTag("medicine_card_stock_${medicine.id}")
-                            )
-                        }
+                                }
 
-                        if (needsRefill) {
+                                if (needsRefill) {
+                                    Box(
+                                        modifier = Modifier
+                                            .background(
+                                                color = MediciTheme.colors.warning.copy(alpha = 0.12f),
+                                                shape = RoundedCornerShape(20.dp)
+                                            )
+                                            .border(
+                                                width = 1.dp,
+                                                color = MediciTheme.colors.warning.copy(alpha = 0.4f),
+                                                shape = RoundedCornerShape(20.dp)
+                                            )
+                                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.stock_refill_needed),
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontSize = 12.sp,
+                                                lineHeight = 16.sp,
+                                                fontWeight = FontWeight.SemiBold
+                                            ),
+                                            color = MediciTheme.colors.warning,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.testTag("medicine_card_refill_needed_${medicine.id}")
+                                        )
+                                    }
+                                } else if (ongoingPlan != null && ongoingPlan.isLowStock && medicine.stockCount > 0) {
+                                    val approxDays = ceil(ongoingPlan.daysRemaining).toInt().coerceAtLeast(1)
+                                    Box(
+                                        modifier = Modifier
+                                            .background(
+                                                color = MediciTheme.colors.warning.copy(alpha = 0.12f),
+                                                shape = RoundedCornerShape(20.dp)
+                                            )
+                                            .border(
+                                                width = 1.dp,
+                                                color = MediciTheme.colors.warning.copy(alpha = 0.4f),
+                                                shape = RoundedCornerShape(20.dp)
+                                            )
+                                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                                    ) {
+                                        Text(
+                                            text = stringResource(
+                                                R.string.stock_low_days_badge,
+                                                toBengaliDigits(approxDays.toString())
+                                            ),
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontSize = 12.sp,
+                                                lineHeight = 16.sp,
+                                                fontWeight = FontWeight.SemiBold
+                                            ),
+                                            color = MediciTheme.colors.warning,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.testTag("medicine_card_ongoing_low_stock_${medicine.id}")
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (showEscalationChip) {
+                                val nudgeRes = when (escalationLevel) {
+                                    StockEscalationLevel.GENTLE_NUDGE -> R.string.stock_add_nudge_gentle
+                                    StockEscalationLevel.FIRM_REMINDER -> R.string.stock_add_nudge_firm
+                                    StockEscalationLevel.URGENT_PROMPT -> R.string.stock_add_nudge_urgent
+                                    StockEscalationLevel.NONE -> R.string.stock_add_nudge_gentle
+                                }
+                                val isUrgent = escalationLevel == StockEscalationLevel.URGENT_PROMPT
+                                val nudgeColor = if (isUrgent) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MediciTheme.colors.warning
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .background(
+                                            color = nudgeColor.copy(alpha = 0.12f),
+                                            shape = RoundedCornerShape(20.dp)
+                                        )
+                                        .border(
+                                            width = 1.dp,
+                                            color = nudgeColor.copy(alpha = 0.45f),
+                                            shape = RoundedCornerShape(20.dp)
+                                        )
+                                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                                ) {
+                                    Text(
+                                        text = stringResource(nudgeRes),
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = 12.sp,
+                                            lineHeight = 16.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        ),
+                                        color = nudgeColor,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.testTag("medicine_card_stock_escalation_${medicine.id}")
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (showOngoingGuidance && ongoingPlan != null) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        if (medicine.stockCount > 0 && ongoingPlan.estimatedDays > 0) {
+                            val estimateColor = if (ongoingPlan.isLowStock) {
+                                MediciTheme.colors.warning
+                            } else {
+                                MediciTheme.colors.textSecondary
+                            }
+                            val estimateBg = if (ongoingPlan.isLowStock) {
+                                MediciTheme.colors.warning.copy(alpha = 0.08f)
+                            } else {
+                                MediciTheme.colors.surface.copy(alpha = 0.75f)
+                            }
+                            val estimateBorder = if (ongoingPlan.isLowStock) {
+                                MediciTheme.colors.warning.copy(alpha = 0.30f)
+                            } else {
+                                MediciTheme.colors.outline.copy(alpha = 0.20f)
+                            }
                             Box(
                                 modifier = Modifier
+                                    .fillMaxWidth()
                                     .background(
-                                        color = MediciTheme.colors.warning.copy(alpha = 0.12f),
-                                        shape = RoundedCornerShape(20.dp)
+                                        color = estimateBg,
+                                        shape = RoundedCornerShape(10.dp)
                                     )
                                     .border(
                                         width = 1.dp,
-                                        color = MediciTheme.colors.warning.copy(alpha = 0.4f),
-                                        shape = RoundedCornerShape(20.dp)
+                                        color = estimateBorder,
+                                        shape = RoundedCornerShape(10.dp)
                                     )
-                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
                             ) {
-                                Text(
-                                    text = stringResource(R.string.stock_refill_needed),
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 12.sp,
-                                        lineHeight = 16.sp,
-                                        fontWeight = FontWeight.SemiBold
-                                    ),
-                                    color = MediciTheme.colors.warning,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.testTag("medicine_card_refill_needed_${medicine.id}")
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Info,
+                                        contentDescription = null,
+                                        tint = if (ongoingPlan.isLowStock) MediciTheme.colors.warning else MediciTheme.colors.primary,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Text(
+                                        text = stringResource(
+                                            R.string.ongoing_stock_estimate_days,
+                                            toBengaliDigits(ongoingPlan.estimatedDays.toString())
+                                        ),
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = 12.sp,
+                                            lineHeight = 16.sp,
+                                            fontWeight = if (ongoingPlan.isLowStock) FontWeight.SemiBold else FontWeight.Medium
+                                        ),
+                                        color = estimateColor,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.testTag("medicine_card_ongoing_estimate_${medicine.id}")
+                                    )
+                                }
+                            }
+                        } else {
+                            val fallbackColor = if (escalationLevel == StockEscalationLevel.URGENT_PROMPT) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MediciTheme.colors.warning
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(
+                                        color = fallbackColor.copy(alpha = 0.09f),
+                                        shape = RoundedCornerShape(10.dp)
+                                    )
+                                    .border(
+                                        width = 1.dp,
+                                        color = fallbackColor.copy(alpha = 0.35f),
+                                        shape = RoundedCornerShape(10.dp)
+                                    )
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Info,
+                                            contentDescription = null,
+                                            tint = fallbackColor,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.ongoing_stock_fallback_notice),
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontSize = 12.sp,
+                                                lineHeight = 16.sp,
+                                                fontWeight = FontWeight.SemiBold
+                                            ),
+                                            color = fallbackColor,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.testTag("medicine_card_ongoing_fallback_notice_${medicine.id}")
+                                        )
+                                    }
+                                    if (medicine.stockCount > 0 && ongoingPlan.isBelowOneDayStock) {
+                                        Text(
+                                            text = stringResource(R.string.ongoing_stock_below_one_day),
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontSize = 11.sp,
+                                                lineHeight = 15.sp
+                                            ),
+                                            color = MediciTheme.colors.textSecondary,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.testTag("medicine_card_ongoing_below_one_day_${medicine.id}")
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

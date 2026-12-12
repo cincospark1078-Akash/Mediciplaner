@@ -225,6 +225,7 @@ class SlotGroupReminderReceiverTest {
                     prescriptionId = "pres-1",
                     name = "নাপা",
                     type = MedicineType.TABLET,
+                    durationDays = 5,
                     foodRule = FoodRule.AFTER,
                     createdAt = "${date}T00:00:00"
                 )
@@ -235,6 +236,7 @@ class SlotGroupReminderReceiverTest {
                     prescriptionId = "pres-1",
                     name = "সেকলো",
                     type = MedicineType.CAPSULE,
+                    durationDays = 5,
                     foodRule = FoodRule.BEFORE,
                     createdAt = "${date}T00:00:00"
                 )

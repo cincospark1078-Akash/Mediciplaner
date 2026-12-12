@@ -115,6 +115,7 @@ class SlotGroupNotificationNameTest {
                 prescriptionId = prescriptionId,
                 name = medicineName,
                 type = MedicineType.TABLET,
+                durationDays = 7,
                 foodRule = FoodRule.AFTER,
                 createdAt = "${date}T00:00:00",
                 stockCount = stockCount,

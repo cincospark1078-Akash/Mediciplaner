@@ -15,6 +15,9 @@ import com.mediciplanner.app.core.data.preferences.ThemePreferences
 import com.mediciplanner.app.data.local.MediciDatabase
 import com.mediciplanner.app.data.local.entity.DoseSlot
 import com.mediciplanner.app.data.local.entity.ReminderStatus
+import com.mediciplanner.app.data.repository.OngoingReminderRecalculator
+import com.mediciplanner.app.data.repository.PrescriptionRepository
+import com.mediciplanner.app.data.repository.ReminderRepository
 import com.mediciplanner.app.ui.screens.prescription.getDoseSlotResId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -195,11 +198,25 @@ class ReminderReceiver : BroadcastReceiver() {
                     if (stockResult != null && stockResult.crossedLowStockThreshold) {
                         val patientName = PatientNotificationLabel.resolve(context, existing.patientId)
                         NotificationHelper.showLowStockNotification(
-                            context,
-                            stockResult.medicine.id,
-                            stockResult.medicine.name,
-                            patientName = patientName
+                            context = context,
+                            medicineId = stockResult.medicine.id,
+                            medicineName = stockResult.medicine.name,
+                            patientName = patientName,
+                            daysRemaining = stockResult.daysRemaining
                         )
+                    }
+                    val knownMedicine = stockResult?.medicine
+                    if (knownMedicine == null || (!knownMedicine.isAsNeeded && knownMedicine.durationDays == null)) {
+                        val affectedMedicineId = knownMedicine?.id
+                            ?: db.prescriptionDao().getDoseScheduleById(existing.doseScheduleId)?.medicineId
+                        if (affectedMedicineId != null) {
+                            OngoingReminderRecalculator.recalculateOngoingRemindersForMedicine(
+                                medicineId = affectedMedicineId,
+                                prescriptionRepository = PrescriptionRepository(db.prescriptionDao()),
+                                reminderRepository = ReminderRepository(db.reminderDao()),
+                                reminderScheduler = scheduler
+                            )
+                        }
                     }
                 }
                 Log.d("ReminderReceiver", "Marked reminder $reminderId as TAKEN in database")
@@ -348,6 +365,7 @@ class ReminderReceiver : BroadcastReceiver() {
 
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
+            val scheduler = ReminderScheduler(context)
             try {
                 try {
                     val db = MediciDatabase.getDatabase(context)
@@ -356,6 +374,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     val pendingIds = reminderDao.getPendingReminderIdsInSlot(patientId, date, slot)
                     val nowIso = LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
                     val patientName = PatientNotificationLabel.resolve(context, patientId)
+                    val affectedMedicineIds = mutableSetOf<String>()
                     for (reminderId in pendingIds) {
                         val existing = reminderDao.getReminderById(reminderId)
                         reminderDao.updateReminderStatus(reminderId, ReminderStatus.TAKEN, nowIso)
@@ -363,12 +382,33 @@ class ReminderReceiver : BroadcastReceiver() {
                             val stockResult = prescriptionDao.decrementStockForSchedule(existing.doseScheduleId)
                             if (stockResult != null && stockResult.crossedLowStockThreshold) {
                                 NotificationHelper.showLowStockNotification(
-                                    context,
-                                    stockResult.medicine.id,
-                                    stockResult.medicine.name,
-                                    patientName = patientName
+                                    context = context,
+                                    medicineId = stockResult.medicine.id,
+                                    medicineName = stockResult.medicine.name,
+                                    patientName = patientName,
+                                    daysRemaining = stockResult.daysRemaining
                                 )
                             }
+                            val knownMedicine = stockResult?.medicine
+                            if (knownMedicine == null || (!knownMedicine.isAsNeeded && knownMedicine.durationDays == null)) {
+                                val medId = knownMedicine?.id
+                                    ?: prescriptionDao.getDoseScheduleById(existing.doseScheduleId)?.medicineId
+                                if (medId != null) {
+                                    affectedMedicineIds.add(medId)
+                                }
+                            }
+                        }
+                    }
+                    if (affectedMedicineIds.isNotEmpty()) {
+                        val prescriptionRepository = PrescriptionRepository(prescriptionDao)
+                        val reminderRepository = ReminderRepository(reminderDao)
+                        for (medId in affectedMedicineIds) {
+                            OngoingReminderRecalculator.recalculateOngoingRemindersForMedicine(
+                                medicineId = medId,
+                                prescriptionRepository = prescriptionRepository,
+                                reminderRepository = reminderRepository,
+                                reminderScheduler = scheduler
+                            )
                         }
                     }
                     Log.d("ReminderReceiver", "Marked ${pendingIds.size} reminders as TAKEN in slot=${slot.name} date=$date")
@@ -376,7 +416,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     Log.e("ReminderReceiver", "Error updating slot-group reminder statuses in database", e)
                 }
 
-                ReminderScheduler(context).scheduleSlotGroupAlarmSuspend(context, patientId, date, slot)
+                scheduler.scheduleSlotGroupAlarmSuspend(context, patientId, date, slot)
             } finally {
                 pendingResult?.finish()
             }

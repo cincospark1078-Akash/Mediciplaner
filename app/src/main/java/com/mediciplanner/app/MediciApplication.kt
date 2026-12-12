@@ -1,12 +1,14 @@
 package com.mediciplanner.app
 
 import android.app.Application
+import android.os.SystemClock
 import com.mediciplanner.app.core.util.OcrHelper
 import com.mediciplanner.app.data.backup.BackupManager
 import com.mediciplanner.app.data.local.MediciDatabase
 import com.mediciplanner.app.data.preferences.ThemePreferences
 import com.mediciplanner.app.data.repository.ActivePatientRepository
 import com.mediciplanner.app.data.repository.FollowUpRepository
+import com.mediciplanner.app.data.repository.OngoingSafetyCheck
 import com.mediciplanner.app.data.repository.PatientRepository
 import com.mediciplanner.app.data.repository.PrescriptionRepository
 import com.mediciplanner.app.data.repository.ReminderRepository
@@ -16,6 +18,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 class MediciApplication : Application() {
 
@@ -75,6 +78,36 @@ class MediciApplication : Application() {
         NotificationHelper.createNotificationChannel(this)
 
         schedulePostMigration22RescheduleIfNeeded()
+        scheduleOngoingSafetyCheckIfNeeded()
+    }
+
+    fun scheduleOngoingSafetyCheckIfNeeded(
+        cooldownMs: Long = OngoingSafetyCheck.DEFAULT_COOLDOWN_MS,
+        nowMsProvider: () -> Long = { SystemClock.elapsedRealtime() },
+        todayProvider: () -> LocalDate = { LocalDate.now() }
+    ) {
+        val dbFileExists = getDatabasePath(MediciDatabase.DATABASE_NAME).exists() ||
+            getDatabasePath("medici_planner_db").exists()
+        if (!dbFileExists) return
+
+        val nowMs = nowMsProvider()
+        val today = todayProvider()
+        if (!OngoingSafetyCheck.shouldRun(nowMs = nowMs, today = today, cooldownMs = cooldownMs)) {
+            return
+        }
+
+        appScope.launch {
+            runCatching {
+                OngoingSafetyCheck.runIfDue(
+                    prescriptionRepository = prescriptionRepository,
+                    reminderRepository = reminderRepository,
+                    reminderScheduler = reminderScheduler,
+                    cooldownMs = cooldownMs,
+                    nowMs = nowMsProvider(),
+                    today = todayProvider()
+                )
+            }
+        }
     }
 
     private fun schedulePostMigration22RescheduleIfNeeded() {

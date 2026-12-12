@@ -33,6 +33,33 @@ class ReminderRepository(
         reminderDao.insertReminders(reminders)
     }
 
+    suspend fun getExistingReminderIds(ids: List<String>): Set<String> {
+        if (ids.isEmpty()) return emptySet()
+        val existingIds = mutableSetOf<String>()
+        ids.distinct().chunked(500).forEach { chunk ->
+            existingIds.addAll(reminderDao.getExistingReminderIds(chunk))
+        }
+        return existingIds
+    }
+
+    /**
+     * Checks for existing deterministic reminder IDs first and inserts only genuinely new rows
+     * using IGNORE conflict strategy so existing TAKEN/MISSED statuses are never overwritten.
+     * Returns only the newly inserted reminders.
+     */
+    suspend fun insertNewRemindersIfAbsent(reminders: List<ReminderEntity>): List<ReminderEntity> {
+        if (reminders.isEmpty()) return emptyList()
+        val distinctReminders = reminders.distinctBy { it.id }
+        val existingIds = getExistingReminderIds(distinctReminders.map { it.id })
+        val newReminders = distinctReminders.filterNot { it.id in existingIds }
+        if (newReminders.isEmpty()) return emptyList()
+
+        val rowIds = reminderDao.insertRemindersIgnore(newReminders)
+        return newReminders.filterIndexed { index, _ ->
+            rowIds.getOrNull(index)?.let { it != -1L } ?: true
+        }
+    }
+
     /**
      * Creates and saves a reminder with a deterministic ID.
      */

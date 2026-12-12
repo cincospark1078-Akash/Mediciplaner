@@ -149,6 +149,14 @@ class PrescriptionRepository(
         return prescriptionDao.getDoseScheduleById(id)
     }
 
+    suspend fun getDoseSchedulesByMedicineId(medicineId: String): List<DoseScheduleEntity> {
+        return prescriptionDao.getDoseSchedulesByMedicineId(medicineId)
+    }
+
+    suspend fun getActiveOngoingMedicines(): List<MedicineEntity> {
+        return prescriptionDao.getActiveOngoingMedicines()
+    }
+
     suspend fun decrementStockIfAvailable(medicineId: String, doseAmount: Double = 1.0): MedicineEntity? {
         return prescriptionDao.decrementStockIfAvailable(medicineId, doseAmount)
     }

@@ -14,6 +14,7 @@ import com.mediciplanner.app.R
 import com.mediciplanner.app.core.util.DoseAmountHelper
 import com.mediciplanner.app.core.util.OcrHelper
 import com.mediciplanner.app.core.util.OcrParser
+import com.mediciplanner.app.core.util.OngoingStockCalculator
 import com.mediciplanner.app.core.util.ParsedMedicine
 import com.mediciplanner.app.data.local.entity.DoseScheduleEntity
 import com.mediciplanner.app.data.local.entity.DoseSlot
@@ -26,6 +27,7 @@ import com.mediciplanner.app.data.local.entity.ReminderStatus
 import com.mediciplanner.app.data.local.relation.PrescriptionWithMedicines
 import com.mediciplanner.app.data.preferences.ThemePreferences
 import com.mediciplanner.app.data.repository.ActivePatientRepository
+import com.mediciplanner.app.data.repository.OngoingReminderRecalculator
 import com.mediciplanner.app.data.repository.PrescriptionRepository
 import com.mediciplanner.app.data.repository.ReminderRepository
 import com.mediciplanner.app.notification.ReminderScheduler
@@ -1912,49 +1914,16 @@ class PrescriptionCarouselViewModel(
                     reminderRepository?.deleteRemindersByIds(stalePendingReminderIds)
                 }
 
-                // 4. INTEGRATION: Generate Reminders for the duration and schedule alarms according to intervalDays
+                // 4. INTEGRATION: Generate Reminders for the duration (or stock-based rolling window if ongoing)
+                // and schedule alarms only for genuinely new reminders.
                 if (reminderRepository != null) {
                     val startDate = parsePrescriptionDateToLocalDate(dateStr) ?: LocalDate.now()
-
-                    val generatedReminders = mutableListOf<Pair<ReminderEntity, String>>()
-                    val schedulesByMedicine = scheduleEntities.groupBy { it.medicineId }
-
-                    for (medEntity in medicineEntities) {
-                        if (medEntity.isAsNeeded) continue
-                        val medSchedules = schedulesByMedicine[medEntity.id] ?: emptyList()
-                        if (medSchedules.isEmpty()) continue
-                        val duration = maxOf(1, medEntity.durationDays ?: 7)
-                        val interval = maxOf(1, medEntity.intervalDays)
-
-                        for (dayOffset in 0 until duration) {
-                            if (dayOffset % interval != 0) continue
-
-                            val targetDate = startDate.plusDays(dayOffset.toLong())
-                            val scheduledDate = targetDate.format(DateTimeFormatter.ISO_LOCAL_DATE)
-
-                            for (sched in medSchedules) {
-                                val scheduledAt = "${scheduledDate}T${sched.time}:00"
-                                val reminder = ReminderEntity.createDeterministic(
-                                    doseScheduleId = sched.id,
-                                    scheduledDate = scheduledDate,
-                                    scheduledAt = scheduledAt,
-                                    status = ReminderStatus.PENDING,
-                                    patientId = resolvedPatientId
-                                )
-                                generatedReminders.add(reminder to medEntity.name)
-                            }
-                        }
-                    }
-
-                    if (generatedReminders.isNotEmpty()) {
-                        reminderRepository.insertReminders(generatedReminders.map { it.first })
-
-                        if (reminderScheduler != null) {
-                            for ((reminder, medicineName) in generatedReminders) {
-                                reminderScheduler.scheduleReminder(reminder, medicineName)
-                            }
-                        }
-                    }
+                    generateAndScheduleReminders(
+                        startDate = startDate,
+                        medicineEntities = medicineEntities,
+                        scheduleEntities = scheduleEntities,
+                        patientId = resolvedPatientId
+                    )
                 }
 
                 val completedSaveType = _saveMode.value
@@ -1995,6 +1964,79 @@ class PrescriptionCarouselViewModel(
                 _isSaving.value = false
             }
         }
+    }
+
+    internal suspend fun generateAndScheduleReminders(
+        startDate: LocalDate,
+        medicineEntities: List<MedicineEntity>,
+        scheduleEntities: List<DoseScheduleEntity>,
+        patientId: Long?,
+        referenceDate: LocalDate = LocalDate.now()
+    ): List<ReminderEntity> {
+        val repo = reminderRepository ?: return emptyList()
+        val fixedDurationReminders = mutableListOf<Pair<ReminderEntity, String>>()
+        val newlyInserted = mutableListOf<ReminderEntity>()
+        val schedulesByMedicine = scheduleEntities.groupBy { it.medicineId }
+
+        for (medEntity in medicineEntities) {
+            if (medEntity.isAsNeeded) continue
+            val medSchedules = schedulesByMedicine[medEntity.id] ?: emptyList()
+            if (medSchedules.isEmpty()) continue
+
+            val isOngoing = !medEntity.isAsNeeded && medEntity.durationDays == null
+            if (isOngoing) {
+                newlyInserted.addAll(
+                    OngoingReminderRecalculator.recalculateOngoingMedicine(
+                        medicine = medEntity,
+                        schedules = medSchedules,
+                        prescriptionStartDate = startDate,
+                        patientId = patientId,
+                        reminderRepository = repo,
+                        reminderScheduler = reminderScheduler,
+                        referenceDate = referenceDate
+                    )
+                )
+                continue
+            }
+
+            val duration = maxOf(1, medEntity.durationDays ?: OngoingStockCalculator.ONGOING_FALLBACK_DAYS)
+            val interval = maxOf(1, medEntity.intervalDays)
+
+            for (dayOffset in 0 until duration) {
+                if (dayOffset % interval != 0) continue
+
+                val targetDate = startDate.plusDays(dayOffset.toLong())
+                val scheduledDate = targetDate.format(DateTimeFormatter.ISO_LOCAL_DATE)
+
+                for (sched in medSchedules) {
+                    val scheduledAt = "${scheduledDate}T${sched.time}:00"
+                    val reminder = ReminderEntity.createDeterministic(
+                        doseScheduleId = sched.id,
+                        scheduledDate = scheduledDate,
+                        scheduledAt = scheduledAt,
+                        status = ReminderStatus.PENDING,
+                        patientId = patientId
+                    )
+                    fixedDurationReminders.add(reminder to medEntity.name)
+                }
+            }
+        }
+
+        if (fixedDurationReminders.isNotEmpty()) {
+            val insertedFixed = repo.insertNewRemindersIfAbsent(fixedDurationReminders.map { it.first })
+            val insertedIds = insertedFixed.map { it.id }.toSet()
+
+            if (reminderScheduler != null && insertedIds.isNotEmpty()) {
+                for ((reminder, medicineName) in fixedDurationReminders) {
+                    if (reminder.id in insertedIds) {
+                        reminderScheduler.scheduleReminder(reminder, medicineName)
+                    }
+                }
+            }
+            newlyInserted.addAll(insertedFixed)
+        }
+
+        return newlyInserted
     }
 
     internal fun translateValidationIllegalArgument(e: IllegalArgumentException): String {
