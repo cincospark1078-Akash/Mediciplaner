@@ -1999,7 +1999,9 @@ class PrescriptionCarouselViewModel(
                 continue
             }
 
-            val duration = maxOf(1, medEntity.durationDays ?: OngoingStockCalculator.ONGOING_FALLBACK_DAYS)
+            val duration = maxOf(1, requireNotNull(medEntity.durationDays) {
+                "Non-ongoing medicine must have durationDays: ${medEntity.id}"
+            })
             val interval = maxOf(1, medEntity.intervalDays)
 
             for (dayOffset in 0 until duration) {

@@ -60,6 +60,8 @@ import com.mediciplanner.app.ui.screens.home.toBengaliDigits
 import com.mediciplanner.app.ui.screens.prescription.DraftMedicine
 import com.mediciplanner.app.ui.screens.prescription.DraftPrescription
 import com.mediciplanner.app.ui.screens.prescription.computeTotalMedicineSummary
+import com.mediciplanner.app.ui.screens.prescription.getStockLabelResId
+import com.mediciplanner.app.ui.screens.prescription.getStockPlaceholderResId
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -499,7 +501,7 @@ fun Card4DurationNotes(
                 verticalArrangement = Arrangement.spacedBy(MediciTheme.spacing.small)
             ) {
                 Text(
-                    text = stringResource(R.string.field_stock_quantity),
+                    text = stringResource(getStockLabelResId(draftMedicine.type)),
                     style = MaterialTheme.typography.labelLarge,
                     color = MediciTheme.colors.textPrimary,
                     maxLines = 1,
@@ -537,7 +539,7 @@ fun Card4DurationNotes(
                         },
                         placeholder = {
                             Text(
-                                text = stringResource(R.string.field_stock_placeholder),
+                                text = stringResource(getStockPlaceholderResId(draftMedicine.type)),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )

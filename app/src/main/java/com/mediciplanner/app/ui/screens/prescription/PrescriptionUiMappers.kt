@@ -109,3 +109,85 @@ fun getUnitResId(unit: String): Int {
         else -> R.string.unit_mg
     }
 }
+
+@StringRes
+fun getDoseUnitDisplayResId(type: MedicineType?): Int {
+    return when (type) {
+        MedicineType.TABLET, MedicineType.CAPSULE -> R.string.unit_ti
+        MedicineType.SYRUP, MedicineType.INJECTION -> R.string.unit_ml
+        MedicineType.DROPS -> R.string.unit_drop_bn
+        MedicineType.INHALER -> R.string.unit_puff
+        MedicineType.SPRAY -> R.string.unit_spray
+        MedicineType.OINTMENT -> R.string.unit_application_bn
+        null -> R.string.unit_ti
+    }
+}
+
+@StringRes
+fun getDoseAmountPlaceholderResId(type: MedicineType?): Int {
+    return when (type) {
+        MedicineType.TABLET, MedicineType.CAPSULE -> R.string.dose_hint_tablet_capsule
+        MedicineType.SYRUP -> R.string.dose_hint_syrup
+        MedicineType.DROPS -> R.string.dose_hint_drops
+        MedicineType.INHALER -> R.string.dose_hint_inhaler
+        MedicineType.SPRAY -> R.string.dose_hint_spray
+        MedicineType.OINTMENT -> R.string.dose_hint_ointment
+        MedicineType.INJECTION -> R.string.dose_hint_injection
+        null -> R.string.dose_hint_example
+    }
+}
+
+@StringRes
+fun getDoseAmountHelperResId(type: MedicineType?): Int {
+    return when (type) {
+        MedicineType.TABLET, MedicineType.CAPSULE -> R.string.dose_amount_helper_text
+        MedicineType.SYRUP -> R.string.dose_helper_syrup
+        MedicineType.DROPS -> R.string.dose_helper_drops
+        MedicineType.INHALER -> R.string.dose_helper_inhaler
+        MedicineType.SPRAY -> R.string.dose_helper_spray
+        MedicineType.OINTMENT -> R.string.dose_helper_ointment
+        MedicineType.INJECTION -> R.string.dose_helper_injection
+        null -> R.string.dose_amount_helper_text
+    }
+}
+
+@StringRes
+fun getStockLabelResId(type: MedicineType?): Int {
+    return when (type) {
+        MedicineType.TABLET, MedicineType.CAPSULE -> R.string.field_stock_quantity
+        MedicineType.SYRUP -> R.string.field_stock_quantity_syrup
+        MedicineType.DROPS -> R.string.field_stock_quantity_drops
+        MedicineType.INHALER -> R.string.field_stock_quantity_inhaler
+        MedicineType.SPRAY -> R.string.field_stock_quantity_spray
+        MedicineType.OINTMENT -> R.string.field_stock_quantity_ointment
+        MedicineType.INJECTION -> R.string.field_stock_quantity_injection
+        null -> R.string.field_stock_quantity
+    }
+}
+
+@StringRes
+fun getStockPlaceholderResId(type: MedicineType?): Int {
+    return when (type) {
+        MedicineType.TABLET, MedicineType.CAPSULE -> R.string.field_stock_placeholder
+        MedicineType.SYRUP -> R.string.field_stock_placeholder_syrup
+        MedicineType.DROPS -> R.string.field_stock_placeholder_drops
+        MedicineType.INHALER -> R.string.field_stock_placeholder_inhaler
+        MedicineType.SPRAY -> R.string.field_stock_placeholder_spray
+        MedicineType.OINTMENT -> R.string.field_stock_placeholder_ointment
+        MedicineType.INJECTION -> R.string.field_stock_placeholder_injection
+        null -> R.string.field_stock_placeholder
+    }
+}
+
+@StringRes
+fun getStockUnitSuffixResId(type: MedicineType?): Int {
+    return when (type) {
+        MedicineType.TABLET, MedicineType.CAPSULE -> R.string.stock_unit_ti
+        MedicineType.SYRUP, MedicineType.INJECTION -> R.string.stock_unit_ml
+        MedicineType.DROPS -> R.string.stock_unit_drop
+        MedicineType.INHALER -> R.string.stock_unit_puff
+        MedicineType.SPRAY -> R.string.stock_unit_spray
+        MedicineType.OINTMENT -> R.string.stock_unit_application
+        null -> R.string.stock_unit_ti
+    }
+}

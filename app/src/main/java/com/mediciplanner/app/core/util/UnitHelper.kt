@@ -18,14 +18,26 @@ object UnitHelper {
 
     fun getDoseUnitsForType(type: MedicineType?): List<String> {
         return when (type) {
-            MedicineType.TABLET, MedicineType.CAPSULE -> listOf("pcs", "টি")
+            MedicineType.TABLET, MedicineType.CAPSULE -> listOf("টি", "pcs")
             MedicineType.SYRUP -> listOf("mL", "tsp")
-            MedicineType.DROPS -> listOf("mL", "drop")
+            MedicineType.DROPS -> listOf("drop", "mL")
             MedicineType.INHALER -> listOf("puff")
             MedicineType.SPRAY -> listOf("spray", "puff")
             MedicineType.INJECTION -> listOf("mL", "unit")
             MedicineType.OINTMENT -> listOf("application")
             null -> emptyList()
+        }
+    }
+
+    fun getDefaultDoseUnitForType(type: MedicineType?): String {
+        return when (type) {
+            MedicineType.TABLET, MedicineType.CAPSULE -> "টি"
+            MedicineType.SYRUP, MedicineType.INJECTION -> "mL"
+            MedicineType.DROPS -> "drop"
+            MedicineType.INHALER -> "puff"
+            MedicineType.SPRAY -> "spray"
+            MedicineType.OINTMENT -> "application"
+            null -> ""
         }
     }
 }

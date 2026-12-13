@@ -100,7 +100,7 @@
     <string name="ocr_review_title">ওষুধগুলো যাচাই করুন</string>
     <string name="ocr_review_subtitle">স্ক্যান করা ওষুধের নাম, ডোজ ও খাবারের নিয়ম প্রয়োজনমতো সংশোধন করুন</string>
     <string name="ocr_review_original_image">মূল প্রেসক্রিপশনের ছবি (দেখতে ট্যাপ করুন)</string>
-    <string name="ocr_review_name_label">ওষুধের নাম</string>
+    <string name="ocr_review_name_label">ওষুধের নাম ও মাত্রা</string>
     <string name="ocr_review_dose_label">ডোজ (যেমন: 1+0+1)</string>
     <string name="ocr_review_dose_placeholder">যেমন: 0+1+0 বা 0+1/2+0</string>
     <string name="ocr_review_delete_medicine">ওষুধটি মুছে ফেলুন</string>
@@ -153,9 +153,10 @@
 
     <!-- Card 2: Medicine Details -->
     <string name="card2_title">ওষুধের বিবরণ</string>
-    <string name="card2_subtitle">ওষুধের নাম, ধরন ও মাত্রা উল্লেখ করুন</string>
-    <string name="field_medicine_name">ওষুধের নাম *</string>
-    <string name="field_medicine_placeholder">যেমন: প্যারাসিটামল</string>
+    <string name="card2_subtitle">ওষুধের নাম, মাত্রা ও ধরন উল্লেখ করুন</string>
+    <string name="field_medicine_name">ওষুধের নাম ও মাত্রা *</string>
+    <string name="field_medicine_placeholder">যেমন: Napa 500</string>
+    <string name="medicine_name_helper_text">ওষুধের নাম ও মাত্রা — যেমন: Napa 500</string>
     <string name="field_medicine_type">ওষুধের ধরন *</string>
     <string name="field_strength">মাত্রা / শক্তি (ঐচ্ছিক)</string>
     <string name="field_strength_placeholder">যেমন: ৫০০</string>
@@ -189,7 +190,25 @@
     <string name="duration_decrement">কমান</string>
     <string name="duration_increment">বাড়ান</string>
     <string name="field_stock_quantity">আপনার কাছে কত পিস আছে?</string>
+    <string name="field_stock_quantity_syrup">বোতলে কত mL আছে?</string>
+    <string name="field_stock_quantity_drops">কত ফোঁটা আছে?</string>
+    <string name="field_stock_quantity_inhaler">কত puff আছে?</string>
+    <string name="field_stock_quantity_spray">কত spray আছে?</string>
+    <string name="field_stock_quantity_ointment">কত বার ব্যবহারের জন্য আছে?</string>
+    <string name="field_stock_quantity_injection">কত mL আছে?</string>
     <string name="field_stock_placeholder">যেমন: 30</string>
+    <string name="field_stock_placeholder_syrup">যেমন: 60</string>
+    <string name="field_stock_placeholder_drops">যেমন: 50</string>
+    <string name="field_stock_placeholder_inhaler">যেমন: 200</string>
+    <string name="field_stock_placeholder_spray">যেমন: 100</string>
+    <string name="field_stock_placeholder_ointment">যেমন: 20</string>
+    <string name="field_stock_placeholder_injection">যেমন: 10</string>
+    <string name="stock_unit_ti">টি</string>
+    <string name="stock_unit_ml">mL</string>
+    <string name="stock_unit_drop">ফোঁটা</string>
+    <string name="stock_unit_puff">puff</string>
+    <string name="stock_unit_spray">spray</string>
+    <string name="stock_unit_application">বার</string>
     <string name="stock_decrement">কমান</string>
     <string name="stock_increment">বাড়ান</string>
     <string name="stock_shortfall">আরও %1$s টি দরকার</string>
@@ -258,10 +277,12 @@
     <string name="unit_ml">mL</string>
     <string name="unit_tsp">tsp</string>
     <string name="unit_drop">drop</string>
+    <string name="unit_drop_bn">ফোঁটা</string>
     <string name="unit_puff">puff</string>
     <string name="unit_spray">spray</string>
     <string name="unit_unit">unit</string>
     <string name="unit_application">application</string>
+    <string name="unit_application_bn">বার</string>
 
     <!-- Phase 4 Home Screen Strings (Bengali Default) -->
     <string name="greeting_default">আসসালামু আলাইকুম</string>
@@ -746,7 +767,22 @@
 
     <!-- Dose sanity & helper strings -->
     <string name="strength_field_helper_text">ওষুধের শক্তি লিখুন (যেমন: 500 mg)</string>
-    <string name="dose_amount_helper_text">একবারে কয়টি বা কতটুকু খাবেন (যেমন: 1 pcs / 5 mL)</string>
+    <string name="dose_amount_helper_text">একবারে কয়টি বা কতটুকু খাবেন (যেমন: 1 / 5 mL)</string>
+    <string name="dose_hint_tablet_capsule">যেমন: 1, 0.5, 1/2</string>
+    <string name="dose_hint_syrup">যেমন: 5, 10</string>
+    <string name="dose_hint_drops">যেমন: 2, 3</string>
+    <string name="dose_hint_inhaler">যেমন: 1, 2</string>
+    <string name="dose_hint_spray">যেমন: 1, 2</string>
+    <string name="dose_hint_ointment">যেমন: 1</string>
+    <string name="dose_hint_injection">যেমন: 1, 2</string>
+    <string name="dose_helper_tablet_capsule">একবারে কয়টি খাবেন (যেমন: 1 বা 1/2 টি)</string>
+    <string name="dose_helper_syrup">একবারে কত mL খাবেন (যেমন: 5 বা 10 mL)</string>
+    <string name="dose_helper_drops">একবারে কত ফোঁটা দেবেন (যেমন: 2 বা 3 ফোঁটা)</string>
+    <string name="dose_helper_inhaler">একবারে কত puff নেবেন (যেমন: 1 বা 2 puff)</string>
+    <string name="dose_helper_spray">একবারে কত spray দেবেন (যেমন: 1 বা 2 spray)</string>
+    <string name="dose_helper_ointment">একবারে কত বার লাগাবেন (যেমন: 1 বার)</string>
+    <string name="dose_helper_injection">একবারে কত mL দেবেন (যেমন: 1 বা 2 mL)</string>
+    <string name="dose_select_type_first">প্রথমে ওষুধের ধরন নির্বাচন করুন</string>
     <string name="warning_dose_amount_high">একবারে এত বেশি ওষুধ (%1$s %2$s)? দয়া করে যাচাই করুন।</string>
     <string name="warning_stock_less_than_single_dose">আপনার মজুদ (স্টক) এক ডোজের চেয়ে কম, আবার চেক করুন।</string>
 

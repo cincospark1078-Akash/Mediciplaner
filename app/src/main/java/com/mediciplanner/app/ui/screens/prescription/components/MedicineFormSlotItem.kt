@@ -57,6 +57,8 @@ import com.mediciplanner.app.ui.screens.prescription.DraftSchedule
 import com.mediciplanner.app.ui.screens.prescription.getDoseSlotResId
 import com.mediciplanner.app.ui.screens.prescription.getFoodRuleLabelResId
 import com.mediciplanner.app.ui.screens.prescription.getFoodRuleResId
+import com.mediciplanner.app.ui.screens.prescription.getDoseAmountHelperResId
+import com.mediciplanner.app.ui.screens.prescription.getDoseAmountPlaceholderResId
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -210,7 +212,7 @@ fun MedicineFormSlotItem(
                     },
                     placeholder = {
                         Text(
-                            text = stringResource(R.string.dose_hint_example),
+                            text = stringResource(getDoseAmountPlaceholderResId(medicineType)),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -339,7 +341,7 @@ fun MedicineFormSlotItem(
 
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = stringResource(R.string.dose_amount_helper_text),
+                text = stringResource(getDoseAmountHelperResId(medicineType)),
                 style = MaterialTheme.typography.labelSmall,
                 color = MediciTheme.colors.textSecondary,
                 maxLines = 1,

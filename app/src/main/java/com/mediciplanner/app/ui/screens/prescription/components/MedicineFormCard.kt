@@ -108,6 +108,8 @@ import com.mediciplanner.app.ui.screens.prescription.computeTotalMedicineQuantit
 import com.mediciplanner.app.ui.screens.prescription.computeTotalMedicineSummary
 import com.mediciplanner.app.ui.screens.prescription.getDoseSlotResId
 import com.mediciplanner.app.ui.screens.prescription.getMedicineTypeResId
+import com.mediciplanner.app.ui.screens.prescription.getStockLabelResId
+import com.mediciplanner.app.ui.screens.prescription.getStockPlaceholderResId
 import java.io.File
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -1064,7 +1066,7 @@ fun MedicineFormCard(
 
                     // স্টক (Stock Quantity) stepper
                     Text(
-                        text = stringResource(R.string.field_stock_quantity),
+                        text = stringResource(getStockLabelResId(medicine.type)),
                         style = MaterialTheme.typography.labelLarge,
                         color = MediciTheme.colors.textPrimary,
                         maxLines = 1,
@@ -1106,7 +1108,7 @@ fun MedicineFormCard(
                             },
                             placeholder = {
                                 Text(
-                                    text = stringResource(R.string.field_stock_placeholder),
+                                    text = stringResource(getStockPlaceholderResId(medicine.type)),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
