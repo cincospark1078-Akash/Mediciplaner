@@ -87,10 +87,10 @@ class MedicineFormSanityCheckTest {
         }
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithTag("medicine_form_0_strength_helper")
+        composeTestRule.onNodeWithTag("medicine_form_0_name_helper")
             .performScrollTo()
             .assertIsDisplayed()
-            .assertTextEquals(context.getString(R.string.strength_field_helper_text))
+            .assertTextEquals(context.getString(R.string.field_medicine_name_helper))
 
         composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_helper_morning")
             .performScrollTo()

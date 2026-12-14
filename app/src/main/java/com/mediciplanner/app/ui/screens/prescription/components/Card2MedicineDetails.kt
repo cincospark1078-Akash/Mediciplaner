@@ -430,6 +430,15 @@ fun Card2MedicineDetails(
                             .testTag("error_name_required")
                     )
                 }
+
+                Text(
+                    text = stringResource(R.string.field_medicine_name_helper),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MediciTheme.tokens.textSecondary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(start = MediciTheme.spacing.small)
+                )
             }
 
             // Medicine Type (Required)
@@ -582,169 +591,7 @@ fun Card2MedicineDetails(
                 }
             }
 
-            // Strength (Required) & Unit Dropdown (Inline Connected Row)
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(MediciTheme.spacing.extraSmall)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(MediciTheme.spacing.small),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // Left: OutlinedTextField for Strength (Numeric only, weight(1f))
-                    OutlinedTextField(
-                        value = draftMedicine.strength,
-                        onValueChange = onStrengthChanged,
-                        label = {
-                            Text(
-                                text = stringResource(R.string.field_strength),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        placeholder = {
-                            Text(
-                                text = stringResource(R.string.field_strength_hint),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        singleLine = true,
-                        isError = false,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("strength_input"),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MediciTheme.tokens.primary,
-                            unfocusedBorderColor = MediciTheme.tokens.outline,
-                            errorBorderColor = MediciTheme.tokens.warning,
-                            errorLabelColor = MediciTheme.tokens.warning,
-                            focusedTextColor = MediciTheme.tokens.textPrimary,
-                            unfocusedTextColor = MediciTheme.tokens.textPrimary,
-                            focusedLabelColor = MediciTheme.tokens.primary,
-                            unfocusedLabelColor = MediciTheme.tokens.textSecondary
-                        )
-                    )
 
-                    // Right: Dropdown box displaying the selected unit
-                    ExposedDropdownMenuBox(
-                        expanded = unitDropdownExpanded && availableUnits.isNotEmpty(),
-                        onExpandedChange = {
-                            if (availableUnits.isNotEmpty()) {
-                                unitDropdownExpanded = it
-                            }
-                        },
-                        modifier = Modifier.width(135.dp)
-                    ) {
-                        OutlinedTextField(
-                            value = draftMedicine.strengthUnit,
-                            onValueChange = {},
-                            readOnly = true,
-                            singleLine = true,
-                            label = {
-                                Text(
-                                    text = stringResource(R.string.field_strength_unit),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            },
-                            placeholder = {
-                                Text(
-                                    text = stringResource(R.string.field_strength_unit),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            },
-                            trailingIcon = {
-                                ExposedDropdownMenuDefaults.TrailingIcon(
-                                    expanded = unitDropdownExpanded && availableUnits.isNotEmpty()
-                                )
-                            },
-                            isError = showError && draftMedicine.strength.isNotBlank() && availableUnits.isNotEmpty() && draftMedicine.strengthUnit.isBlank(),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = MediciTheme.tokens.primary,
-                                unfocusedBorderColor = if (showError && draftMedicine.strength.isNotBlank() && availableUnits.isNotEmpty() && draftMedicine.strengthUnit.isBlank()) {
-                                    MediciTheme.tokens.warning
-                                } else {
-                                    MediciTheme.tokens.outline
-                                },
-                                errorBorderColor = MediciTheme.tokens.warning,
-                                errorLabelColor = MediciTheme.tokens.warning,
-                                focusedTextColor = MediciTheme.tokens.textPrimary,
-                                unfocusedTextColor = MediciTheme.tokens.textPrimary,
-                                focusedLabelColor = MediciTheme.tokens.primary,
-                                unfocusedLabelColor = MediciTheme.tokens.textSecondary
-                            ),
-                            modifier = Modifier
-                                .menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                                .fillMaxWidth()
-                                .testTag("strength_unit_dropdown")
-                        )
-
-                        ExposedDropdownMenu(
-                            expanded = unitDropdownExpanded && availableUnits.isNotEmpty(),
-                            onDismissRequest = { unitDropdownExpanded = false },
-                            modifier = Modifier.testTag("strength_unit_dropdown_menu")
-                        ) {
-                            availableUnits.forEach { unit ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = unit,
-                                            style = MaterialTheme.typography.bodyLarge,
-                                            color = if (draftMedicine.strengthUnit == unit) {
-                                                MediciTheme.tokens.primary
-                                            } else {
-                                                MediciTheme.tokens.textPrimary
-                                            },
-                                            fontWeight = if (draftMedicine.strengthUnit == unit) {
-                                                FontWeight.Bold
-                                            } else {
-                                                FontWeight.Normal
-                                            },
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    },
-                                    onClick = {
-                                        onStrengthUnitChanged(unit)
-                                        unitDropdownExpanded = false
-                                    },
-                                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
-                                    modifier = Modifier.testTag("strength_unit_item_$unit")
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Helper text below Strength field
-                Text(
-                    text = stringResource(R.string.strength_helper_text),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MediciTheme.tokens.textSecondary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(start = MediciTheme.spacing.small)
-                )
-
-                if (showError && draftMedicine.strength.isNotBlank() && availableUnits.isNotEmpty() && draftMedicine.strengthUnit.isBlank()) {
-                    Text(
-                        text = stringResource(R.string.error_strength_unit_required),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MediciTheme.tokens.warning,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .padding(start = MediciTheme.spacing.small)
-                            .testTag("error_strength_unit_required")
-                    )
-                }
-            }
 
             // Image Picker Section (Photo upload for medicine identification)
             Column(

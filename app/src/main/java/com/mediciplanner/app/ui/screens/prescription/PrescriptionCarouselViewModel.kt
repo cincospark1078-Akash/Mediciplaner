@@ -16,6 +16,7 @@ import com.mediciplanner.app.core.util.OcrHelper
 import com.mediciplanner.app.core.util.OcrParser
 import com.mediciplanner.app.core.util.OngoingStockCalculator
 import com.mediciplanner.app.core.util.ParsedMedicine
+import com.mediciplanner.app.core.util.UnitHelper
 import com.mediciplanner.app.data.local.entity.DoseScheduleEntity
 import com.mediciplanner.app.data.local.entity.DoseSlot
 import com.mediciplanner.app.data.local.entity.FoodRule
@@ -139,7 +140,7 @@ private fun computeTotalMedicineQuantityFromPairs(
 ): Pair<Double, String>? {
     if (duration <= 0 || amountsWithUnits.isEmpty()) return null
     val safeInterval = maxOf(1, interval)
-    val activeDays = (duration + safeInterval - 1) / safeInterval
+    val activeDays = (0 until duration).count { dayOffset -> dayOffset % safeInterval == 0 }
     if (activeDays <= 0) return null
 
     val primaryUnit = amountsWithUnits.firstOrNull { it.second.isNotBlank() }?.second?.trim() ?: return null
@@ -181,6 +182,7 @@ fun computeTotalMedicineSummary(
         "pcs", "টি" -> "মোট ওষুধ লাগবে: $formattedQuantity টি"
         "mL", "tsp" -> "আনুমানিক: $formattedQuantity mL"
         "puff" -> "মোট: $formattedQuantity puff"
+        "spray" -> "মোট: $formattedQuantity spray"
         "drop" -> "প্রায়: $formattedQuantity ফোঁটা"
         "unit" -> "মোট: $formattedQuantity unit"
         "application" -> "মোট: $formattedQuantity application"
@@ -712,6 +714,16 @@ class PrescriptionCarouselViewModel(
                         _errorMessage.value = "অনুগ্রহ করে সেবনের সময় সিলেক্ট করুন"
                         return false
                     }
+                    val firstInvalidSlotIdx = med.schedules.indexOfFirst { isDraftScheduleIncomplete(it) }
+                    if (firstInvalidSlotIdx >= 0) {
+                        _draftMedicine.update { current ->
+                            current.copy(
+                                schedules = current.schedules.mapIndexed { idx, sched ->
+                                    sched.copy(isExpanded = idx == firstInvalidSlotIdx)
+                                }
+                            )
+                        }
+                    }
                     if (med.schedules.any { it.time.isBlank() }) {
                         _errorMessage.value = "অনুগ্রহ করে সময় নির্ধারণ করুন"
                         return false
@@ -1032,12 +1044,20 @@ class PrescriptionCarouselViewModel(
     // Card 2 updates
     fun updateMedicineName(name: String) {
         _errorMessage.value = null
-        _draftMedicine.update { it.copy(name = name) }
+        val parsed = OcrParser.toDraftMedicine(ParsedMedicine(name = name))
+        _draftMedicine.update { current ->
+            current.copy(
+                name = name,
+                strength = parsed.strength,
+                strengthUnit = parsed.strengthUnit
+            )
+        }
         val selIdx = _selectedMedicineIndex.value
         if (selIdx != null && selIdx in _draftPrescription.value.medicines.indices) {
             _draftPrescription.update { pres ->
                 val updated = pres.medicines.toMutableList()
-                updated[selIdx] = updated[selIdx].copy(name = name)
+                val currentDraft = _draftMedicine.value
+                updated[selIdx] = currentDraft
                 pres.copy(medicines = updated)
             }
         }
@@ -1045,20 +1065,23 @@ class PrescriptionCarouselViewModel(
 
     fun updateMedicineType(newType: MedicineType) {
         _errorMessage.value = null
-        val validDoseUnits = getDoseUnitsForType(newType)
+        val defaultDoseUnit = UnitHelper.getDoseUnitsForType(newType).firstOrNull() ?: ""
         _draftMedicine.update { current ->
-            // Reset strength unit on type change to prevent mismatch
-            val updatedStrengthUnit = ""
-
-            // Reset dose units in schedules if not valid for new type
+            val parsed = OcrParser.toDraftMedicine(ParsedMedicine(name = current.name))
+            val newStrength = if (parsed.strength.isNotBlank()) parsed.strength else current.strength
+            val newStrengthUnit = when {
+                parsed.strengthUnit.isNotBlank() -> parsed.strengthUnit
+                current.type == newType -> current.strengthUnit
+                else -> ""
+            }
             val updatedSchedules = current.schedules.map { schedule ->
-                val updatedDoseUnit = if (schedule.doseUnit in validDoseUnits) schedule.doseUnit else ""
-                schedule.copy(doseUnit = updatedDoseUnit)
+                schedule.copy(doseUnit = defaultDoseUnit)
             }
 
             current.copy(
                 type = newType,
-                strengthUnit = updatedStrengthUnit,
+                strength = newStrength,
+                strengthUnit = newStrengthUnit,
                 schedules = updatedSchedules
             )
         }
@@ -1083,13 +1106,35 @@ class PrescriptionCarouselViewModel(
         _draftMedicine.update { it.copy(imagePath = imagePath) }
     }
 
+    private fun toggleExpandedSingleActive(
+        schedules: List<DraftSchedule>,
+        slot: DoseSlot
+    ): List<DraftSchedule> {
+        val target = schedules.firstOrNull { it.slot == slot } ?: return schedules
+        val shouldExpand = !target.isExpanded
+        return schedules.map { sched ->
+            when {
+                sched.slot == slot -> sched.copy(isExpanded = shouldExpand)
+                shouldExpand -> sched.copy(isExpanded = false)
+                else -> sched
+            }
+        }
+    }
+
     // Card 3 updates
     fun toggleSlot(slot: DoseSlot) {
         _errorMessage.value = null
         _draftMedicine.update { current ->
             val existing = current.schedules.find { it.slot == slot }
             val updatedSchedules = if (existing != null) {
-                current.schedules.filterNot { it.slot == slot }
+                val remaining = current.schedules.filterNot { it.slot == slot }
+                if (remaining.isNotEmpty() && remaining.none { it.isExpanded }) {
+                    remaining.mapIndexed { idx, sched ->
+                        if (idx == 0) sched.copy(isExpanded = true) else sched
+                    }
+                } else {
+                    remaining
+                }
             } else {
                 val defaultTime = when (slot) {
                     DoseSlot.MORNING -> "08:00"
@@ -1097,10 +1142,11 @@ class PrescriptionCarouselViewModel(
                     DoseSlot.NIGHT -> "22:00"
                     DoseSlot.CUSTOM -> ""
                 }
-                current.schedules + DraftSchedule(
+                val defaultDoseUnit = UnitHelper.getDoseUnitsForType(current.type).firstOrNull() ?: ""
+                current.schedules.map { it.copy(isExpanded = false) } + DraftSchedule(
                     slot = slot,
                     time = defaultTime,
-                    doseUnit = "",
+                    doseUnit = defaultDoseUnit,
                     isExpanded = true
                 )
             }
@@ -1110,10 +1156,7 @@ class PrescriptionCarouselViewModel(
 
     fun toggleScheduleExpanded(slot: DoseSlot) {
         _draftMedicine.update { current ->
-            val updated = current.schedules.map {
-                if (it.slot == slot) it.copy(isExpanded = !it.isExpanded) else it
-            }
-            current.copy(schedules = updated)
+            current.copy(schedules = toggleExpandedSingleActive(current.schedules, slot))
         }
     }
 
@@ -1337,19 +1380,33 @@ class PrescriptionCarouselViewModel(
     }
 
     fun updateMedicineNameAt(index: Int, name: String) {
-        updateMedicineAt(index) { it.copy(name = name) }
+        val parsed = OcrParser.toDraftMedicine(ParsedMedicine(name = name))
+        updateMedicineAt(index) { current ->
+            current.copy(
+                name = name,
+                strength = if (parsed.strength.isNotBlank()) parsed.strength else current.strength,
+                strengthUnit = if (parsed.strengthUnit.isNotBlank()) parsed.strengthUnit else current.strengthUnit
+            )
+        }
     }
 
     fun updateMedicineTypeAt(index: Int, newType: MedicineType) {
-        val validDoseUnits = getDoseUnitsForType(newType)
+        val defaultDoseUnit = UnitHelper.getDoseUnitsForType(newType).firstOrNull() ?: ""
         updateMedicineAt(index) { current ->
+            val parsed = OcrParser.toDraftMedicine(ParsedMedicine(name = current.name))
+            val newStrength = if (parsed.strength.isNotBlank()) parsed.strength else current.strength
+            val newStrengthUnit = when {
+                parsed.strengthUnit.isNotBlank() -> parsed.strengthUnit
+                current.type == newType -> current.strengthUnit
+                else -> ""
+            }
             val updatedSchedules = current.schedules.map { schedule ->
-                val updatedDoseUnit = if (schedule.doseUnit in validDoseUnits) schedule.doseUnit else ""
-                schedule.copy(doseUnit = updatedDoseUnit)
+                schedule.copy(doseUnit = defaultDoseUnit)
             }
             current.copy(
                 type = newType,
-                strengthUnit = if (current.type == newType) current.strengthUnit else "",
+                strength = newStrength,
+                strengthUnit = newStrengthUnit,
                 schedules = updatedSchedules
             )
         }
@@ -1368,7 +1425,14 @@ class PrescriptionCarouselViewModel(
         updateMedicineAt(index) { current ->
             val existing = current.schedules.find { it.slot == slot }
             val updatedSchedules = if (existing != null) {
-                current.schedules.filterNot { it.slot == slot }
+                val remaining = current.schedules.filterNot { it.slot == slot }
+                if (remaining.isNotEmpty() && remaining.none { it.isExpanded }) {
+                    remaining.mapIndexed { idx, sched ->
+                        if (idx == 0) sched.copy(isExpanded = true) else sched
+                    }
+                } else {
+                    remaining
+                }
             } else {
                 val defaultTime = when (slot) {
                     DoseSlot.MORNING -> "08:00"
@@ -1376,14 +1440,36 @@ class PrescriptionCarouselViewModel(
                     DoseSlot.NIGHT -> "22:00"
                     DoseSlot.CUSTOM -> ""
                 }
-                current.schedules + DraftSchedule(
+                val defaultDoseUnit = UnitHelper.getDoseUnitsForType(current.type).firstOrNull() ?: ""
+                current.schedules.map { it.copy(isExpanded = false) } + DraftSchedule(
                     slot = slot,
                     time = defaultTime,
-                    doseUnit = "",
+                    doseUnit = defaultDoseUnit,
                     isExpanded = true
                 )
             }
             current.copy(schedules = updatedSchedules)
+        }
+    }
+
+    fun toggleScheduleExpandedAt(index: Int, slot: DoseSlot) {
+        updateMedicineAt(index) { current ->
+            current.copy(schedules = toggleExpandedSingleActive(current.schedules, slot))
+        }
+    }
+
+    fun expandFirstInvalidSlotAt(index: Int) {
+        updateMedicineAt(index) { current ->
+            val firstInvalidIndex = current.schedules.indexOfFirst { isDraftScheduleIncomplete(it) }
+            if (firstInvalidIndex < 0) {
+                current
+            } else {
+                current.copy(
+                    schedules = current.schedules.mapIndexed { idx, sched ->
+                        sched.copy(isExpanded = idx == firstInvalidIndex)
+                    }
+                )
+            }
         }
     }
 
@@ -2144,14 +2230,14 @@ class PrescriptionCarouselViewModel(
         _editingMedicineId.value = null
         _initialPage.value = 0
         val draftMeds = prescriptionWithMedicines.medicines.map { medWithSched ->
-            val draftScheds = medWithSched.doseSchedules.map { sWithRem ->
+            val draftScheds = medWithSched.doseSchedules.mapIndexed { schedIdx, sWithRem ->
                 val sched = sWithRem.doseSchedule
                 DraftSchedule(
                     slot = sched.slot,
                     time = sched.time,
                     doseAmount = DoseAmountHelper.formatDoseAmount(sched.doseAmount, useBengaliDigits = false),
                     doseUnit = sched.doseUnit,
-                    isExpanded = true,
+                    isExpanded = schedIdx == 0,
                     foodRule = sched.foodRuleOverride ?: sched.foodRule,
                     id = sched.id
                 )
@@ -2217,14 +2303,14 @@ class PrescriptionCarouselViewModel(
         _editingMedicineId.value = null
         _initialPage.value = 1
         val draftMeds = prescriptionWithMedicines.medicines.map { medWithSched ->
-            val draftScheds = medWithSched.doseSchedules.map { sWithRem ->
+            val draftScheds = medWithSched.doseSchedules.mapIndexed { schedIdx, sWithRem ->
                 val sched = sWithRem.doseSchedule
                 DraftSchedule(
                     slot = sched.slot,
                     time = sched.time,
                     doseAmount = DoseAmountHelper.formatDoseAmount(sched.doseAmount, useBengaliDigits = false),
                     doseUnit = sched.doseUnit,
-                    isExpanded = true,
+                    isExpanded = schedIdx == 0,
                     foodRule = sched.foodRuleOverride ?: sched.foodRule,
                     id = sched.id
                 )
@@ -2278,14 +2364,14 @@ class PrescriptionCarouselViewModel(
         _editingMedicineId.value = medicineId
         _initialPage.value = 1
         val draftMeds = prescriptionWithMedicines.medicines.map { medWithSched ->
-            val draftScheds = medWithSched.doseSchedules.map { sWithRem ->
+            val draftScheds = medWithSched.doseSchedules.mapIndexed { schedIdx, sWithRem ->
                 val sched = sWithRem.doseSchedule
                 DraftSchedule(
                     slot = sched.slot,
                     time = sched.time,
                     doseAmount = DoseAmountHelper.formatDoseAmount(sched.doseAmount, useBengaliDigits = false),
                     doseUnit = sched.doseUnit,
-                    isExpanded = true,
+                    isExpanded = schedIdx == 0,
                     foodRule = sched.foodRuleOverride ?: sched.foodRule,
                     id = sched.id
                 )
@@ -2452,13 +2538,13 @@ class PrescriptionCarouselViewModel(
             prescriptionImagePaths = prescription?.prescriptionImagePaths ?: emptyList(),
             note = prescription?.note ?: ""
         )
-        val draftSchedules = schedules.map { sched ->
+        val draftSchedules = schedules.mapIndexed { schedIdx, sched ->
             DraftSchedule(
                 slot = sched.slot,
                 time = sched.time,
                 doseAmount = DoseAmountHelper.formatDoseAmount(sched.doseAmount, useBengaliDigits = false),
                 doseUnit = sched.doseUnit,
-                isExpanded = true,
+                isExpanded = schedIdx == 0,
                 foodRule = sched.foodRuleOverride ?: sched.foodRule,
                 id = sched.id
             )

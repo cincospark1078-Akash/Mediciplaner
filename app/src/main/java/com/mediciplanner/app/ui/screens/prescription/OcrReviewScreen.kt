@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -59,6 +60,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -73,6 +76,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -736,69 +740,61 @@ private fun OcrReviewMedicineCard(
                 }
             }
 
-            // Regular vs As-Needed Mode FilterChips
+            // As-Needed Toggle (প্রয়োজনে, default false)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testTag("ocr_review_mode_row_$index"),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(
+                        color = if (medicine.isAsNeeded) {
+                            MediciTheme.colors.primaryContainer.copy(alpha = 0.55f)
+                        } else {
+                            MediciTheme.colors.surface
+                        },
+                        shape = RoundedCornerShape(20.dp)
+                    )
+                    .border(
+                        width = 1.dp,
+                        color = if (medicine.isAsNeeded) {
+                            MediciTheme.colors.primary
+                        } else {
+                            MediciTheme.colors.outlineVariant
+                        },
+                        shape = RoundedCornerShape(20.dp)
+                    )
+                    .toggleable(
+                        value = medicine.isAsNeeded,
+                        role = Role.Switch,
+                        onValueChange = onAsNeededChanged
+                    )
+                    .padding(horizontal = 14.dp, vertical = 6.dp)
+                    .testTag("ocr_review_as_needed_toggle_$index"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                val isRegularSelected = !medicine.isAsNeeded
-                FilterChip(
-                    selected = isRegularSelected,
-                    onClick = { onAsNeededChanged(false) },
-                    label = {
-                        Text(
-                            text = stringResource(R.string.medicine_mode_regular),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                Text(
+                    text = stringResource(R.string.medicine_mode_as_needed),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (medicine.isAsNeeded) {
+                        MediciTheme.colors.primary
+                    } else {
+                        MediciTheme.colors.textPrimary
                     },
-                    shape = RoundedCornerShape(20.dp),
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MediciTheme.colors.primaryContainer,
-                        selectedLabelColor = MediciTheme.colors.primary,
-                        containerColor = MediciTheme.colors.surface,
-                        labelColor = MediciTheme.colors.textSecondary
-                    ),
-                    border = FilterChipDefaults.filterChipBorder(
-                        enabled = true,
-                        selected = isRegularSelected,
-                        borderColor = MediciTheme.colors.outlineVariant,
-                        selectedBorderColor = MediciTheme.colors.primary
-                    ),
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("ocr_review_mode_regular_$index")
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
-                val isAsNeededSelected = medicine.isAsNeeded
-                FilterChip(
-                    selected = isAsNeededSelected,
-                    onClick = { onAsNeededChanged(true) },
-                    label = {
-                        Text(
-                            text = stringResource(R.string.medicine_mode_as_needed),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    },
-                    shape = RoundedCornerShape(20.dp),
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MediciTheme.colors.primaryContainer,
-                        selectedLabelColor = MediciTheme.colors.primary,
-                        containerColor = MediciTheme.colors.surface,
-                        labelColor = MediciTheme.colors.textSecondary
-                    ),
-                    border = FilterChipDefaults.filterChipBorder(
-                        enabled = true,
-                        selected = isAsNeededSelected,
-                        borderColor = MediciTheme.colors.outlineVariant,
-                        selectedBorderColor = MediciTheme.colors.primary
-                    ),
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("ocr_review_mode_as_needed_$index")
+                Switch(
+                    checked = medicine.isAsNeeded,
+                    onCheckedChange = null,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = MediciTheme.colors.onPrimary,
+                        checkedTrackColor = MediciTheme.colors.primary,
+                        uncheckedThumbColor = MediciTheme.colors.textSecondary,
+                        uncheckedTrackColor = MediciTheme.colors.surface
+                    )
                 )
             }
 

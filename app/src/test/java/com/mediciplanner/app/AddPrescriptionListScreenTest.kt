@@ -384,42 +384,24 @@ class AddPrescriptionListScreenTest {
         // Verify all required section headers
         composeTestRule.onNodeWithTag("medicine_form_0_header_name").performScrollTo().assertTextEquals("ওষুধের নাম")
         composeTestRule.onNodeWithTag("medicine_form_0_header_type").performScrollTo().assertTextEquals("ধরন")
-        composeTestRule.onNodeWithTag("medicine_form_0_header_strength").performScrollTo().assertTextEquals("মাত্রা")
         composeTestRule.onNodeWithTag("medicine_form_0_header_schedule_dose").performScrollTo().assertTextEquals("সময়সূচি ও ডোজ")
         composeTestRule.onNodeWithTag("medicine_form_0_header_duration_stock").performScrollTo().assertTextEquals("মেয়াদ ও স্টক")
-        composeTestRule.onNodeWithTag("medicine_form_0_header_note").performScrollTo().assertTextEquals("নোট")
+        composeTestRule.onNodeWithTag("medicine_form_0_additional_info_header").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("medicine_form_0_note_input").assertDoesNotExist()
 
-        // 1. Name input
-        composeTestRule.onNodeWithTag("medicine_form_0_name_input").performScrollTo().performTextInput("ন্যাপা এক্সটেন্ড")
+        // 1. Merged Name + Strength input
+        composeTestRule.onNodeWithTag("medicine_form_0_name_input").performScrollTo().performTextInput("ন্যাপা এক্সটেন্ড 500 mg")
         composeTestRule.waitForIdle()
-        assertEquals("ন্যাপা এক্সটেন্ড", viewModel.draftPrescription.value.medicines[0].name)
-
-        // 2. Type Chips + Unit sync: pick SYRUP -> select mg/5mL -> switch to TABLET -> invalid unit cleared
-        composeTestRule.onNodeWithTag("medicine_form_0_type_chip_syrup").performScrollTo().performClick()
-        composeTestRule.waitForIdle()
-        assertEquals(MedicineType.SYRUP, viewModel.draftPrescription.value.medicines[0].type)
-
-        composeTestRule.onNodeWithTag("medicine_form_0_strength_unit_dropdown").performScrollTo().performClick()
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("medicine_form_0_strength_unit_item_mg/5mL").performClick()
-        composeTestRule.waitForIdle()
-        assertEquals("mg/5mL", viewModel.draftPrescription.value.medicines[0].strengthUnit)
-
-        composeTestRule.onNodeWithTag("medicine_form_0_type_chip_tablet").performScrollTo().performClick()
-        composeTestRule.waitForIdle()
-        assertEquals(MedicineType.TABLET, viewModel.draftPrescription.value.medicines[0].type)
-        assertEquals("", viewModel.draftPrescription.value.medicines[0].strengthUnit)
-
-        // 3. Strength + Unit for Tablet
-        composeTestRule.onNodeWithTag("medicine_form_0_strength_input").performScrollTo().performTextInput("500")
-        composeTestRule.onNodeWithTag("medicine_form_0_strength_unit_dropdown").performScrollTo().performClick()
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("medicine_form_0_strength_unit_item_mg").performClick()
-        composeTestRule.waitForIdle()
+        assertEquals("ন্যাপা এক্সটেন্ড 500 mg", viewModel.draftPrescription.value.medicines[0].name)
         assertEquals("500", viewModel.draftPrescription.value.medicines[0].strength)
         assertEquals("mg", viewModel.draftPrescription.value.medicines[0].strengthUnit)
 
-        // 4. Slot Chips (MORNING) -> Time Picker + Decimal Dose + Dose Unit Dropdown + Food Rule Chips
+        // 2. Type Chips: pick TABLET -> doseUnit auto-syncs to "টি"
+        composeTestRule.onNodeWithTag("medicine_form_0_type_chip_tablet").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(MedicineType.TABLET, viewModel.draftPrescription.value.medicines[0].type)
+
+        // 3. Slot Chips (MORNING) -> Time Picker + Decimal Dose + Auto-synced Dose Unit + Food Rule Chips
         composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_morning").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_slot_section_morning").performScrollTo().assertIsDisplayed()
@@ -432,11 +414,7 @@ class AddPrescriptionListScreenTest {
         assertEquals("1/2", viewModel.draftPrescription.value.medicines[0].schedules[0].doseAmount)
         assertEquals(0.5, viewModel.draftPrescription.value.medicines[0].schedules[0].parsedDoseAmount!!, 1e-6)
 
-        // Dose Unit Dropdown
-        composeTestRule.onNodeWithTag("medicine_form_0_dose_unit_morning").performScrollTo().performClick()
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("medicine_form_0_dose_unit_item_morning_টি").performClick()
-        composeTestRule.waitForIdle()
+        // Dose Unit is auto-synced from TABLET
         assertEquals("টি", viewModel.draftPrescription.value.medicines[0].schedules[0].doseUnit)
 
         // Food Rule Chips
@@ -465,7 +443,10 @@ class AddPrescriptionListScreenTest {
         assertEquals("15", viewModel.draftPrescription.value.medicines[0].durationDays)
         assertEquals(24, viewModel.draftPrescription.value.medicines[0].stockCount)
 
-        // 8. Note
+        // 8. Additional Info (collapsed initially -> tap header to expand Note)
+        composeTestRule.onNodeWithTag("medicine_form_0_additional_info_header").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_header_note").performScrollTo().assertTextEquals("নোট")
         composeTestRule.onNodeWithTag("medicine_form_0_note_input").performScrollTo().performTextInput("গ্যাসের সমস্যার জন্য")
         composeTestRule.waitForIdle()
         assertEquals("গ্যাসের সমস্যার জন্য", viewModel.draftPrescription.value.medicines[0].note)
@@ -495,23 +476,18 @@ class AddPrescriptionListScreenTest {
         composeTestRule.onNodeWithTag("add_prescription_add_medicine_button").performClick()
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithTag("medicine_form_0_name_input").performScrollTo().performTextInput("Seclo")
+        composeTestRule.onNodeWithTag("medicine_form_0_name_input").performScrollTo().performTextInput("Seclo 20 mg")
         composeTestRule.onNodeWithTag("medicine_form_0_type_chip_capsule").performScrollTo().performClick()
-        composeTestRule.onNodeWithTag("medicine_form_0_strength_input").performScrollTo().performTextInput("20")
-        composeTestRule.onNodeWithTag("medicine_form_0_strength_unit_dropdown").performScrollTo().performClick()
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("medicine_form_0_strength_unit_item_mg").performClick()
         composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_morning").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_morning").performScrollTo().performTextClearance()
         composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_morning").performTextInput("0.5")
-        composeTestRule.onNodeWithTag("medicine_form_0_dose_unit_morning").performScrollTo().performClick()
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("medicine_form_0_dose_unit_item_morning_pcs").performClick()
         composeTestRule.onNodeWithTag("medicine_form_0_food_rule_morning_before").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("medicine_form_0_interval_chip_1").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("medicine_form_0_duration_input").performScrollTo().performTextInput("14")
         composeTestRule.onNodeWithTag("medicine_form_0_stock_input").performScrollTo().performTextInput("30")
+        composeTestRule.onNodeWithTag("medicine_form_0_additional_info_header").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_note_input").performScrollTo().performTextInput("সকালে খালি পেটে")
         composeTestRule.waitForIdle()
 
@@ -532,7 +508,7 @@ class AddPrescriptionListScreenTest {
         assertEquals("ডা. করিম", savedPres.prescription.doctorName)
         assertEquals(1, savedPres.medicines.size)
         val savedMed = savedPres.medicines.first()
-        assertEquals("Seclo", savedMed.medicine.name)
+        assertEquals("Seclo 20 mg", savedMed.medicine.name)
         assertEquals(MedicineType.CAPSULE, savedMed.medicine.type)
         assertEquals(20.0, savedMed.medicine.strength!!, 1e-6)
         assertEquals("mg", savedMed.medicine.strengthUnit)
@@ -649,15 +625,9 @@ class AddPrescriptionListScreenTest {
         composeTestRule.onNodeWithTag("medicine_form_0_type_chip_tablet").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_morning").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_morning").performScrollTo().performTextInput("1")
-        composeTestRule.onNodeWithTag("medicine_form_0_dose_unit_morning").performScrollTo().performClick()
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("medicine_form_0_dose_unit_item_morning_pcs").performClick()
         composeTestRule.onNodeWithTag("medicine_form_0_food_rule_morning_after").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_night").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_night").performScrollTo().performTextInput("1")
-        composeTestRule.onNodeWithTag("medicine_form_0_dose_unit_night").performScrollTo().performClick()
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("medicine_form_0_dose_unit_item_night_pcs").performClick()
         composeTestRule.onNodeWithTag("medicine_form_0_food_rule_night_after").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("medicine_form_0_duration_input").performScrollTo().performTextInput("3")
         composeTestRule.waitForIdle()
@@ -775,9 +745,6 @@ class AddPrescriptionListScreenTest {
         composeTestRule.onNodeWithTag("medicine_form_card_content_0").assertIsDisplayed()
         composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_night").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_night").performScrollTo().performTextInput("1")
-        composeTestRule.onNodeWithTag("medicine_form_0_dose_unit_night").performScrollTo().performClick()
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("medicine_form_0_dose_unit_item_night_pcs").performClick()
         composeTestRule.onNodeWithTag("medicine_form_0_food_rule_night_after").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("medicine_form_0_duration_input").performScrollTo().performTextClearance()
         composeTestRule.onNodeWithTag("medicine_form_0_duration_input").performTextInput("3")
@@ -958,8 +925,19 @@ class AddPrescriptionListScreenTest {
         }
         composeTestRule.waitForIdle()
 
-        // Expanded card with existing imagePath shows photo header, preview, replace, and remove actions
+        // Expanded card with existing imagePath keeps additional info collapsed initially with presence summary
         composeTestRule.onNodeWithTag("medicine_form_card_content_0").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("medicine_form_0_additional_info_summary", useUnmergedTree = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextEquals("ছবি যোগ করা আছে")
+        composeTestRule.onNodeWithTag("medicine_form_0_image_preview_box").assertDoesNotExist()
+
+        // Tap additional info header -> reveals photo header, preview, replace, and remove actions
+        composeTestRule.onNodeWithTag("medicine_form_0_additional_info_header")
+            .performScrollTo()
+            .performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_header_image")
             .performScrollTo()
             .assertIsDisplayed()
@@ -974,8 +952,12 @@ class AddPrescriptionListScreenTest {
             .performScrollTo()
             .assertIsDisplayed()
 
-        // Newly added expanded card without photo shows photo header and upload action, then delete it
+        // Newly added expanded card without photo keeps additional info collapsed initially; expanding reveals upload action, then delete it
         composeTestRule.onNodeWithTag("add_prescription_add_medicine_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_1_additional_info_header")
+            .performScrollTo()
+            .performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_1_header_image")
             .performScrollTo()

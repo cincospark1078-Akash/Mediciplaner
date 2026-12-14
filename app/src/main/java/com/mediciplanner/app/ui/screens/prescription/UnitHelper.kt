@@ -12,4 +12,4 @@ fun getStrengthUnitsForType(type: MedicineType?): List<String> = UnitHelper.getS
 
 fun getDoseUnitsForType(type: MedicineType?): List<String> = UnitHelper.getDoseUnitsForType(type)
 
-fun getDefaultDoseUnitForType(type: MedicineType?): String = UnitHelper.getDefaultDoseUnitForType(type)
+

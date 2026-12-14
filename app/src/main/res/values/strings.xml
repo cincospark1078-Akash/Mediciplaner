@@ -153,15 +153,15 @@
 
     <!-- Card 2: Medicine Details -->
     <string name="card2_title">ওষুধের বিবরণ</string>
-    <string name="card2_subtitle">ওষুধের নাম, মাত্রা ও ধরন উল্লেখ করুন</string>
+    <string name="card2_subtitle">ওষুধের নাম ও মাত্রা উল্লেখ করুন</string>
     <string name="field_medicine_name">ওষুধের নাম ও মাত্রা *</string>
-    <string name="field_medicine_placeholder">যেমন: Napa 500</string>
-    <string name="medicine_name_helper_text">ওষুধের নাম ও মাত্রা — যেমন: Napa 500</string>
+    <string name="field_medicine_placeholder">যেমন: Napa 500 বা Augmentin 625 Duo</string>
+    <string name="field_medicine_name_helper">ওষুধের নাম ও মাত্রা একসাথে লিখুন (যেমন: Napa 500)</string>
     <string name="field_medicine_type">ওষুধের ধরন *</string>
     <string name="field_strength">মাত্রা / শক্তি (ঐচ্ছিক)</string>
     <string name="field_strength_placeholder">যেমন: ৫০০</string>
     <string name="field_strength_unit">মাত্রার একক</string>
-    <string name="error_name_required">ওষুধের নাম লিখুন</string>
+    <string name="error_name_required">ওষুধের নাম ও মাত্রা লিখুন</string>
     <string name="error_type_required">ওষুধের ধরন নির্বাচন করুন</string>
 
     <!-- Card 3: Schedule & Dose -->
@@ -216,15 +216,19 @@
     <string name="field_interval_label">কত দিন পর পর খাবেন? *</string>
     <string name="interval_everyday">প্রতিদিন</string>
     <string name="interval_daily">প্রতি ১ দিন পর</string>
-    <string name="interval_every_2_days">প্রতি ২ দিন পর</string>
+    <string name="interval_every_2_days">১ দিন পরপর</string>
+    <string name="interval_alternate">১ দিন পরপর</string>
     <string name="interval_every_3_days">প্রতি ৩ দিন পর</string>
     <string name="interval_weekly">সাপ্তাহিক</string>
-    <string name="interval_custom">কাস্টম</string>
+    <string name="interval_custom">অন্যান্য বিরতি</string>
+    <string name="interval_other">অন্যান্য বিরতি</string>
     <string name="interval_custom_dialog_title">কাস্টম বিরতি (দিন)</string>
     <string name="interval_custom_placeholder">যেমন: ৪, ১৪ বা ৩০</string>
     <string name="interval_custom_confirm">ঠিক আছে</string>
     <string name="interval_custom_cancel">বাতিল</string>
-    <string name="interval_custom_badge">প্রতি %1$s দিন পর পর</string>
+    <string name="interval_custom_badge">অন্যান্য বিরতি (%1$s দিন)</string>
+    <string name="interval_other_badge">অন্যান্য বিরতি (%1$s দিন)</string>
+    <string name="interval_helper_text">প্রেসক্রিপশনে উল্লিখিত বিরতি সেট করুন (যেমন: প্রতি ৩ বা ৪ দিন পরপর)</string>
     <string name="error_interval_greater_than_duration">মেয়াদের চেয়ে বেশি বিরতি দেয়া যাবে না</string>
 
     <!-- Carousel Footer & Actions -->
@@ -701,6 +705,7 @@
     <string name="msg_about_loading">তথ্য লোড হচ্ছে।</string>
     <string name="slot_expand">বিস্তারিত দেখুন</string>
     <string name="slot_collapse">সংকুচিত করুন</string>
+    <string name="slot_incomplete_badge">অসম্পূর্ণ</string>
     <string name="slot_emoji_morning">☀️</string>
     <string name="slot_emoji_noon">🌤️</string>
     <string name="slot_emoji_night">🌙</string>
@@ -764,6 +769,15 @@
     <string name="ongoing_stock_estimate_days">আপনার মজুত অনুযায়ী আনুমানিক %1$s দিন পর্যন্ত চলবে</string>
     <string name="ongoing_stock_fallback_notice">স্টক যোগ করুন, নাহলে মাত্র ৭ দিনের রিমাইন্ডার পাবেন</string>
     <string name="ongoing_stock_below_one_day">মজুত ১ দিনেরও কম—সাময়িক ৭ দিনের ফলব্যাক রিমাইন্ডার চালু আছে।</string>
+    <string name="ongoing_stock_below_one_day_refill">মজুত ১ দিনেরও কম — রিফিল করুন; সাময়িক ৭ দিনের রিমাইন্ডার চালু আছে</string>
+    <string name="section_header_additional_info">অতিরিক্ত তথ্য (ঐচ্ছিক)</string>
+    <string name="additional_info_summary_note_and_photo">নোট ও ছবি যোগ করা আছে</string>
+    <string name="additional_info_summary_note_only">নোট যোগ করা আছে</string>
+    <string name="additional_info_summary_photo_only">ছবি যোগ করা আছে</string>
+    <string name="additional_info_summary_empty">নোট বা ছবি যোগ করতে ট্যাপ করুন</string>
+    <string name="additional_info_summary_note_empty">নোট যোগ করতে ট্যাপ করুন</string>
+    <string name="additional_info_expand_desc">অতিরিক্ত তথ্য দেখান</string>
+    <string name="additional_info_collapse_desc">অতিরিক্ত তথ্য লুকান</string>
 
     <!-- Dose sanity & helper strings -->
     <string name="strength_field_helper_text">ওষুধের শক্তি লিখুন (যেমন: 500 mg)</string>
@@ -782,7 +796,6 @@
     <string name="dose_helper_spray">একবারে কত spray দেবেন (যেমন: 1 বা 2 spray)</string>
     <string name="dose_helper_ointment">একবারে কত বার লাগাবেন (যেমন: 1 বার)</string>
     <string name="dose_helper_injection">একবারে কত mL দেবেন (যেমন: 1 বা 2 mL)</string>
-    <string name="dose_select_type_first">প্রথমে ওষুধের ধরন নির্বাচন করুন</string>
     <string name="warning_dose_amount_high">একবারে এত বেশি ওষুধ (%1$s %2$s)? দয়া করে যাচাই করুন।</string>
     <string name="warning_stock_less_than_single_dose">আপনার মজুদ (স্টক) এক ডোজের চেয়ে কম, আবার চেক করুন।</string>
 

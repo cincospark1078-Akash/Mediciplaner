@@ -46,17 +46,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.MenuAnchorType
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
@@ -73,10 +72,11 @@ import com.mediciplanner.app.data.local.entity.MedicineType
 import com.mediciplanner.app.ui.components.AccessibleTimeInputDialog
 import com.mediciplanner.app.ui.screens.prescription.DraftMedicine
 import com.mediciplanner.app.ui.screens.prescription.DraftSchedule
+import com.mediciplanner.app.ui.screens.prescription.buildSlotCollapsedSummary
 import com.mediciplanner.app.ui.screens.prescription.getDoseSlotResId
 import com.mediciplanner.app.ui.screens.prescription.getFoodRuleLabelResId
 import com.mediciplanner.app.ui.screens.prescription.getFoodRuleResId
-import com.mediciplanner.app.ui.screens.prescription.getUnitResId
+import com.mediciplanner.app.ui.screens.prescription.isDraftScheduleIncomplete
 import java.util.Locale
 
 fun getSlotColor(slot: DoseSlot): Color {
@@ -281,7 +281,7 @@ fun Card3ScheduleDose(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ScheduleSectionItem(
     schedule: DraftSchedule,
@@ -295,20 +295,27 @@ private fun ScheduleSectionItem(
     onFoodRuleChanged: (FoodRule) -> Unit,
     showError: Boolean
 ) {
+    val slotTag = schedule.slot.name.lowercase()
     val slotTitle = stringResource(getDoseSlotResId(schedule.slot))
-    val isAmountEmpty = schedule.doseAmount.isBlank()
-    val isUnitEmpty = schedule.doseUnit.isBlank()
+    val isIncomplete = isDraftScheduleIncomplete(schedule)
 
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .testTag("schedule_item_${schedule.slot.name.lowercase()}"),
+            .testTag("schedule_item_$slotTag"),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
             containerColor = getSlotColor(schedule.slot),
             contentColor = MediciTheme.colors.textPrimary
         ),
-        border = BorderStroke(1.dp, MediciTheme.colors.outlineVariant),
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (!schedule.isExpanded && isIncomplete) {
+                MediciTheme.colors.warning.copy(alpha = 0.7f)
+            } else {
+                MediciTheme.colors.outlineVariant
+            }
+        ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(
@@ -320,53 +327,107 @@ private fun ScheduleSectionItem(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(12.dp))
                     .clickable { onToggleExpanded() }
-                    .padding(MediciTheme.spacing.small),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                    .padding(horizontal = MediciTheme.spacing.small, vertical = 4.dp)
+                    .testTag("schedule_header_$slotTag"),
+                horizontalArrangement = Arrangement.spacedBy(MediciTheme.spacing.small),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(MediciTheme.spacing.small)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Schedule,
-                        contentDescription = slotTitle,
-                        tint = MediciTheme.colors.primary
+                Icon(
+                    imageVector = Icons.Default.Schedule,
+                    contentDescription = slotTitle,
+                    tint = if (!schedule.isExpanded && isIncomplete) {
+                        MediciTheme.colors.warning
+                    } else {
+                        MediciTheme.colors.primary
+                    },
+                    modifier = Modifier.size(18.dp)
+                )
+                if (schedule.isExpanded) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(MediciTheme.spacing.small)
+                    ) {
+                        Text(
+                            text = slotTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MediciTheme.colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        val formattedTime = formatTime(schedule.time, is24Hour)
+                        Text(
+                            text = if (formattedTime.isNotBlank()) {
+                                "($formattedTime)"
+                            } else {
+                                "(${stringResource(R.string.field_select_time)})"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (showError && schedule.time.isBlank()) {
+                                MediciTheme.colors.warning
+                            } else {
+                                MediciTheme.colors.textSecondary
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                } else {
+                    val summaryText = buildSlotCollapsedSummary(
+                        schedule = schedule,
+                        medicineType = medicineType,
+                        is24Hour = is24Hour
                     )
                     Text(
-                        text = slotTitle,
-                        style = MaterialTheme.typography.titleMedium,
+                        text = summaryText,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
                         color = MediciTheme.colors.textPrimary,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("schedule_summary_$slotTag")
                     )
-                    val formattedTime = formatTime(schedule.time, is24Hour)
-                    Text(
-                        text = if (formattedTime.isNotBlank()) {
-                            "($formattedTime)"
-                        } else {
-                            "(${stringResource(R.string.field_select_time)})"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (showError && schedule.time.isBlank()) {
-                            MediciTheme.colors.warning
-                        } else {
-                            MediciTheme.colors.textSecondary
-                        },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    if (isIncomplete) {
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = MediciTheme.colors.warning.copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, MediciTheme.colors.warning)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.slot_incomplete_badge),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MediciTheme.colors.warning,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                                    .testTag("schedule_incomplete_$slotTag")
+                            )
+                        }
+                    }
                 }
 
-                IconButton(onClick = onToggleExpanded) {
+                IconButton(
+                    onClick = onToggleExpanded,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("schedule_toggle_$slotTag")
+                ) {
                     Icon(
                         imageVector = if (schedule.isExpanded) {
                             Icons.Default.KeyboardArrowUp
                         } else {
                             Icons.Default.KeyboardArrowDown
                         },
-                        contentDescription = slotTitle,
+                        contentDescription = stringResource(
+                            if (schedule.isExpanded) R.string.slot_collapse else R.string.slot_expand
+                        ),
                         tint = MediciTheme.tokens.textSecondary
                     )
                 }
@@ -450,12 +511,13 @@ private fun ScheduleSectionItem(
                         )
                     }
 
-                    // Reusable DoseInputRow component ensuring uniform design and independent state across all slots
+                    // Focused DoseInputRow component synced with MedicineType
                     DoseInputRow(
                         schedule = schedule,
                         availableUnits = availableUnits,
                         onAmountChanged = onAmountChanged,
                         onUnitChanged = onUnitChanged,
+                        medicineType = medicineType,
                         showError = showError
                     )
 

@@ -690,6 +690,19 @@ private fun MedicineDetailPageContent(
                                     )
                                 }
                                 if (medicine.stockCount > 0 && ongoingPlan.isBelowOneDayStock) {
+                                    val approxDays = ceil(ongoingPlan.daysRemaining).toInt().coerceAtLeast(1)
+                                    Text(
+                                        text = stringResource(
+                                            R.string.stock_low_days_badge,
+                                            toBengaliDigits(approxDays.toString())
+                                        ),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MediciTheme.colors.warning,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.testTag("medicine_detail_ongoing_low_stock")
+                                    )
                                     Text(
                                         text = stringResource(R.string.ongoing_stock_below_one_day),
                                         style = MaterialTheme.typography.labelSmall,

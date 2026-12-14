@@ -1,10 +1,15 @@
 package com.mediciplanner.app.ui.screens.prescription
 
 import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import com.mediciplanner.app.R
+import com.mediciplanner.app.core.util.DoseAmountHelper
+import com.mediciplanner.app.core.util.formatTime
 import com.mediciplanner.app.data.local.entity.DoseSlot
 import com.mediciplanner.app.data.local.entity.FoodRule
 import com.mediciplanner.app.data.local.entity.MedicineType
+import com.mediciplanner.app.ui.screens.home.toBengaliDigits
 
 @StringRes
 fun getMedicineTypeResId(type: MedicineType): Int {
@@ -190,4 +195,54 @@ fun getStockUnitSuffixResId(type: MedicineType?): Int {
         MedicineType.OINTMENT -> R.string.stock_unit_application
         null -> R.string.stock_unit_ti
     }
+}
+
+fun isDraftScheduleIncomplete(schedule: DraftSchedule): Boolean {
+    return schedule.time.isBlank() ||
+        DoseAmountHelper.parseDoseAmount(schedule.doseAmount) == null ||
+        schedule.doseUnit.isBlank() ||
+        schedule.foodRule == null
+}
+
+@Composable
+fun resolveDisplayDoseUnit(
+    doseUnit: String,
+    medicineType: MedicineType?
+): String {
+    val clean = doseUnit.trim()
+    return when (clean) {
+        "pcs", "টি" -> stringResource(R.string.unit_ti)
+        "mL" -> stringResource(R.string.unit_ml)
+        "drop" -> stringResource(R.string.unit_drop_bn)
+        "puff" -> stringResource(R.string.unit_puff)
+        "spray" -> stringResource(R.string.unit_spray)
+        "application" -> stringResource(R.string.unit_application_bn)
+        "tsp" -> stringResource(R.string.unit_tsp)
+        "unit" -> stringResource(R.string.unit_unit)
+        "" -> if (medicineType != null) stringResource(getDoseUnitDisplayResId(medicineType)) else ""
+        else -> clean
+    }
+}
+
+@Composable
+fun buildSlotCollapsedSummary(
+    schedule: DraftSchedule,
+    medicineType: MedicineType?,
+    is24Hour: Boolean
+): String {
+    val slotTitle = stringResource(getDoseSlotResId(schedule.slot))
+    val timePart = schedule.time.takeIf { it.isNotBlank() }?.let { rawTime ->
+        toBengaliDigits(formatTime(rawTime, is24Hour))
+    }
+    val parsedAmount = DoseAmountHelper.parseDoseAmount(schedule.doseAmount)
+    val unitLabel = resolveDisplayDoseUnit(schedule.doseUnit, medicineType)
+    val dosePart = parsedAmount?.let { amount ->
+        val amountText = DoseAmountHelper.formatDoseAmount(amount, useBengaliDigits = true)
+        if (unitLabel.isNotBlank()) "$amountText $unitLabel" else amountText
+    }
+    val foodRulePart = schedule.foodRule?.let { rule ->
+        stringResource(getFoodRuleResId(rule))
+    }
+
+    return listOfNotNull(slotTitle, timePart, dosePart, foodRulePart).joinToString(separator = " • ")
 }

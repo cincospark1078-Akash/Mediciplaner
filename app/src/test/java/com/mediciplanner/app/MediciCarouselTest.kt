@@ -151,8 +151,8 @@ class MediciCarouselTest {
 
         // "mg" is invalid for SYRUP strength, so strengthUnit must be cleared
         assertEquals("", viewModel.draftMedicine.value.strengthUnit)
-        // Dose unit "pcs" was not valid for SYRUP, so it must be cleared to ""
-        assertEquals("", viewModel.draftMedicine.value.schedules[0].doseUnit)
+        // Dose unit auto-syncs to SYRUP default ("mL")
+        assertEquals("mL", viewModel.draftMedicine.value.schedules[0].doseUnit)
 
         // Test clearStrengthUnit explicitly
         viewModel.updateStrengthUnit("mg/5mL")
@@ -916,28 +916,34 @@ class MediciCarouselTest {
             }
         }
 
-        // Initially both Morning and Night default to AFTER
-        composeTestRule.onNodeWithTag("food_rule_row_morning").performScrollTo()
-        composeTestRule.onNodeWithTag("food_rule_chip_morning_after").performScrollTo().assertIsSelected()
+        // Auto-collapse keeps only newly added Night expanded initially; Morning is collapsed with summary
+        composeTestRule.onNodeWithTag("schedule_summary_morning", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("food_rule_row_night").performScrollTo()
         composeTestRule.onNodeWithTag("food_rule_chip_night_after").performScrollTo().assertIsSelected()
 
-        // Change Morning to BEFORE -> Night must remain AFTER
-        composeTestRule.onNodeWithTag("food_rule_row_morning").performScrollTo()
+        // Tap Morning header to expand Morning (auto-collapses Night) and change Morning to BEFORE
+        composeTestRule.onNodeWithTag("schedule_header_morning").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("food_rule_chip_morning_after").performScrollTo().assertIsSelected()
+        composeTestRule.onNodeWithTag("food_rule_row_night").assertDoesNotExist()
         composeTestRule.onNodeWithTag("food_rule_chip_morning_before").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("food_rule_chip_morning_before").assertIsSelected()
         composeTestRule.onNodeWithTag("food_rule_chip_morning_after").assertIsNotSelected()
-        composeTestRule.onNodeWithTag("food_rule_row_night").performScrollTo()
+
+        // Tap Night header to expand Night (auto-collapses Morning) -> Night must remain AFTER, then change Night to EMPTY
+        composeTestRule.onNodeWithTag("schedule_header_night").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("food_rule_row_morning").assertDoesNotExist()
         composeTestRule.onNodeWithTag("food_rule_chip_night_after").performScrollTo().assertIsSelected()
         composeTestRule.onNodeWithTag("food_rule_chip_night_before").assertIsNotSelected()
-
-        // Change Night to EMPTY -> Morning must remain BEFORE
-        composeTestRule.onNodeWithTag("food_rule_row_night").performScrollTo()
         composeTestRule.onNodeWithTag("food_rule_chip_night_empty").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("food_rule_chip_night_empty").assertIsSelected()
-        composeTestRule.onNodeWithTag("food_rule_row_morning").performScrollTo()
+
+        // Tap Morning header again -> Morning must remain BEFORE
+        composeTestRule.onNodeWithTag("schedule_header_morning").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("food_rule_chip_morning_before").performScrollTo().assertIsSelected()
     }
 

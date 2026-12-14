@@ -800,6 +800,7 @@ fun AddPrescriptionListScreen(
                         onStrengthChanged = { viewModel.updateStrengthAt(index, it) },
                         onStrengthUnitChanged = { viewModel.updateStrengthUnitAt(index, it) },
                         onToggleSlot = { viewModel.toggleSlotAt(index, it) },
+                        onToggleSlotExpanded = { viewModel.toggleScheduleExpandedAt(index, it) },
                         onSlotTimeChanged = { slot, time -> viewModel.updateScheduleTimeAt(index, slot, time) },
                         onSlotDoseAmountChanged = { slot, amt -> viewModel.updateScheduleDoseAmountAt(index, slot, amt) },
                         onSlotDoseUnitChanged = { slot, unit -> viewModel.updateScheduleDoseUnitAt(index, slot, unit) },
@@ -902,6 +903,9 @@ fun AddPrescriptionListScreen(
                                 hasIntervalError
                             if (hasAnyMedError) {
                                 expandedMap[idx] = true
+                                if (hasSlotError) {
+                                    viewModel.expandFirstInvalidSlotAt(idx)
+                                }
                                 if (firstInvalidMedIndex == null) {
                                     firstInvalidMedIndex = idx
                                 }

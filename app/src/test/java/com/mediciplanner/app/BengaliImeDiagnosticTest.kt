@@ -382,6 +382,8 @@ class BengaliImeDiagnosticTest {
             }
         }
         composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_additional_info_header").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_note_input").performScrollTo().performClick()
         simulateGboardBengaliSequence("Prescription: নোট") {
             draftFlow.value.note

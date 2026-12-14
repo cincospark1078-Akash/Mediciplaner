@@ -93,7 +93,7 @@ class NoPrefillDefaultsTest {
         viewModel.toggleSlot(DoseSlot.MORNING)
         val carouselSlot = viewModel.draftMedicine.value.schedules.single()
         assertEquals("", carouselSlot.doseAmount)
-        assertEquals("", carouselSlot.doseUnit)
+        assertEquals("টি", carouselSlot.doseUnit)
         assertNull(carouselSlot.foodRule)
 
         val idx = viewModel.addEmptyDraftMedicine()
@@ -101,7 +101,7 @@ class NoPrefillDefaultsTest {
         viewModel.toggleSlotAt(idx, DoseSlot.NIGHT)
         val listSlot = viewModel.draftPrescription.value.medicines[idx].schedules.single()
         assertEquals("", listSlot.doseAmount)
-        assertEquals("", listSlot.doseUnit)
+        assertEquals("টি", listSlot.doseUnit)
         assertNull(listSlot.foodRule)
 
         val ocrDraft = OcrParser.toDraftMedicine(
@@ -406,9 +406,6 @@ class NoPrefillDefaultsTest {
         assertEquals("", viewModel.draftPrescription.value.medicines.single().schedules.single().time)
 
         composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_custom").performScrollTo().performTextInput("1")
-        composeTestRule.onNodeWithTag("medicine_form_0_dose_unit_custom").performScrollTo().performClick()
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("medicine_form_0_dose_unit_item_custom_টি").performClick()
         composeTestRule.onNodeWithTag("medicine_form_0_food_rule_custom_after").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("medicine_form_0_duration_input").performScrollTo().performTextInput("7")
         composeTestRule.waitForIdle()

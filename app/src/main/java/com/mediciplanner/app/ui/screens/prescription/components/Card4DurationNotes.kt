@@ -1,6 +1,13 @@
 package com.mediciplanner.app.ui.screens.prescription.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -21,6 +29,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Medication
 import androidx.compose.material.icons.filled.Remove
@@ -32,6 +43,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -42,11 +54,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,14 +69,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.core.util.DoseAmountHelper
+import com.mediciplanner.app.core.util.OngoingStockCalculator
 import com.mediciplanner.app.ui.components.BouncingButton
 import com.mediciplanner.app.ui.components.BouncingOutlinedButton
 import com.mediciplanner.app.ui.screens.home.toBengaliDigits
 import com.mediciplanner.app.ui.screens.prescription.DraftMedicine
 import com.mediciplanner.app.ui.screens.prescription.DraftPrescription
+import com.mediciplanner.app.ui.screens.prescription.computeTotalMedicineQuantity
 import com.mediciplanner.app.ui.screens.prescription.computeTotalMedicineSummary
 import com.mediciplanner.app.ui.screens.prescription.getStockLabelResId
 import com.mediciplanner.app.ui.screens.prescription.getStockPlaceholderResId
+import java.math.BigDecimal
+import java.math.RoundingMode
+import kotlin.math.ceil
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -181,6 +202,43 @@ fun Card4DurationNotes(
                 }
             }
 
+            if (draftMedicine.isAsNeeded) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            color = MediciTheme.colors.primaryContainer.copy(alpha = 0.6f),
+                            shape = RoundedCornerShape(20.dp)
+                        )
+                        .border(
+                            width = 1.dp,
+                            color = MediciTheme.colors.primary.copy(alpha = 0.25f),
+                            shape = RoundedCornerShape(20.dp)
+                        )
+                        .padding(horizontal = 16.dp, vertical = 14.dp)
+                        .semantics(mergeDescendants = true) {}
+                        .testTag("card4_as_needed_info")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Info,
+                            contentDescription = null,
+                            tint = MediciTheme.colors.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.as_needed_info),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MediciTheme.colors.textPrimary,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            } else {
             // === INTERVAL / FREQUENCY SECTION ===
             Column(
                 modifier = Modifier
@@ -208,8 +266,8 @@ fun Card4DurationNotes(
                     )
                 }
 
-                val currentInterval = draftMedicine.intervalDays
-                val standardIntervals = listOf(1, 2, 3, 7)
+                val currentInterval = maxOf(1, draftMedicine.intervalDays)
+                val standardIntervals = listOf(1, 2)
                 val isCustomActive = currentInterval !in standardIntervals
 
                 FlowRow(
@@ -217,13 +275,10 @@ fun Card4DurationNotes(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // 0: প্রতিদিন (Every day - intervalDays = 1, default selected)
+                    // 1: প্রতিদিন (Every day - intervalDays = 1, default selected)
                     FilterChip(
-                        selected = currentInterval == 1 && selectedDailyVariant == 0,
-                        onClick = {
-                            selectedDailyVariant = 0
-                            onIntervalChanged(1)
-                        },
+                        selected = currentInterval == 1,
+                        onClick = { onIntervalChanged(1) },
                         label = {
                             Text(
                                 text = stringResource(R.string.interval_everyday),
@@ -238,40 +293,16 @@ fun Card4DurationNotes(
                             labelColor = MediciTheme.colors.textPrimary
                         ),
                         shape = RoundedCornerShape(20.dp),
-                        modifier = Modifier.testTag("interval_chip_everyday")
-                    )
-
-                    // 1: প্রতি ১ দিন পর (Every 1 day - intervalDays = 1)
-                    FilterChip(
-                        selected = currentInterval == 1 && selectedDailyVariant == 1,
-                        onClick = {
-                            selectedDailyVariant = 1
-                            onIntervalChanged(1)
-                        },
-                        label = {
-                            Text(
-                                text = stringResource(R.string.interval_daily),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MediciTheme.colors.primary,
-                            selectedLabelColor = MediciTheme.colors.onPrimary,
-                            containerColor = MediciTheme.colors.card,
-                            labelColor = MediciTheme.colors.textPrimary
-                        ),
-                        shape = RoundedCornerShape(20.dp),
                         modifier = Modifier.testTag("interval_chip_1")
                     )
 
-                    // 2: প্রতি ২ দিন পর (Every 2 days)
+                    // 2: ১ দিন পরপর (Alternate days - intervalDays = 2)
                     FilterChip(
                         selected = currentInterval == 2,
                         onClick = { onIntervalChanged(2) },
                         label = {
                             Text(
-                                text = stringResource(R.string.interval_every_2_days),
+                                text = stringResource(R.string.interval_alternate),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -286,49 +317,7 @@ fun Card4DurationNotes(
                         modifier = Modifier.testTag("interval_chip_2")
                     )
 
-                    // 3: প্রতি ৩ দিন পর (Every 3 days)
-                    FilterChip(
-                        selected = currentInterval == 3,
-                        onClick = { onIntervalChanged(3) },
-                        label = {
-                            Text(
-                                text = stringResource(R.string.interval_every_3_days),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MediciTheme.colors.primary,
-                            selectedLabelColor = MediciTheme.colors.onPrimary,
-                            containerColor = MediciTheme.colors.card,
-                            labelColor = MediciTheme.colors.textPrimary
-                        ),
-                        shape = RoundedCornerShape(20.dp),
-                        modifier = Modifier.testTag("interval_chip_3")
-                    )
-
-                    // 7: সাপ্তাহিক (Weekly)
-                    FilterChip(
-                        selected = currentInterval == 7,
-                        onClick = { onIntervalChanged(7) },
-                        label = {
-                            Text(
-                                text = stringResource(R.string.interval_weekly),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MediciTheme.colors.primary,
-                            selectedLabelColor = MediciTheme.colors.onPrimary,
-                            containerColor = MediciTheme.colors.card,
-                            labelColor = MediciTheme.colors.textPrimary
-                        ),
-                        shape = RoundedCornerShape(20.dp),
-                        modifier = Modifier.testTag("interval_chip_7")
-                    )
-
-                    // Custom Interval Chip
+                    // 3: অন্যান্য বিরতি (Custom Interval Chip)
                     val customLabel = if (isCustomActive) {
                         stringResource(R.string.interval_custom_badge, toBengaliDigits(currentInterval.toString()))
                     } else {
@@ -359,9 +348,22 @@ fun Card4DurationNotes(
                     )
                 }
 
+                Text(
+                    text = stringResource(R.string.interval_helper_text),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MediciTheme.colors.textSecondary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .padding(start = 4.dp)
+                        .testTag("interval_helper_text")
+                )
+
                 // Interval > Duration Warning validation
                 val parsedDurationForInterval = draftMedicine.durationDays.toIntOrNull()
-                val isIntervalExceeded = parsedDurationForInterval != null && currentInterval > parsedDurationForInterval
+                val isIntervalExceeded = !draftMedicine.isOngoing &&
+                    parsedDurationForInterval != null &&
+                    currentInterval > parsedDurationForInterval
                 if (isIntervalExceeded || intervalError != null) {
                     Text(
                         text = intervalError ?: stringResource(R.string.error_interval_greater_than_duration),
@@ -376,6 +378,43 @@ fun Card4DurationNotes(
                 }
             }
 
+            if (draftMedicine.isOngoing) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            color = MediciTheme.colors.primaryContainer.copy(alpha = 0.6f),
+                            shape = RoundedCornerShape(20.dp)
+                        )
+                        .border(
+                            width = 1.dp,
+                            color = MediciTheme.colors.primary.copy(alpha = 0.25f),
+                            shape = RoundedCornerShape(20.dp)
+                        )
+                        .padding(horizontal = 16.dp, vertical = 14.dp)
+                        .semantics(mergeDescendants = true) {}
+                        .testTag("card4_ongoing_info")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Info,
+                            contentDescription = null,
+                            tint = MediciTheme.colors.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.ongoing_info),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MediciTheme.colors.textPrimary,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            } else {
             // Duration in Days (with +/- buttons)
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -492,6 +531,7 @@ fun Card4DurationNotes(
                     )
                 }
             }
+            }
 
             // Stock Quantity (with +/- buttons)
             Column(
@@ -584,92 +624,357 @@ fun Card4DurationNotes(
                         )
                     }
                 }
-            }
-
-            // Total Medicine Calculation Summary (displayed only when Duration > 0)
-            val durationInt = draftMedicine.durationDays.toIntOrNull() ?: 0
-            val calculatedSummary = totalMedicineSummary ?: computeTotalMedicineSummary(
-                duration = durationInt,
-                interval = draftMedicine.intervalDays,
-                schedules = draftMedicine.schedules
-            )
-            if (durationInt > 0 && calculatedSummary.isNotBlank()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(
-                            color = MediciTheme.colors.primaryContainer,
-                            shape = RoundedCornerShape(20.dp)
-                        )
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
-                        .testTag("total_medicine_summary_box")
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Medication,
-                            contentDescription = null,
-                            tint = MediciTheme.colors.primary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text(
-                            text = calculatedSummary,
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = MediciTheme.colors.primary,
-                            modifier = Modifier.testTag("total_medicine_summary_text")
-                        )
+                val hasSingleDoseStockMismatch = !draftMedicine.isAsNeeded &&
+                    draftMedicine.stockCount > 0 &&
+                    draftMedicine.schedules.any { sched ->
+                        val doseAmt = DoseAmountHelper.parseDoseAmount(sched.doseAmount)
+                        val isPieceLikeUnit = sched.doseUnit.trim().let { unit ->
+                            unit.isBlank() ||
+                                unit.equals("pcs", ignoreCase = true) ||
+                                unit == "টি" ||
+                                unit.equals("tablet", ignoreCase = true) ||
+                                unit.equals("tablets", ignoreCase = true) ||
+                                unit.equals("capsule", ignoreCase = true) ||
+                                unit.equals("capsules", ignoreCase = true)
+                        }
+                        isPieceLikeUnit && doseAmt != null && draftMedicine.stockCount.toDouble() < doseAmt
                     }
+
+                if (hasSingleDoseStockMismatch) {
+                    Text(
+                        text = stringResource(R.string.warning_stock_less_than_single_dose),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MediciTheme.colors.warning,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .padding(start = 4.dp)
+                            .testTag("card4_stock_dose_mismatch_warning")
+                    )
                 }
             }
 
-            // Note (Optional, multiline)
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(MediciTheme.spacing.small)
-            ) {
-                Text(
-                    text = stringResource(R.string.field_notes),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MediciTheme.colors.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+            if (draftMedicine.isOngoing) {
+                val parsedDoses = draftMedicine.schedules.mapNotNull {
+                    DoseAmountHelper.parseDoseAmount(it.doseAmount)
+                }
+                val ongoingPlan = remember(
+                    draftMedicine.stockCount,
+                    draftMedicine.intervalDays,
+                    parsedDoses
+                ) {
+                    OngoingStockCalculator.calculate(
+                        stockCount = draftMedicine.stockCount,
+                        doseAmounts = parsedDoses,
+                        intervalDays = draftMedicine.intervalDays
+                    ).takeIf { it.isSchedulable }
+                }
+                if (ongoingPlan != null) {
+                    val showEstimate = draftMedicine.stockCount > 0 && ongoingPlan.estimatedDays > 0
+                    val isSubDayPositive = draftMedicine.stockCount > 0 && ongoingPlan.isBelowOneDayStock
+                    val isWarningState = !showEstimate || ongoingPlan.isLowStock || isSubDayPositive
+                    val accentColor = if (isWarningState) {
+                        MediciTheme.colors.warning
+                    } else {
+                        MediciTheme.colors.primary
+                    }
+                    val containerColor = if (isWarningState) {
+                        MediciTheme.colors.warning.copy(alpha = 0.10f)
+                    } else {
+                        MediciTheme.colors.primaryContainer.copy(alpha = 0.55f)
+                    }
+                    val borderColor = if (isWarningState) {
+                        MediciTheme.colors.warning.copy(alpha = 0.35f)
+                    } else {
+                        MediciTheme.colors.primary.copy(alpha = 0.25f)
+                    }
+                    val guidanceText = when {
+                        showEstimate -> stringResource(
+                            R.string.ongoing_stock_estimate_days,
+                            toBengaliDigits(ongoingPlan.estimatedDays.toString())
+                        )
+                        isSubDayPositive -> stringResource(R.string.ongoing_stock_below_one_day_refill)
+                        else -> stringResource(R.string.ongoing_stock_fallback_notice)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                color = containerColor,
+                                shape = RoundedCornerShape(14.dp)
+                            )
+                            .border(
+                                width = 1.dp,
+                                color = borderColor,
+                                shape = RoundedCornerShape(14.dp)
+                            )
+                            .padding(horizontal = 14.dp, vertical = 10.dp)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Info,
+                                    contentDescription = null,
+                                    tint = accentColor,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = guidanceText,
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontSize = 13.sp,
+                                        lineHeight = 18.sp,
+                                        fontWeight = FontWeight.Medium
+                                    ),
+                                    color = if (!showEstimate) MediciTheme.colors.warning else MediciTheme.colors.textPrimary,
+                                    maxLines = 3,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.testTag("card4_ongoing_stock_guidance")
+                                )
+                            }
+                            if (showEstimate && ongoingPlan.isLowStock) {
+                                val approxDays = ceil(ongoingPlan.daysRemaining).toInt().coerceAtLeast(1)
+                                Text(
+                                    text = stringResource(
+                                        R.string.stock_low_days_badge,
+                                        toBengaliDigits(approxDays.toString())
+                                    ),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MediciTheme.colors.warning,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .padding(start = 26.dp)
+                                        .testTag("card4_ongoing_low_stock")
+                                )
+                            }
+                        }
+                    }
+                }
+            } else {
+                // Total Medicine Calculation Summary (displayed only when Duration > 0)
+                val durationInt = draftMedicine.durationDays.toIntOrNull() ?: 0
+                val totalQuantityPair = computeTotalMedicineQuantity(
+                    duration = durationInt,
+                    interval = draftMedicine.intervalDays,
+                    schedules = draftMedicine.schedules
                 )
+                val calculatedSummary = totalMedicineSummary ?: computeTotalMedicineSummary(
+                    duration = durationInt,
+                    interval = draftMedicine.intervalDays,
+                    schedules = draftMedicine.schedules
+                )
+                if (durationInt > 0 && calculatedSummary.isNotBlank()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                color = MediciTheme.colors.primaryContainer,
+                                shape = RoundedCornerShape(20.dp)
+                            )
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                            .testTag("total_medicine_summary_box")
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Medication,
+                                contentDescription = null,
+                                tint = MediciTheme.colors.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = calculatedSummary,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = MediciTheme.colors.primary,
+                                modifier = Modifier.testTag("total_medicine_summary_text")
+                            )
+                        }
+                    }
 
-                OutlinedTextField(
-                    value = draftMedicine.note,
-                    onValueChange = onNoteChanged,
-                    placeholder = {
-                        Text(
-                            text = stringResource(R.string.field_notes_placeholder),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Default.EditNote,
-                            contentDescription = stringResource(R.string.field_notes),
-                            tint = MediciTheme.colors.primary
-                        )
-                    },
-                    minLines = 3,
-                    maxLines = 5,
+                    if (draftMedicine.stockCount > 0 && totalQuantityPair != null) {
+                        val (totalQuantity, primaryUnit) = totalQuantityPair
+                        if (primaryUnit == "pcs" || primaryUnit == "টি") {
+                            val shortfallBd = BigDecimal.valueOf(totalQuantity)
+                                .subtract(BigDecimal.valueOf(draftMedicine.stockCount.toLong()))
+                            if (shortfallBd > BigDecimal.ZERO) {
+                                val normalizedShortfall = shortfallBd
+                                    .setScale(2, RoundingMode.HALF_UP)
+                                    .stripTrailingZeros()
+                                if (normalizedShortfall > BigDecimal.ZERO) {
+                                    val formattedShortfall = if (normalizedShortfall.scale() <= 0) {
+                                        normalizedShortfall.toLong().toString()
+                                    } else {
+                                        normalizedShortfall.toPlainString()
+                                    }
+                                    val bengaliShortfall = toBengaliDigits(formattedShortfall)
+                                    Text(
+                                        text = stringResource(R.string.stock_shortfall, bengaliShortfall),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MediciTheme.colors.warning,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier
+                                            .padding(start = 4.dp)
+                                            .testTag("card4_stock_shortfall")
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            }
+
+            // অতিরিক্ত তথ্য (ঐচ্ছিক): নোট (প্রাথমিকভাবে সংকুচিত)
+            var isAdditionalInfoExpanded by rememberSaveable(selectedMedicineIndex) {
+                mutableStateOf(false)
+            }
+            val hasNote = draftMedicine.note.isNotBlank()
+            val additionalInfoSummary = stringResource(
+                if (hasNote) R.string.additional_info_summary_note_only
+                else R.string.additional_info_summary_note_empty
+            )
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(
+                        color = MediciTheme.colors.surface,
+                        shape = RoundedCornerShape(16.dp)
+                    )
+                    .border(
+                        width = 1.dp,
+                        color = if (isAdditionalInfoExpanded || hasNote) {
+                            MediciTheme.colors.primary.copy(alpha = 0.35f)
+                        } else {
+                            MediciTheme.colors.outlineVariant
+                        },
+                        shape = RoundedCornerShape(16.dp)
+                    )
+            ) {
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("notes_input"),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = MediciTheme.colors.primary,
-                        unfocusedBorderColor = MediciTheme.colors.outlineVariant,
-                        focusedTextColor = MediciTheme.colors.textPrimary,
-                        unfocusedTextColor = MediciTheme.colors.textPrimary
+                        .heightIn(min = 48.dp)
+                        .clickable { isAdditionalInfoExpanded = !isAdditionalInfoExpanded }
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                        .testTag("card4_additional_info_header"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.EditNote,
+                        contentDescription = null,
+                        tint = MediciTheme.colors.primary,
+                        modifier = Modifier.size(20.dp)
                     )
-                )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.section_header_additional_info),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MediciTheme.colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = additionalInfoSummary,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (hasNote) MediciTheme.colors.primary else MediciTheme.colors.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.testTag("card4_additional_info_summary")
+                        )
+                    }
+                    Icon(
+                        imageVector = if (isAdditionalInfoExpanded) {
+                            Icons.Default.ExpandLess
+                        } else {
+                            Icons.Default.ExpandMore
+                        },
+                        contentDescription = stringResource(
+                            if (isAdditionalInfoExpanded) {
+                                R.string.additional_info_collapse_desc
+                            } else {
+                                R.string.additional_info_expand_desc
+                            }
+                        ),
+                        tint = MediciTheme.colors.primary,
+                        modifier = Modifier
+                            .size(22.dp)
+                            .testTag("card4_additional_info_toggle")
+                    )
+                }
+
+                AnimatedVisibility(
+                    visible = isAdditionalInfoExpanded,
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
+                            .testTag("card4_additional_info_content"),
+                        verticalArrangement = Arrangement.spacedBy(MediciTheme.spacing.small)
+                    ) {
+                        HorizontalDivider(color = MediciTheme.colors.outlineVariant)
+
+                        Text(
+                            text = stringResource(R.string.field_notes),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MediciTheme.colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+
+                        OutlinedTextField(
+                            value = draftMedicine.note,
+                            onValueChange = onNoteChanged,
+                            placeholder = {
+                                Text(
+                                    text = stringResource(R.string.field_notes_placeholder),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Default.EditNote,
+                                    contentDescription = stringResource(R.string.field_notes),
+                                    tint = MediciTheme.colors.primary
+                                )
+                            },
+                            minLines = 3,
+                            maxLines = 5,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("notes_input"),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = MediciTheme.colors.primary,
+                                unfocusedBorderColor = MediciTheme.colors.outlineVariant,
+                                focusedTextColor = MediciTheme.colors.textPrimary,
+                                unfocusedTextColor = MediciTheme.colors.textPrimary
+                            )
+                        )
+                    }
+                }
             }
             }
         }

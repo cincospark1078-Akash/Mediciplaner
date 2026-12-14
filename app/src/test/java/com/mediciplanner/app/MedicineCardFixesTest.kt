@@ -167,14 +167,14 @@ class MedicineCardFixesTest {
         assertTrue("Long medicine name should wrap to multiple lines, was ${layout.lineCount}", layout.lineCount > 1)
     }
 
-    // Fix 2: Dose amount, dose unit ("pcs"), and food rule ("খাবারের পরে") start empty on new slots
+    // Fix 2: Dose amount starts empty, food rule is null, and dose unit auto-syncs from MedicineType
     @Test
     fun newSlot_startsWithBlankDoseAmountBlankDoseUnitAndNullFoodRule() {
         carouselViewModel.updateMedicineType(MedicineType.TABLET)
         carouselViewModel.toggleSlot(DoseSlot.MORNING)
         val carouselSlot = carouselViewModel.draftMedicine.value.schedules.single()
         assertEquals("", carouselSlot.doseAmount)
-        assertEquals("", carouselSlot.doseUnit)
+        assertEquals("টি", carouselSlot.doseUnit)
         assertNull(carouselSlot.foodRule)
 
         val idx = carouselViewModel.addEmptyDraftMedicine()
@@ -182,7 +182,7 @@ class MedicineCardFixesTest {
         carouselViewModel.toggleSlotAt(idx, DoseSlot.NIGHT)
         val listSlot = carouselViewModel.draftPrescription.value.medicines[idx].schedules.single()
         assertEquals("", listSlot.doseAmount)
-        assertEquals("", listSlot.doseUnit)
+        assertEquals("টি", listSlot.doseUnit)
         assertNull(listSlot.foodRule)
 
         composeTestRule.setContent {

@@ -29,15 +29,5 @@ object UnitHelper {
         }
     }
 
-    fun getDefaultDoseUnitForType(type: MedicineType?): String {
-        return when (type) {
-            MedicineType.TABLET, MedicineType.CAPSULE -> "টি"
-            MedicineType.SYRUP, MedicineType.INJECTION -> "mL"
-            MedicineType.DROPS -> "drop"
-            MedicineType.INHALER -> "puff"
-            MedicineType.SPRAY -> "spray"
-            MedicineType.OINTMENT -> "application"
-            null -> ""
-        }
-    }
+
 }

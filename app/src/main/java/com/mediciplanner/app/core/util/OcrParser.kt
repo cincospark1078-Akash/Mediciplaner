@@ -447,7 +447,7 @@ object OcrParser {
         val parsedDoses = parseDosePattern(dosePattern)
         if (parsedDoses.isEmpty()) return emptyList()
 
-        return parsedDoses.map { parsedDose ->
+        return parsedDoses.mapIndexed { idx, parsedDose ->
             val formattedAmount = if (parsedDose.doseAmount % 1.0 == 0.0) {
                 parsedDose.doseAmount.toLong().toString()
             } else {
@@ -464,7 +464,7 @@ object OcrParser {
                 },
                 doseAmount = formattedAmount,
                 doseUnit = doseUnit,
-                isExpanded = true,
+                isExpanded = idx == 0,
                 foodRule = foodRule
             )
         }

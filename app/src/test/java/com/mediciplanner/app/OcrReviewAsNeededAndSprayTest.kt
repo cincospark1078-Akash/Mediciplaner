@@ -3,6 +3,8 @@ package com.mediciplanner.app
 import android.content.Context
 import android.net.Uri
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -123,22 +125,23 @@ class OcrReviewAsNeededAndSprayTest {
             }
             composeTestRule.waitForIdle()
 
-            // Review screen displays both mode chips; regular is selected initially
+            // Review screen displays single প্রয়োজনে toggle (default OFF); no "নিয়মিত" chip
             composeTestRule.onNodeWithTag("ocr_review_screen").assertIsDisplayed()
-            composeTestRule.onNodeWithTag("ocr_review_mode_regular_0").assertIsDisplayed().assertIsSelected()
-            composeTestRule.onNodeWithTag("ocr_review_mode_as_needed_0").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("ocr_review_mode_regular_0").assertDoesNotExist()
+            composeTestRule.onNodeWithTag("ocr_review_as_needed_toggle_0").assertIsDisplayed().assertIsOff()
 
-            // While regular, missing foodRule on GTN Spray blocks "সব যোগ করুন"
+            // While regular (toggle OFF), missing foodRule on GTN Spray blocks "সব যোগ করুন"
             composeTestRule.onNodeWithTag("ocr_review_add_all_button").performClick()
             composeTestRule.waitForIdle()
             assertTrue(viewModel.showOcrReview.value)
             composeTestRule.onNodeWithTag("ocr_review_validation_error").assertIsDisplayed()
 
             // Switch GTN Spray card to "প্রয়োজনে" (as-needed)
-            composeTestRule.onNodeWithTag("ocr_review_mode_as_needed_0")
+            composeTestRule.onNodeWithTag("ocr_review_as_needed_toggle_0")
                 .performScrollTo()
                 .performClick()
             composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag("ocr_review_as_needed_toggle_0").assertIsOn()
 
             // Dose & food rule fields are hidden and as-needed info banner appears
             composeTestRule.onNodeWithTag("ocr_review_as_needed_info_0")
@@ -167,15 +170,15 @@ class OcrReviewAsNeededAndSprayTest {
             assertFalse(draftedNapa.isAsNeeded)
             assertEquals(2, draftedNapa.schedules.size)
 
-            // Verify MedicineFormCard 0 shows SPRAY type chip selected & "প্রয়োজনে" mode selected
+            // Verify MedicineFormCard 0 shows SPRAY type chip selected & "প্রয়োজনে" toggle ON
             composeTestRule.onNodeWithTag("medicine_form_0_type_chip_spray")
                 .performScrollTo()
                 .assertIsDisplayed()
                 .assertIsSelected()
-            composeTestRule.onNodeWithTag("medicine_form_0_mode_as_needed")
+            composeTestRule.onNodeWithTag("medicine_form_0_as_needed_toggle")
                 .performScrollTo()
                 .assertIsDisplayed()
-                .assertIsSelected()
+                .assertIsOn()
 
             // Scroll LazyColumn to medicine card 1 and fill duration for regular medicine (index 1), then save end-to-end
             composeTestRule.onNodeWithTag("add_prescription_lazy_column")

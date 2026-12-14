@@ -10,7 +10,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
@@ -135,31 +136,34 @@ class AsNeededMedicineUiTest {
         }
         composeTestRule.waitForIdle()
 
-        // Initially regular mode: schedule, duration, stock visible; info hidden
-        composeTestRule.onNodeWithTag("medicine_form_0_mode_regular").assertIsSelected()
-        composeTestRule.onNodeWithTag("medicine_form_0_mode_as_needed").assertIsNotSelected()
+        // Initially regular mode (toggle OFF, no "নিয়মিত" chip): schedule, interval, duration, stock visible; info hidden
+        composeTestRule.onNodeWithTag("medicine_form_0_mode_regular").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("medicine_form_0_as_needed_toggle").assertIsOff()
+        composeTestRule.onNodeWithTag("medicine_form_0_ongoing_toggle").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("medicine_form_0_slots_row").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("medicine_form_0_interval_row").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("medicine_form_0_duration_input").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("medicine_form_0_stock_input").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("medicine_form_0_as_needed_info").assertDoesNotExist()
 
-        // Tap "প্রয়োজনে"
-        composeTestRule.onNodeWithTag("medicine_form_0_mode_as_needed").performScrollTo().performClick()
+        // Tap "প্রয়োজনে" toggle
+        composeTestRule.onNodeWithTag("medicine_form_0_as_needed_toggle").performScrollTo().performClick()
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithTag("medicine_form_0_mode_as_needed").assertIsSelected()
-        composeTestRule.onNodeWithTag("medicine_form_0_mode_regular").assertIsNotSelected()
+        composeTestRule.onNodeWithTag("medicine_form_0_as_needed_toggle").assertIsOn()
         composeTestRule.onNodeWithTag("medicine_form_0_as_needed_info")
             .performScrollTo()
             .assertIsDisplayed()
             .assertTextEquals(context.getString(R.string.as_needed_info))
+        composeTestRule.onNodeWithTag("medicine_form_0_ongoing_toggle").assertDoesNotExist()
         composeTestRule.onNodeWithTag("medicine_form_0_header_schedule_dose").assertDoesNotExist()
         composeTestRule.onNodeWithTag("medicine_form_0_slots_row").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("medicine_form_0_interval_row").assertDoesNotExist()
         composeTestRule.onNodeWithTag("medicine_form_0_duration_input").assertDoesNotExist()
         composeTestRule.onNodeWithTag("medicine_form_0_stock_input").assertDoesNotExist()
     }
 
-    // (খ) আবার "নিয়মিত" বাছাই করলে সেগুলো ফিরে আসবে
+    // (খ) আবার "প্রয়োজনে" টগল বন্ধ করলে সময়সূচি, বিরতি, মেয়াদ ও স্টক ফিরে আসবে
     @Test
     fun switchingBackToRegularMode_restoresScheduleDurationAndStock() {
         composeTestRule.setContent {
@@ -189,17 +193,19 @@ class AsNeededMedicineUiTest {
         }
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithTag("medicine_form_0_mode_as_needed").assertIsSelected()
+        composeTestRule.onNodeWithTag("medicine_form_0_as_needed_toggle").assertIsOn()
         composeTestRule.onNodeWithTag("medicine_form_0_as_needed_info").performScrollTo().assertIsDisplayed()
 
-        // Tap "নিয়মিত"
-        composeTestRule.onNodeWithTag("medicine_form_0_mode_regular").performScrollTo().performClick()
+        // Turn OFF "প্রয়োজনে" toggle
+        composeTestRule.onNodeWithTag("medicine_form_0_as_needed_toggle").performScrollTo().performClick()
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithTag("medicine_form_0_mode_regular").assertIsSelected()
+        composeTestRule.onNodeWithTag("medicine_form_0_as_needed_toggle").assertIsOff()
         composeTestRule.onNodeWithTag("medicine_form_0_as_needed_info").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("medicine_form_0_ongoing_toggle").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("medicine_form_0_header_schedule_dose").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("medicine_form_0_slots_row").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("medicine_form_0_interval_row").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("medicine_form_0_duration_input").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("medicine_form_0_stock_input").performScrollTo().assertIsDisplayed()
     }

@@ -891,15 +891,13 @@ class OcrParserAndDraftTest {
                 .performClick()
             composeTestRule.waitForIdle()
 
-            // Select "RTV Eze" from the dropdown/accordion on Card 2 -> loads Name, Strength, and preserves selection
+            // Select "RTV Eze" from the dropdown/accordion on Card 2 -> loads Name and preserves selection
             composeTestRule.onNodeWithTag("added_medicine_item_1").performClick()
             composeTestRule.waitForIdle()
             composeTestRule.onNodeWithTag("medicine_name_input")
                 .performScrollTo()
                 .assertTextContains("RTV Eze", substring = true)
-            composeTestRule.onNodeWithTag("strength_input")
-                .performScrollTo()
-                .assertTextContains("20", substring = true)
+            assertEquals("20", viewModel.draftMedicine.value.strength)
 
             // Navigate to Card 3 -> Switcher still visible, "RTV Eze" remains selected, schedule loaded
             composeTestRule.onNodeWithTag("footer_next_button").performClick()
@@ -1004,6 +1002,10 @@ class OcrParserAndDraftTest {
             composeTestRule.onNodeWithTag("duration_days_input")
                 .performScrollTo()
                 .performTextReplacement("12")
+            composeTestRule.onNodeWithTag("card4_additional_info_header")
+                .performScrollTo()
+                .performClick()
+            composeTestRule.waitForIdle()
             composeTestRule.onNodeWithTag("notes_input")
                 .performScrollTo()
                 .performTextReplacement("সকালে খাবেন")
