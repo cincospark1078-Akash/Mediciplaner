@@ -413,7 +413,7 @@ fun MedicineFormCard(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    // 2. ধরন (MedicineType FilterChips)
+                    // 2. ধরন (MedicineType Dropdown)
                     FormSectionHeader(
                         text = stringResource(R.string.section_header_medicine_type),
                         modifier = Modifier.testTag("medicine_form_${index}_header_type")
@@ -421,30 +421,85 @@ fun MedicineFormCard(
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    FlowRow(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("medicine_form_${index}_type_row"),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    var typeDropdownExpanded by remember { mutableStateOf(false) }
+                    val selectedTypeText = medicine.type?.let {
+                        stringResource(getMedicineTypeResId(it))
+                    } ?: ""
+
+                    ExposedDropdownMenuBox(
+                        expanded = typeDropdownExpanded,
+                        onExpandedChange = { typeDropdownExpanded = it },
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        MedicineType.entries.forEach { type ->
-                            val isSelected = medicine.type == type
-                            FilterChip(
-                                selected = isSelected,
-                                onClick = { onTypeChanged(type) },
-                                label = {
-                                    Text(
-                                        text = stringResource(getMedicineTypeResId(type)),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                },
-                                shape = fieldShape,
-                                colors = medicineFilterChipColors(),
-                                border = medicineFilterChipBorder(isSelected),
-                                modifier = Modifier.testTag("medicine_form_${index}_type_chip_${type.name.lowercase()}")
-                            )
+                        OutlinedTextField(
+                            value = selectedTypeText,
+                            onValueChange = {},
+                            readOnly = true,
+                            singleLine = true,
+                            isError = isTypeMissing,
+                            label = {
+                                Text(
+                                    text = stringResource(R.string.field_medicine_type),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            placeholder = {
+                                Text(
+                                    text = stringResource(R.string.field_medicine_type_placeholder),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Default.Medication,
+                                    contentDescription = stringResource(R.string.section_header_medicine_type),
+                                    tint = if (isTypeMissing) MediciTheme.colors.warning else MediciTheme.colors.primary
+                                )
+                            },
+                            trailingIcon = {
+                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = typeDropdownExpanded)
+                            },
+                            shape = fieldShape,
+                            colors = medicineOutlinedFieldColors(isError = isTypeMissing),
+                            modifier = Modifier
+                                .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                                .fillMaxWidth()
+                                .heightIn(min = 56.dp)
+                                .testTag("medicine_form_${index}_type_dropdown")
+                        )
+
+                        ExposedDropdownMenu(
+                            expanded = typeDropdownExpanded,
+                            onDismissRequest = { typeDropdownExpanded = false },
+                            modifier = Modifier.testTag("medicine_form_${index}_type_menu")
+                        ) {
+                            MedicineType.entries.forEach { type ->
+                                val isSelected = medicine.type == type
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = stringResource(getMedicineTypeResId(type)),
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color = if (isSelected) {
+                                                MediciTheme.colors.primary
+                                            } else {
+                                                MediciTheme.colors.textPrimary
+                                            },
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    },
+                                    onClick = {
+                                        onTypeChanged(type)
+                                        typeDropdownExpanded = false
+                                    },
+                                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+                                    modifier = Modifier.testTag("medicine_form_${index}_type_option_${type.name.lowercase()}")
+                                )
+                            }
                         }
                     }
 

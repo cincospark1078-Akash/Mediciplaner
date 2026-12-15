@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -170,11 +171,11 @@ class OcrReviewAsNeededAndSprayTest {
             assertFalse(draftedNapa.isAsNeeded)
             assertEquals(2, draftedNapa.schedules.size)
 
-            // Verify MedicineFormCard 0 shows SPRAY type chip selected & "প্রয়োজনে" toggle ON
-            composeTestRule.onNodeWithTag("medicine_form_0_type_chip_spray")
+            // Verify MedicineFormCard 0 shows SPRAY in type dropdown & "প্রয়োজনে" toggle ON
+            composeTestRule.onNodeWithTag("medicine_form_0_type_dropdown")
                 .performScrollTo()
                 .assertIsDisplayed()
-                .assertIsSelected()
+                .assertTextContains("স্প্রে")
             composeTestRule.onNodeWithTag("medicine_form_0_as_needed_toggle")
                 .performScrollTo()
                 .assertIsDisplayed()

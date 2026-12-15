@@ -134,7 +134,10 @@ class PrescriptionDateIsoStorageTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("medicine_form_0_name_input").performScrollTo().performTextInput("নাপা")
-        composeTestRule.onNodeWithTag("medicine_form_0_type_chip_tablet").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("medicine_form_0_type_dropdown").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_type_option_tablet").performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_morning").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_morning").performScrollTo().performTextInput("1")
         composeTestRule.onNodeWithTag("medicine_form_0_food_rule_morning_after").performScrollTo().performClick()

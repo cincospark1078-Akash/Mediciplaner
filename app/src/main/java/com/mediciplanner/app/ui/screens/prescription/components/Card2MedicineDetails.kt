@@ -6,14 +6,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,38 +18,24 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Medication
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Text
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.graphics.Brush
-import kotlinx.coroutines.launch
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -99,7 +81,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Surface
 import com.mediciplanner.app.ui.screens.home.toBengaliDigits
 
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Card2MedicineDetails(
     draftMedicine: DraftMedicine,
@@ -137,11 +119,8 @@ fun Card2MedicineDetails(
         }
     }
     val medicineTypes = MedicineType.entries
-    val availableUnits = UnitHelper.getStrengthUnitsForType(draftMedicine.type)
-    var unitDropdownExpanded by remember { mutableStateOf(false) }
+    var typeDropdownExpanded by remember { mutableStateOf(false) }
     var isMedicinesExpanded by remember { mutableStateOf(false) }
-    val listState = rememberLazyListState()
-    val coroutineScope = rememberCoroutineScope()
 
     Card(
         modifier = modifier
@@ -441,143 +420,107 @@ fun Card2MedicineDetails(
                 )
             }
 
-            // Medicine Type (Required)
+            // Medicine Type (Required Dropdown)
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(MediciTheme.spacing.small)
+                verticalArrangement = Arrangement.spacedBy(MediciTheme.spacing.extraSmall)
             ) {
-                Text(
-                    text = stringResource(R.string.field_medicine_type),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MediciTheme.tokens.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                val isTypeError = showError && draftMedicine.type == null
+                val selectedTypeText = draftMedicine.type?.let {
+                    stringResource(getMedicineTypeResId(it))
+                } ?: ""
 
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
+                ExposedDropdownMenuBox(
+                    expanded = typeDropdownExpanded,
+                    onExpandedChange = { typeDropdownExpanded = it },
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    LazyRow(
-                        state = listState,
+                    OutlinedTextField(
+                        value = selectedTypeText,
+                        onValueChange = {},
+                        readOnly = true,
+                        singleLine = true,
+                        isError = isTypeError,
+                        label = {
+                            Text(
+                                text = stringResource(R.string.field_medicine_type),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        placeholder = {
+                            Text(
+                                text = stringResource(R.string.field_medicine_type_placeholder),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.Medication,
+                                contentDescription = stringResource(R.string.field_medicine_type),
+                                tint = if (isTypeError) MediciTheme.tokens.warning else MediciTheme.tokens.primary
+                            )
+                        },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = typeDropdownExpanded)
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = MediciTheme.tokens.primary,
+                            unfocusedBorderColor = if (isTypeError) {
+                                MediciTheme.tokens.warning
+                            } else {
+                                MediciTheme.tokens.outline
+                            },
+                            errorBorderColor = MediciTheme.tokens.warning,
+                            errorLabelColor = MediciTheme.tokens.warning,
+                            focusedTextColor = MediciTheme.tokens.textPrimary,
+                            unfocusedTextColor = MediciTheme.tokens.textPrimary,
+                            focusedLabelColor = MediciTheme.tokens.primary,
+                            unfocusedLabelColor = MediciTheme.tokens.textSecondary
+                        ),
                         modifier = Modifier
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable)
                             .fillMaxWidth()
-                            .testTag("medicine_type_row"),
-                        contentPadding = PaddingValues(horizontal = 24.dp),
-                        horizontalArrangement = Arrangement.spacedBy(MediciTheme.spacing.small),
-                        verticalAlignment = Alignment.CenterVertically
+                            .heightIn(min = 56.dp)
+                            .testTag("medicine_type_dropdown")
+                    )
+
+                    ExposedDropdownMenu(
+                        expanded = typeDropdownExpanded,
+                        onDismissRequest = { typeDropdownExpanded = false },
+                        modifier = Modifier.testTag("medicine_type_menu")
                     ) {
-                        items(medicineTypes) { type ->
+                        medicineTypes.forEach { type ->
                             val isSelected = draftMedicine.type == type
-                            FilterChip(
-                                selected = isSelected,
-                                onClick = { onTypeChanged(type) },
-                                label = {
+                            DropdownMenuItem(
+                                text = {
                                     Text(
                                         text = stringResource(getMedicineTypeResId(type)),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = if (isSelected) {
+                                            MediciTheme.tokens.primary
+                                        } else {
+                                            MediciTheme.tokens.textPrimary
+                                        },
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 },
-                                shape = RoundedCornerShape(8.dp),
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MediciTheme.tokens.primaryContainer,
-                                    selectedLabelColor = MediciTheme.tokens.primary,
-                                    containerColor = MediciTheme.tokens.cardBackground,
-                                    labelColor = MediciTheme.tokens.textPrimary
-                                ),
-                                border = FilterChipDefaults.filterChipBorder(
-                                    enabled = true,
-                                    selected = isSelected,
-                                    borderColor = MediciTheme.tokens.outline,
-                                    selectedBorderColor = MediciTheme.tokens.primary,
-                                    borderWidth = 1.dp,
-                                    selectedBorderWidth = 1.5.dp
-                                ),
-                                modifier = Modifier.testTag("type_chip_${type.name.lowercase()}")
-                            )
-                        }
-                    }
-
-                    // Left Edge Gradient Fade & Navigation Arrow
-                    if (listState.canScrollBackward) {
-                        Box(
-                            modifier = Modifier
-                                .width(40.dp)
-                                .fillMaxHeight()
-                                .align(Alignment.CenterStart)
-                                .background(
-                                    Brush.horizontalGradient(
-                                        colors = listOf(MediciTheme.colors.surface, MediciTheme.colors.surface.copy(alpha = 0f))
-                                    )
-                                )
-                        )
-                        IconButton(
-                            onClick = {
-                                coroutineScope.launch {
-                                    val targetIndex = (listState.firstVisibleItemIndex - 1).coerceAtLeast(0)
-                                    listState.animateScrollToItem(targetIndex)
-                                }
-                            },
-                            modifier = Modifier
-                                .align(Alignment.CenterStart)
-                                .size(48.dp)
-                                .background(
-                                    color = MediciTheme.colors.surface.copy(alpha = 0.9f),
-                                    shape = CircleShape
-                                )
-                                .testTag("medicine_type_scroll_left")
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                                contentDescription = stringResource(R.string.scroll_types_left),
-                                tint = MediciTheme.colors.textSecondary,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                    }
-
-                    // Right Edge Gradient Fade & Navigation Arrow
-                    if (listState.canScrollForward) {
-                        Box(
-                            modifier = Modifier
-                                .width(40.dp)
-                                .fillMaxHeight()
-                                .align(Alignment.CenterEnd)
-                                .background(
-                                    Brush.horizontalGradient(
-                                        colors = listOf(MediciTheme.colors.surface.copy(alpha = 0f), MediciTheme.colors.surface)
-                                    )
-                                )
-                        )
-                        IconButton(
-                            onClick = {
-                                coroutineScope.launch {
-                                    val targetIndex = (listState.firstVisibleItemIndex + 1).coerceAtMost(medicineTypes.size - 1)
-                                    listState.animateScrollToItem(targetIndex)
-                                }
-                            },
-                            modifier = Modifier
-                                .align(Alignment.CenterEnd)
-                                .size(48.dp)
-                                .background(
-                                    color = MediciTheme.colors.surface.copy(alpha = 0.9f),
-                                    shape = CircleShape
-                                )
-                                .testTag("medicine_type_scroll_right")
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                contentDescription = stringResource(R.string.scroll_types_right),
-                                tint = MediciTheme.colors.textSecondary,
-                                modifier = Modifier.size(24.dp)
+                                onClick = {
+                                    onTypeChanged(type)
+                                    typeDropdownExpanded = false
+                                },
+                                contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+                                modifier = Modifier.testTag("type_option_${type.name.lowercase()}")
                             )
                         }
                     }
                 }
 
-                if (showError && draftMedicine.type == null) {
+                if (isTypeError) {
                     Text(
                         text = stringResource(R.string.error_type_required),
                         style = MaterialTheme.typography.labelMedium,

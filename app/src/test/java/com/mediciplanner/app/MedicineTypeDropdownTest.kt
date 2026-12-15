@@ -1,0 +1,268 @@
+package com.mediciplanner.app
+
+import android.app.AlarmManager
+import android.content.Context
+import android.content.res.Configuration
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.notification.ReminderScheduler
+import com.mediciplanner.app.data.local.MediciDatabase
+import com.mediciplanner.app.data.local.entity.DoseSlot
+import com.mediciplanner.app.data.local.entity.MedicineType
+import com.mediciplanner.app.data.repository.PrescriptionRepository
+import com.mediciplanner.app.data.repository.ReminderRepository
+import com.mediciplanner.app.ui.screens.prescription.AddPrescriptionListScreen
+import com.mediciplanner.app.ui.screens.prescription.PrescriptionCarouselViewModel
+import com.mediciplanner.app.ui.screens.prescription.components.Card2MedicineDetails
+import com.mediciplanner.app.ui.screens.prescription.getMedicineTypeResId
+import com.mediciplanner.app.ui.screens.prescription.getStockLabelResId
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.util.Locale
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], qualifiers = "w411dp-h891dp")
+class MedicineTypeDropdownTest {
+
+    @get:Rule
+    val composeTestRule = createComposeRule()
+
+    private lateinit var context: Context
+    private lateinit var database: MediciDatabase
+    private lateinit var viewModel: PrescriptionCarouselViewModel
+
+    @Before
+    fun setup() {
+        context = ApplicationProvider.getApplicationContext()
+        database = Room.inMemoryDatabaseBuilder(context, MediciDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        val prescriptionRepository = PrescriptionRepository(database.prescriptionDao())
+        val reminderRepository = ReminderRepository(database.reminderDao())
+        val reminderScheduler = ReminderScheduler(context)
+        context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        viewModel = PrescriptionCarouselViewModel(
+            prescriptionRepository = prescriptionRepository,
+            reminderRepository = reminderRepository,
+            reminderScheduler = reminderScheduler
+        )
+    }
+
+    @After
+    fun tearDown() {
+        database.close()
+    }
+
+    @Test
+    fun medicineFormCard_typeDropdownReplacesChipsListsAllBengaliTypesAndSyncsUnits() {
+        viewModel.updateDate("2026-12-14")
+
+        composeTestRule.setContent {
+            MediciTheme {
+                AddPrescriptionListScreen(
+                    viewModel = viewModel,
+                    onDismiss = {}
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("create_manually_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("manual_details_continue_button").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("add_prescription_add_medicine_button").performClick()
+        composeTestRule.waitForIdle()
+
+        // Chip row is gone; dropdown anchor is shown
+        composeTestRule.onNodeWithTag("medicine_form_0_type_row").assertDoesNotExist()
+        MedicineType.entries.forEach { type ->
+            composeTestRule.onNodeWithTag("medicine_form_0_type_chip_${type.name.lowercase()}")
+                .assertDoesNotExist()
+        }
+        composeTestRule.onNodeWithTag("medicine_form_0_type_dropdown")
+            .performScrollTo()
+            .assertIsDisplayed()
+
+        // Enter merged name + strength first
+        composeTestRule.onNodeWithTag("medicine_form_0_name_input")
+            .performScrollTo()
+            .performTextInput("Napa 500 mg")
+        composeTestRule.waitForIdle()
+        assertEquals("500", viewModel.draftPrescription.value.medicines[0].strength)
+        assertEquals("mg", viewModel.draftPrescription.value.medicines[0].strengthUnit)
+
+        // Open dropdown and verify all 8 Bengali types are rendered as menu options
+        composeTestRule.onNodeWithTag("medicine_form_0_type_dropdown")
+            .performScrollTo()
+            .performClick()
+        composeTestRule.waitForIdle()
+
+        MedicineType.entries.forEach { type ->
+            composeTestRule.onNodeWithTag("medicine_form_0_type_option_${type.name.lowercase()}")
+                .assertIsDisplayed()
+                .assertTextEquals(context.getString(getMedicineTypeResId(type)))
+        }
+
+        // Select SYRUP -> dropdown shows "সিরাপ" and dose/stock sync to mL
+        composeTestRule.onNodeWithTag("medicine_form_0_type_option_syrup").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(MedicineType.SYRUP, viewModel.draftPrescription.value.medicines[0].type)
+        composeTestRule.onNodeWithTag("medicine_form_0_type_dropdown")
+            .performScrollTo()
+            .assertTextContains("সিরাপ")
+
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_morning")
+            .performScrollTo()
+            .performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals("mL", viewModel.draftPrescription.value.medicines[0].schedules[0].doseUnit)
+        composeTestRule.onNodeWithTag("medicine_form_0_dose_unit_badge_morning", useUnmergedTree = true)
+            .performScrollTo()
+            .assertTextEquals("mL")
+        composeTestRule.onNodeWithText(context.getString(getStockLabelResId(MedicineType.SYRUP)))
+            .performScrollTo()
+            .assertIsDisplayed()
+
+        // Switch to DROPS via dropdown -> dose/stock sync to "drop" / "ফোঁটা", merged strength preserved
+        composeTestRule.onNodeWithTag("medicine_form_0_type_dropdown")
+            .performScrollTo()
+            .performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_type_option_drops").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(MedicineType.DROPS, viewModel.draftPrescription.value.medicines[0].type)
+        assertEquals("drop", viewModel.draftPrescription.value.medicines[0].schedules[0].doseUnit)
+        assertEquals("500", viewModel.draftPrescription.value.medicines[0].strength)
+        assertEquals("mg", viewModel.draftPrescription.value.medicines[0].strengthUnit)
+        composeTestRule.onNodeWithTag("medicine_form_0_type_dropdown")
+            .performScrollTo()
+            .assertTextContains("ড্রপস")
+        composeTestRule.onNodeWithTag("medicine_form_0_dose_unit_badge_morning", useUnmergedTree = true)
+            .performScrollTo()
+            .assertTextEquals("ফোঁটা")
+        composeTestRule.onNodeWithText(context.getString(getStockLabelResId(MedicineType.DROPS)))
+            .performScrollTo()
+            .assertIsDisplayed()
+
+        // Switch to SPRAY via dropdown -> dose/stock sync to "spray"
+        composeTestRule.onNodeWithTag("medicine_form_0_type_dropdown")
+            .performScrollTo()
+            .performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_type_option_spray").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(MedicineType.SPRAY, viewModel.draftPrescription.value.medicines[0].type)
+        assertEquals("spray", viewModel.draftPrescription.value.medicines[0].schedules[0].doseUnit)
+        composeTestRule.onNodeWithTag("medicine_form_0_dose_unit_badge_morning", useUnmergedTree = true)
+            .performScrollTo()
+            .assertTextEquals("spray")
+        composeTestRule.onNodeWithText(context.getString(getStockLabelResId(MedicineType.SPRAY)))
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun card2Carousel_typeDropdownReplacesChipsShowsErrorAndSyncsUnits() {
+        var showError by mutableStateOf(true)
+        viewModel.updateMedicineName("Azmacort Inhaler 100 mcg")
+
+        composeTestRule.setContent {
+            MediciTheme {
+                val draftMedicine by viewModel.draftMedicine.collectAsState()
+                Card2MedicineDetails(
+                    draftMedicine = draftMedicine,
+                    onNameChanged = { viewModel.updateMedicineName(it) },
+                    onTypeChanged = { viewModel.updateMedicineType(it) },
+                    onStrengthChanged = { viewModel.updateStrength(it) },
+                    onStrengthUnitChanged = { viewModel.updateStrengthUnit(it) },
+                    showError = showError
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        // Old LazyRow & scroll arrows must not exist
+        composeTestRule.onNodeWithTag("medicine_type_row").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("medicine_type_scroll_left").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("medicine_type_scroll_right").assertDoesNotExist()
+        MedicineType.entries.forEach { type ->
+            composeTestRule.onNodeWithTag("type_chip_${type.name.lowercase()}").assertDoesNotExist()
+        }
+
+        // Validation error visible until type is chosen
+        composeTestRule.onNodeWithTag("medicine_type_dropdown").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("error_type_required").assertIsDisplayed()
+
+        // Open dropdown -> verify all 8 Bengali options -> pick INHALER
+        composeTestRule.onNodeWithTag("medicine_type_dropdown").performClick()
+        composeTestRule.waitForIdle()
+
+        MedicineType.entries.forEach { type ->
+            composeTestRule.onNodeWithTag("type_option_${type.name.lowercase()}")
+                .assertIsDisplayed()
+                .assertTextEquals(context.getString(getMedicineTypeResId(type)))
+        }
+
+        composeTestRule.onNodeWithTag("type_option_inhaler").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(MedicineType.INHALER, viewModel.draftMedicine.value.type)
+        assertEquals("100", viewModel.draftMedicine.value.strength)
+        assertEquals("mcg", viewModel.draftMedicine.value.strengthUnit)
+        composeTestRule.onNodeWithTag("medicine_type_dropdown").assertTextContains("ইনহেলার")
+        composeTestRule.onNodeWithTag("error_type_required").assertDoesNotExist()
+
+        // Verify toggling slot now auto-syncs doseUnit to "puff"
+        viewModel.toggleSlot(DoseSlot.MORNING)
+        assertEquals("puff", viewModel.draftMedicine.value.schedules.single().doseUnit)
+    }
+
+    @Test
+    fun bengaliTypeDropdownStringsMatchAcrossDefaultAndBnResources() {
+        val bnConfig = Configuration(context.resources.configuration).apply {
+            setLocale(Locale.forLanguageTag("bn"))
+        }
+        val bnContext = context.createConfigurationContext(bnConfig)
+
+        val keys = listOf(
+            R.string.section_header_medicine_type,
+            R.string.field_medicine_type,
+            R.string.field_medicine_type_placeholder,
+            R.string.error_type_required
+        ) + MedicineType.entries.map { getMedicineTypeResId(it) }
+
+        keys.forEach { resId ->
+            val defaultVal = context.getString(resId)
+            val bnVal = bnContext.getString(resId)
+            assertTrue("String resource $resId must not be blank", defaultVal.isNotBlank())
+            assertEquals("Default and values-bn must match for $resId", defaultVal, bnVal)
+        }
+    }
+}

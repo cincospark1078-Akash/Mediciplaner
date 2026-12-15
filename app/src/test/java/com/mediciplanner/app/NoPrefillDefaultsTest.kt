@@ -281,7 +281,10 @@ class NoPrefillDefaultsTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("medicine_form_0_name_input").performScrollTo().performTextInput("নাপা")
-        composeTestRule.onNodeWithTag("medicine_form_0_type_chip_tablet").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("medicine_form_0_type_dropdown").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_type_option_tablet").performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_morning").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("medicine_form_0_duration_input").performScrollTo().performTextInput("7")
         composeTestRule.waitForIdle()
@@ -399,7 +402,10 @@ class NoPrefillDefaultsTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("medicine_form_0_name_input").performScrollTo().performTextInput("নাপা")
-        composeTestRule.onNodeWithTag("medicine_form_0_type_chip_tablet").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("medicine_form_0_type_dropdown").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_type_option_tablet").performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_custom").performScrollTo().performClick()
         composeTestRule.waitForIdle()
 

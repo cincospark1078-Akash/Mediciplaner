@@ -396,8 +396,10 @@ class AddPrescriptionListScreenTest {
         assertEquals("500", viewModel.draftPrescription.value.medicines[0].strength)
         assertEquals("mg", viewModel.draftPrescription.value.medicines[0].strengthUnit)
 
-        // 2. Type Chips: pick TABLET -> doseUnit auto-syncs to "টি"
-        composeTestRule.onNodeWithTag("medicine_form_0_type_chip_tablet").performScrollTo().performClick()
+        // 2. Type Dropdown: pick TABLET -> doseUnit auto-syncs to "টি"
+        composeTestRule.onNodeWithTag("medicine_form_0_type_dropdown").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_type_option_tablet").performClick()
         composeTestRule.waitForIdle()
         assertEquals(MedicineType.TABLET, viewModel.draftPrescription.value.medicines[0].type)
 
@@ -477,7 +479,10 @@ class AddPrescriptionListScreenTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("medicine_form_0_name_input").performScrollTo().performTextInput("Seclo 20 mg")
-        composeTestRule.onNodeWithTag("medicine_form_0_type_chip_capsule").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("medicine_form_0_type_dropdown").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_type_option_capsule").performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_morning").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_morning").performScrollTo().performTextClearance()
@@ -622,7 +627,10 @@ class AddPrescriptionListScreenTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("medicine_form_0_name_input").performScrollTo().performTextInput("Napa Extra")
-        composeTestRule.onNodeWithTag("medicine_form_0_type_chip_tablet").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("medicine_form_0_type_dropdown").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_type_option_tablet").performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_morning").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_morning").performScrollTo().performTextInput("1")
         composeTestRule.onNodeWithTag("medicine_form_0_food_rule_morning_after").performScrollTo().performClick()

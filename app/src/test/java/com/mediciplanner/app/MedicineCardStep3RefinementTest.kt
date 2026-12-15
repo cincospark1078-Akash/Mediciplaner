@@ -100,7 +100,9 @@ class MedicineCardStep3RefinementTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("medicine_form_0_name_input").performScrollTo().performTextInput("Napa 500")
-        composeTestRule.onNodeWithTag("medicine_form_0_type_chip_tablet").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("medicine_form_0_type_dropdown").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_type_option_tablet").performClick()
         composeTestRule.waitForIdle()
 
         // 1. Select Morning -> expanded with auto-synced unit badge "টি" (no unit dropdown)
@@ -165,7 +167,10 @@ class MedicineCardStep3RefinementTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("medicine_form_0_name_input").performScrollTo().performTextInput("Napa")
-        composeTestRule.onNodeWithTag("medicine_form_0_type_chip_tablet").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("medicine_form_0_type_dropdown").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_type_option_tablet").performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_duration_input").performScrollTo().performTextInput("5")
 
         // Leave Morning incomplete (blank dose & food rule) and move to Night (complete)

@@ -158,6 +158,7 @@
     <string name="field_medicine_placeholder">যেমন: Napa 500 বা Augmentin 625 Duo</string>
     <string name="field_medicine_name_helper">ওষুধের নাম ও মাত্রা একসাথে লিখুন (যেমন: Napa 500)</string>
     <string name="field_medicine_type">ওষুধের ধরন *</string>
+    <string name="field_medicine_type_placeholder">ওষুধের ধরন নির্বাচন করুন</string>
     <string name="field_strength">মাত্রা / শক্তি (ঐচ্ছিক)</string>
     <string name="field_strength_placeholder">যেমন: ৫০০</string>
     <string name="field_strength_unit">মাত্রার একক</string>
