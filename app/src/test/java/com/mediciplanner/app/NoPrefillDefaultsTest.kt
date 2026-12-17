@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -289,16 +290,23 @@ class NoPrefillDefaultsTest {
         composeTestRule.onNodeWithTag("medicine_form_0_duration_input").performScrollTo().performTextInput("7")
         composeTestRule.waitForIdle()
 
-        // New slot must start with blank doseAmount and NO food-rule chip selected
+        // New slot must start with blank doseAmount and unselected foodRule dropdown + helper text
         val createdSlot = viewModel.draftPrescription.value.medicines.single().schedules.single()
         assertEquals("", createdSlot.doseAmount)
         assertNull(createdSlot.foodRule)
 
         FoodRule.entries.forEach { rule ->
             composeTestRule.onNodeWithTag("medicine_form_0_food_rule_morning_${rule.name.lowercase()}")
-                .performScrollTo()
-                .assertIsNotSelected()
+                .assertDoesNotExist()
         }
+        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_dropdown_morning")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextContains(context.getString(R.string.field_food_rule_ingested))
+        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_helper_morning")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextEquals(context.getString(R.string.food_rule_helper_unselected))
 
         // Fill dose only, leave foodRule unselected, tap Save -> blocked & inline error shown
         composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_morning").performScrollTo().performTextInput("১/২")
@@ -311,10 +319,18 @@ class NoPrefillDefaultsTest {
             .assertIsDisplayed()
             .assertTextEquals(context.getString(R.string.food_rule_required))
 
-        // Select FoodRule -> inline error disappears and Save succeeds
-        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_morning_after").performScrollTo().performClick()
+        // Select FoodRule from dropdown -> chosen text shown, helper & inline error disappear
+        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_dropdown_morning")
+            .performScrollTo()
+            .performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_morning_after").assertIsSelected()
+        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_option_morning_after")
+            .performScrollTo()
+            .performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_dropdown_morning")
+            .assertTextContains(context.getString(R.string.food_after))
+        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_helper_morning").assertDoesNotExist()
         composeTestRule.onNodeWithTag("medicine_form_0_error_food_rule_morning").assertDoesNotExist()
     }
 
@@ -412,7 +428,10 @@ class NoPrefillDefaultsTest {
         assertEquals("", viewModel.draftPrescription.value.medicines.single().schedules.single().time)
 
         composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_custom").performScrollTo().performTextInput("1")
-        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_custom_after").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_dropdown_custom").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_option_custom_after").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_duration_input").performScrollTo().performTextInput("7")
         composeTestRule.waitForIdle()
 

@@ -554,9 +554,9 @@ private fun MedicineDetailPageContent(
                     schedules
                 ) {
                     if (schedules.isNotEmpty()) {
-                        OngoingStockCalculator.calculate(
+                        OngoingStockCalculator.calculateForDoses(
                             stockCount = medicine.stockCount,
-                            doseAmounts = schedules.map { it.doseAmount },
+                            doses = schedules.map { it.doseAmount to it.doseUnit },
                             intervalDays = medicine.intervalDays
                         ).takeIf { it.isSchedulable }
                     } else {

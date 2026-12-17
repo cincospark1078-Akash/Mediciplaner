@@ -10,9 +10,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,25 +23,35 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,20 +59,24 @@ import androidx.compose.ui.unit.dp
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
 import com.mediciplanner.app.core.util.DoseAmountHelper
+import com.mediciplanner.app.core.util.UnitHelper
 import com.mediciplanner.app.core.util.formatTime
 import com.mediciplanner.app.data.local.entity.FoodRule
 import com.mediciplanner.app.data.local.entity.MedicineType
 import com.mediciplanner.app.ui.screens.prescription.DraftSchedule
 import com.mediciplanner.app.ui.screens.prescription.buildSlotCollapsedSummary
 import com.mediciplanner.app.ui.screens.prescription.getDoseAmountHelperResId
+import com.mediciplanner.app.ui.screens.prescription.getDoseAmountLabelResId
 import com.mediciplanner.app.ui.screens.prescription.getDoseAmountPlaceholderResId
 import com.mediciplanner.app.ui.screens.prescription.getDoseSlotResId
-import com.mediciplanner.app.ui.screens.prescription.getFoodRuleLabelResId
+import com.mediciplanner.app.ui.screens.prescription.getFoodRuleFieldLabelResId
 import com.mediciplanner.app.ui.screens.prescription.getFoodRuleResId
+import com.mediciplanner.app.ui.screens.prescription.getSelectableDoseUnitsForType
 import com.mediciplanner.app.ui.screens.prescription.isDraftScheduleIncomplete
 import com.mediciplanner.app.ui.screens.prescription.resolveDisplayDoseUnit
+import com.mediciplanner.app.ui.screens.prescription.resolveScheduleDoseUnit
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MedicineFormSlotItem(
     medicineIndex: Int,
@@ -87,10 +100,11 @@ fun MedicineFormSlotItem(
     val isAmountEmpty = schedule.doseAmount.isBlank()
     val isAmountInvalid = !isAmountEmpty && DoseAmountHelper.parseDoseAmount(schedule.doseAmount) == null
     val hasAmountError = showError && (isAmountEmpty || isAmountInvalid)
-    val isUnitEmpty = showError && schedule.doseUnit.isBlank()
+    val effectiveDoseUnit = resolveScheduleDoseUnit(schedule.doseUnit, medicineType)
+    val isUnitEmpty = showError && effectiveDoseUnit.isBlank()
     val isFoodRuleMissing = showError && schedule.foodRule == null
-    val isIncomplete = isDraftScheduleIncomplete(schedule)
-    val displayDoseUnit = resolveDisplayDoseUnit(schedule.doseUnit, medicineType)
+    val isIncomplete = isDraftScheduleIncomplete(schedule, medicineType)
+    val displayDoseUnit = resolveDisplayDoseUnit(effectiveDoseUnit, medicineType)
     val fieldShape = RoundedCornerShape(16.dp)
 
     Surface(
@@ -277,13 +291,20 @@ fun MedicineFormSlotItem(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    // Dose Amount (Decimal / Fraction) + Auto-synced unit badge
+                    // Dose Amount (Decimal / Fraction) + Auto-synced unit pill (or dropdown for SYRUP/INJECTION/DROPS)
+                    val unitChoices = getSelectableDoseUnitsForType(
+                        type = medicineType,
+                        availableUnits = availableDoseUnits.ifEmpty { UnitHelper.getDoseUnitsForType(medicineType) }
+                    )
+                    val isUnitDropdownEnabled = unitChoices.size > 1
+                    var unitMenuExpanded by remember(medicineType, schedule.slot) { mutableStateOf(false) }
+
                     OutlinedTextField(
                         value = schedule.doseAmount,
                         onValueChange = onDoseAmountChanged,
                         label = {
                             Text(
-                                text = stringResource(R.string.field_dose_amount),
+                                text = stringResource(getDoseAmountLabelResId(medicineType)),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -297,22 +318,89 @@ fun MedicineFormSlotItem(
                         },
                         trailingIcon = if (displayDoseUnit.isNotBlank()) {
                             {
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = MediciTheme.colors.primaryContainer,
-                                    modifier = Modifier.padding(end = 8.dp)
-                                ) {
-                                    Text(
-                                        text = displayDoseUnit,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MediciTheme.colors.primary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier
-                                            .padding(horizontal = 10.dp, vertical = 4.dp)
-                                            .testTag("medicine_form_${medicineIndex}_dose_unit_badge_$slotTag")
-                                    )
+                                if (isUnitDropdownEnabled) {
+                                    Box(modifier = Modifier.padding(end = 8.dp)) {
+                                        Surface(
+                                            onClick = { unitMenuExpanded = true },
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = MediciTheme.colors.primaryContainer,
+                                            border = BorderStroke(1.dp, MediciTheme.colors.primary.copy(alpha = 0.25f)),
+                                            modifier = Modifier.testTag(
+                                                "medicine_form_${medicineIndex}_dose_unit_dropdown_$slotTag"
+                                            )
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                                modifier = Modifier.padding(start = 10.dp, end = 6.dp, top = 4.dp, bottom = 4.dp)
+                                            ) {
+                                                Text(
+                                                    text = displayDoseUnit,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = MediciTheme.colors.primary,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.testTag(
+                                                        "medicine_form_${medicineIndex}_dose_unit_badge_$slotTag"
+                                                    )
+                                                )
+                                                Icon(
+                                                    imageVector = Icons.Default.ArrowDropDown,
+                                                    contentDescription = stringResource(R.string.dose_unit_select_desc),
+                                                    tint = MediciTheme.colors.primary,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                        }
+
+                                        DropdownMenu(
+                                            expanded = unitMenuExpanded,
+                                            onDismissRequest = { unitMenuExpanded = false }
+                                        ) {
+                                            unitChoices.forEach { unit ->
+                                                val isSelected = effectiveDoseUnit == unit
+                                                DropdownMenuItem(
+                                                    text = {
+                                                        Text(
+                                                            text = resolveDisplayDoseUnit(unit, medicineType),
+                                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                                            color = if (isSelected) {
+                                                                MediciTheme.colors.primary
+                                                            } else {
+                                                                MediciTheme.colors.textPrimary
+                                                            }
+                                                        )
+                                                    },
+                                                    onClick = {
+                                                        onDoseUnitChanged(unit)
+                                                        unitMenuExpanded = false
+                                                    },
+                                                    modifier = Modifier.testTag(
+                                                        "medicine_form_${medicineIndex}_dose_unit_option_${slotTag}_${unit.lowercase()}"
+                                                    )
+                                                )
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = MediciTheme.colors.primaryContainer,
+                                        modifier = Modifier.padding(end = 8.dp)
+                                    ) {
+                                        Text(
+                                            text = displayDoseUnit,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MediciTheme.colors.primary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier
+                                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                                                .testTag("medicine_form_${medicineIndex}_dose_unit_badge_$slotTag")
+                                        )
+                                    }
                                 }
                             }
                         } else {
@@ -358,7 +446,7 @@ fun MedicineFormSlotItem(
                     val parsedDoseAmount = DoseAmountHelper.parseDoseAmount(schedule.doseAmount)
                     if (parsedDoseAmount != null && parsedDoseAmount > 20.0) {
                         val formattedAmount = DoseAmountHelper.formatDoseAmount(parsedDoseAmount, useBengaliDigits = false)
-                        val unitLabel = schedule.doseUnit.trim().ifBlank { "pcs" }
+                        val unitLabel = effectiveDoseUnit.ifBlank { "pcs" }
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = stringResource(R.string.warning_dose_amount_high, formattedAmount, unitLabel),
@@ -409,55 +497,131 @@ fun MedicineFormSlotItem(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    // Food Rule Chips (আগে / পরে / সাথে / খালি পেটে)
-                    Text(
-                        text = stringResource(getFoodRuleLabelResId(medicineType)),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MediciTheme.colors.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    FlowRow(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("medicine_form_${medicineIndex}_food_rule_row_$slotTag"),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        FoodRule.entries.forEach { rule ->
-                            val isSelected = schedule.foodRule == rule
-                            FilterChip(
-                                selected = isSelected,
-                                onClick = { onFoodRuleChanged(rule) },
-                                label = {
-                                    Text(
-                                        text = stringResource(getFoodRuleResId(rule)),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                },
-                                shape = fieldShape,
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MediciTheme.colors.primaryContainer,
-                                    selectedLabelColor = MediciTheme.colors.primary,
-                                    containerColor = MediciTheme.colors.surface,
-                                    labelColor = MediciTheme.colors.textPrimary
-                                ),
-                                border = FilterChipDefaults.filterChipBorder(
-                                    enabled = true,
-                                    selected = isSelected,
-                                    borderColor = MediciTheme.colors.outline,
-                                    selectedBorderColor = MediciTheme.colors.primary,
-                                    borderWidth = 1.dp,
-                                    selectedBorderWidth = 1.5.dp
-                                ),
-                                modifier = Modifier.testTag("medicine_form_${medicineIndex}_food_rule_${slotTag}_${rule.name.lowercase()}")
-                            )
+                    // Food Rule ExposedDropdownMenuBox (আগে / পরে / সাথে / খালি পেটে / যেকোনো সময়)
+                    var foodRuleDropdownExpanded by remember(schedule.slot) { mutableStateOf(false) }
+                    LaunchedEffect(isExpanded) {
+                        if (!isExpanded) {
+                            foodRuleDropdownExpanded = false
                         }
+                    }
+                    val selectedFoodRuleText = schedule.foodRule?.let {
+                        stringResource(getFoodRuleResId(it))
+                    } ?: ""
+
+                    ExposedDropdownMenuBox(
+                        expanded = foodRuleDropdownExpanded,
+                        onExpandedChange = { foodRuleDropdownExpanded = it },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        OutlinedTextField(
+                            value = selectedFoodRuleText,
+                            onValueChange = {},
+                            readOnly = true,
+                            singleLine = false,
+                            maxLines = 2,
+                            isError = isFoodRuleMissing,
+                            label = {
+                                Text(
+                                    text = stringResource(getFoodRuleFieldLabelResId(medicineType)),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            trailingIcon = {
+                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = foodRuleDropdownExpanded)
+                            },
+                            shape = fieldShape,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = MediciTheme.colors.primary,
+                                unfocusedBorderColor = if (isFoodRuleMissing) {
+                                    MediciTheme.colors.warning
+                                } else {
+                                    MediciTheme.colors.outline
+                                },
+                                errorBorderColor = MediciTheme.colors.warning,
+                                errorLabelColor = MediciTheme.colors.warning,
+                                focusedTextColor = MediciTheme.colors.textPrimary,
+                                unfocusedTextColor = MediciTheme.colors.textPrimary,
+                                focusedLabelColor = MediciTheme.colors.primary,
+                                unfocusedLabelColor = if (isFoodRuleMissing) {
+                                    MediciTheme.colors.warning
+                                } else {
+                                    MediciTheme.colors.textSecondary
+                                },
+                                focusedContainerColor = MediciTheme.colors.surface,
+                                unfocusedContainerColor = MediciTheme.colors.surface
+                            ),
+                            modifier = Modifier
+                                .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                                .fillMaxWidth()
+                                .heightIn(min = 52.dp)
+                                .testTag("medicine_form_${medicineIndex}_food_rule_dropdown_$slotTag")
+                        )
+
+                        ExposedDropdownMenu(
+                            expanded = foodRuleDropdownExpanded,
+                            onDismissRequest = { foodRuleDropdownExpanded = false },
+                            modifier = Modifier.testTag("medicine_form_${medicineIndex}_food_rule_menu_$slotTag")
+                        ) {
+                            FoodRule.entries.forEach { rule ->
+                                val isSelected = schedule.foodRule == rule
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = stringResource(getFoodRuleResId(rule)),
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color = if (isSelected) {
+                                                MediciTheme.colors.primary
+                                            } else {
+                                                MediciTheme.colors.textPrimary
+                                            },
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    },
+                                    trailingIcon = if (isSelected) {
+                                        {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = null,
+                                                tint = MediciTheme.colors.primary
+                                            )
+                                        }
+                                    } else {
+                                        null
+                                    },
+                                    onClick = {
+                                        onFoodRuleChanged(rule)
+                                        foodRuleDropdownExpanded = false
+                                    },
+                                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+                                    modifier = Modifier
+                                        .background(
+                                            if (isSelected) {
+                                                MediciTheme.colors.primaryContainer.copy(alpha = 0.4f)
+                                            } else {
+                                                MediciTheme.colors.surface
+                                            }
+                                        )
+                                        .testTag("medicine_form_${medicineIndex}_food_rule_option_${slotTag}_${rule.name.lowercase()}")
+                                )
+                            }
+                        }
+                    }
+
+                    if (schedule.foodRule == null) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = stringResource(R.string.food_rule_helper_unselected),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MediciTheme.colors.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .padding(start = 4.dp)
+                                .testTag("medicine_form_${medicineIndex}_food_rule_helper_$slotTag")
+                        )
                     }
 
                     if (isFoodRuleMissing) {

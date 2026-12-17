@@ -7,8 +7,14 @@ import android.os.Looper
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
@@ -20,6 +26,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -381,9 +389,12 @@ class AddPrescriptionListScreenTest {
         composeTestRule.onNodeWithTag("add_prescription_add_medicine_button").performClick()
         composeTestRule.waitForIdle()
 
-        // Verify all required section headers
-        composeTestRule.onNodeWithTag("medicine_form_0_header_name").performScrollTo().assertTextEquals("ওষুধের নাম")
-        composeTestRule.onNodeWithTag("medicine_form_0_header_type").performScrollTo().assertTextEquals("ধরন")
+        // Verify redundant name/type section headers are removed and remaining headers exist
+        composeTestRule.onNodeWithTag("medicine_form_0_header_name").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("medicine_form_0_header_type").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("medicine_form_0_name_helper").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("medicine_form_0_name_input").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("medicine_form_0_type_dropdown").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("medicine_form_0_header_schedule_dose").performScrollTo().assertTextEquals("সময়সূচি ও ডোজ")
         composeTestRule.onNodeWithTag("medicine_form_0_header_duration_stock").performScrollTo().assertTextEquals("মেয়াদ ও স্টক")
         composeTestRule.onNodeWithTag("medicine_form_0_additional_info_header").performScrollTo().assertIsDisplayed()
@@ -419,10 +430,13 @@ class AddPrescriptionListScreenTest {
         // Dose Unit is auto-synced from TABLET
         assertEquals("টি", viewModel.draftPrescription.value.medicines[0].schedules[0].doseUnit)
 
-        // Food Rule Chips
-        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_morning_empty").performScrollTo().performClick()
+        // Food Rule ExposedDropdownMenuBox
+        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_dropdown_morning").performScrollTo().performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_morning_empty").assertIsSelected()
+        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_option_morning_empty").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_dropdown_morning")
+            .assertTextContains(context.getString(R.string.food_empty))
         assertEquals(FoodRule.EMPTY, viewModel.draftPrescription.value.medicines[0].schedules[0].foodRule)
 
         // 5. Interval Chips + Custom Interval Dialog
@@ -430,13 +444,25 @@ class AddPrescriptionListScreenTest {
         composeTestRule.waitForIdle()
         assertEquals(2, viewModel.draftPrescription.value.medicines[0].intervalDays)
 
-        composeTestRule.onNodeWithTag("medicine_form_0_interval_chip_custom").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("medicine_form_0_interval_chip_custom")
+            .performScrollTo()
+            .assertTextEquals("নির্দিষ্ট বিরতি")
+        composeTestRule.onNodeWithTag("medicine_form_0_interval_chip_custom_floating_label", useUnmergedTree = true)
+            .assertDoesNotExist()
+        composeTestRule.onNodeWithTag("medicine_form_0_interval_chip_custom_icon", useUnmergedTree = true)
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithTag("medicine_form_0_interval_chip_custom").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_custom_interval_input").performTextInput("5")
         composeTestRule.onNodeWithTag("medicine_form_0_custom_interval_confirm").performClick()
         composeTestRule.waitForIdle()
         assertEquals(5, viewModel.draftPrescription.value.medicines[0].intervalDays)
-        composeTestRule.onNodeWithTag("medicine_form_0_interval_chip_custom").assertIsSelected()
+        composeTestRule.onNodeWithTag("medicine_form_0_interval_chip_custom")
+            .assertIsSelected()
+            .assertTextEquals("প্রতি ৫ দিনে")
+        composeTestRule.onNodeWithTag("medicine_form_0_interval_chip_custom_floating_label", useUnmergedTree = true)
+            .assertIsDisplayed()
+            .assertTextEquals("নির্দিষ্ট বিরতি")
 
         // 6 & 7. Duration & Stock
         composeTestRule.onNodeWithTag("medicine_form_0_duration_input").performScrollTo().performTextInput("15")
@@ -487,7 +513,10 @@ class AddPrescriptionListScreenTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_morning").performScrollTo().performTextClearance()
         composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_morning").performTextInput("0.5")
-        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_morning_before").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_dropdown_morning").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_option_morning_before").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_interval_chip_1").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("medicine_form_0_duration_input").performScrollTo().performTextInput("14")
         composeTestRule.onNodeWithTag("medicine_form_0_stock_input").performScrollTo().performTextInput("30")
@@ -633,10 +662,16 @@ class AddPrescriptionListScreenTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_morning").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_morning").performScrollTo().performTextInput("1")
-        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_morning_after").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_dropdown_morning").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_option_morning_after").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_night").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_night").performScrollTo().performTextInput("1")
-        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_night_after").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_dropdown_night").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_option_night_after").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_duration_input").performScrollTo().performTextInput("3")
         composeTestRule.waitForIdle()
 
@@ -753,7 +788,10 @@ class AddPrescriptionListScreenTest {
         composeTestRule.onNodeWithTag("medicine_form_card_content_0").assertIsDisplayed()
         composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_night").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_night").performScrollTo().performTextInput("1")
-        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_night_after").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_dropdown_night").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_option_night_after").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_duration_input").performScrollTo().performTextClearance()
         composeTestRule.onNodeWithTag("medicine_form_0_duration_input").performTextInput("3")
         composeTestRule.waitForIdle()
@@ -1204,5 +1242,115 @@ class AddPrescriptionListScreenTest {
         assertTrue(ocrViewModel.showOcrReview.value)
         assertEquals(0L, ocrViewModel.ocrNotScannableScrollEvent.value)
         composeTestRule.onNodeWithTag("ocr_review_empty_card").assertIsDisplayed()
+    }
+
+    @Test
+    fun addPrescriptionListScreen_customIntervalDialog_handles123ZeroEmptyAndPrefill() {
+        viewModel.updateDate("2026-11-25")
+        composeTestRule.setContent {
+            MediciTheme {
+                AddPrescriptionListScreen(
+                    viewModel = viewModel,
+                    onDismiss = {}
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("create_manually_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("manual_details_continue_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("add_prescription_add_medicine_button").performClick()
+        composeTestRule.waitForIdle()
+
+        // Default interval is 1 -> dialog starts empty with confirm disabled (medicine.type is null -> administered variant)
+        composeTestRule.onNodeWithTag("medicine_form_0_interval_chip_custom").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_custom_interval_title")
+            .assertIsDisplayed()
+            .assertTextEquals("নির্দিষ্ট বিরতি (দিন)")
+        composeTestRule.onNodeWithTag("medicine_form_0_custom_interval_helper")
+            .assertIsDisplayed()
+            .assertTextEquals("প্রতি কত দিনে একবার গ্রহণ করবেন, সেই সংখ্যা লিখুন")
+        composeTestRule.onNodeWithTag("medicine_form_0_custom_interval_hint")
+            .assertIsDisplayed()
+            .assertTextEquals("১ লিখলে প্রতিদিন, ২ লিখলে ১ দিন পরপর নির্বাচিত হবে।")
+        composeTestRule.onNodeWithTag("medicine_form_0_custom_interval_input")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("")))
+        composeTestRule.onNodeWithTag("medicine_form_0_custom_interval_confirm").assertIsNotEnabled()
+
+        // 0 -> confirm disabled
+        composeTestRule.onNodeWithTag("medicine_form_0_custom_interval_input").performTextInput("0")
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_custom_interval_confirm").assertIsNotEnabled()
+
+        // 3 -> enabled, saves 3, selects custom chip
+        composeTestRule.onNodeWithTag("medicine_form_0_custom_interval_input").performTextReplacement("3")
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_custom_interval_confirm")
+            .assertIsEnabled()
+            .performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(3, viewModel.draftPrescription.value.medicines[0].intervalDays)
+        composeTestRule.onNodeWithTag("medicine_form_0_interval_chip_custom")
+            .assertIsSelected()
+            .assertTextEquals("প্রতি ৩ দিনে")
+        composeTestRule.onNodeWithTag("medicine_form_0_interval_chip_custom_floating_label", useUnmergedTree = true)
+            .assertIsDisplayed()
+            .assertTextEquals("নির্দিষ্ট বিরতি")
+
+        // Reopen while 3 is saved -> pre-fills "3"
+        composeTestRule.onNodeWithTag("medicine_form_0_interval_chip_custom").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_custom_interval_input").assertTextEquals("3")
+
+        // Enter 2 -> saves 2, lights "১ দিন পরপর" chip
+        composeTestRule.onNodeWithTag("medicine_form_0_custom_interval_input").performTextReplacement("2")
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_custom_interval_confirm").performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(2, viewModel.draftPrescription.value.medicines[0].intervalDays)
+        composeTestRule.onNodeWithTag("medicine_form_0_interval_chip_2").assertIsSelected()
+        composeTestRule.onNodeWithTag("medicine_form_0_interval_chip_custom")
+            .assertIsNotSelected()
+            .assertTextEquals("নির্দিষ্ট বিরতি")
+        composeTestRule.onNodeWithTag("medicine_form_0_interval_chip_custom_floating_label", useUnmergedTree = true)
+            .assertDoesNotExist()
+
+        // Reopen while 2 is saved -> starts empty; enter 1 -> lights "প্রতিদিন" chip
+        composeTestRule.onNodeWithTag("medicine_form_0_interval_chip_custom").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_custom_interval_input")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("")))
+        composeTestRule.onNodeWithTag("medicine_form_0_custom_interval_confirm").assertIsNotEnabled()
+        composeTestRule.onNodeWithTag("medicine_form_0_custom_interval_input").performTextInput("1")
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_custom_interval_confirm").performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(1, viewModel.draftPrescription.value.medicines[0].intervalDays)
+        composeTestRule.onNodeWithTag("medicine_form_0_interval_chip_1").assertIsSelected()
+        composeTestRule.onNodeWithTag("medicine_form_0_interval_chip_custom")
+            .assertIsNotSelected()
+            .assertTextEquals("নির্দিষ্ট বিরতি")
+        composeTestRule.onNodeWithTag("medicine_form_0_interval_chip_custom_floating_label", useUnmergedTree = true)
+            .assertDoesNotExist()
+
+        // Enter Bengali digit "৫" -> normalizes to 5, saves intervalDays = 5
+        composeTestRule.onNodeWithTag("medicine_form_0_interval_chip_custom").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_custom_interval_input").performTextInput("৫")
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_custom_interval_confirm")
+            .assertIsEnabled()
+            .performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(5, viewModel.draftPrescription.value.medicines[0].intervalDays)
+        composeTestRule.onNodeWithTag("medicine_form_0_interval_chip_custom")
+            .assertIsSelected()
+            .assertTextEquals("প্রতি ৫ দিনে")
+        composeTestRule.onNodeWithTag("medicine_form_0_interval_chip_custom_floating_label", useUnmergedTree = true)
+            .assertIsDisplayed()
+            .assertTextEquals("নির্দিষ্ট বিরতি")
     }
 }

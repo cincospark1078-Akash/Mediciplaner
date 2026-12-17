@@ -25,9 +25,19 @@ import com.mediciplanner.app.data.local.entity.MedicineEntity
 import com.mediciplanner.app.data.local.entity.MedicineType
 import com.mediciplanner.app.data.local.entity.PrescriptionEntity
 import com.mediciplanner.app.data.repository.PrescriptionRepository
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.performTextClearance
 import com.mediciplanner.app.ui.screens.prescription.AddPrescriptionListScreen
+import com.mediciplanner.app.ui.screens.prescription.DraftMedicine
+import com.mediciplanner.app.ui.screens.prescription.DraftSchedule
 import com.mediciplanner.app.ui.screens.prescription.PrescriptionCarouselViewModel
 import com.mediciplanner.app.ui.screens.prescription.components.Card3ScheduleDose
+import com.mediciplanner.app.ui.screens.prescription.components.MedicineFormCard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
@@ -115,7 +125,9 @@ class MedicineCardStep3RefinementTest {
         composeTestRule.onNodeWithText("ডোজের একক *").assertDoesNotExist()
 
         composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_morning").performTextInput("1")
-        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_morning_after").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_dropdown_morning").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_option_morning_after").performScrollTo().performClick()
         composeTestRule.waitForIdle()
 
         // 2. Select Night -> Morning auto-collapses with concise Bengali summary, Night is expanded
@@ -178,7 +190,9 @@ class MedicineCardStep3RefinementTest {
         composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_night").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_night").performScrollTo().performTextInput("1")
-        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_night_after").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_dropdown_night").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_option_night_after").performScrollTo().performClick()
         composeTestRule.waitForIdle()
 
         // Morning is currently collapsed and incomplete
@@ -304,5 +318,130 @@ class MedicineCardStep3RefinementTest {
         assertEquals(2, loadedSchedules.size)
         assertTrue(loadedSchedules[0].isExpanded)
         assertFalse(loadedSchedules[1].isExpanded)
+    }
+
+    @Test
+    fun formSlots_selectingSlotBeforeTypeShowsIncompleteUntilTypeSelected() {
+        viewModel.updateDate("2026-12-14")
+
+        composeTestRule.setContent {
+            MediciTheme {
+                AddPrescriptionListScreen(
+                    viewModel = viewModel,
+                    onDismiss = {}
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("create_manually_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("manual_details_continue_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("add_prescription_add_medicine_button").performClick()
+        composeTestRule.waitForIdle()
+
+        // 1. Select Morning BEFORE choosing MedicineType and fill doseAmount & foodRule
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_morning").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_morning").performScrollTo().performTextInput("1")
+        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_dropdown_morning").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_option_morning_after").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+
+        // Collapse Morning while type is still null -> doseUnit is blank so "অসম্পূর্ণ" is shown
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_header_morning").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_incomplete_morning", useUnmergedTree = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextEquals("অসম্পূর্ণ")
+
+        // 2. Select MedicineType.TABLET -> Morning doseUnit syncs to "টি" and "অসম্পূর্ণ" disappears
+        composeTestRule.onNodeWithTag("medicine_form_0_type_dropdown").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_type_option_tablet").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals("টি", viewModel.draftPrescription.value.medicines[0].schedules[0].doseUnit)
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_incomplete_morning").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_summary_morning", useUnmergedTree = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextContains("১ টি", substring = true)
+    }
+
+    @Test
+    fun medicineFormCard_collapsedSlotHidesIncompleteWhenTypeSelectedEvenIfDraftDoseUnitBlank() {
+        var medicineState by mutableStateOf(
+            DraftMedicine(
+                name = "Napa",
+                type = MedicineType.TABLET,
+                schedules = listOf(
+                    DraftSchedule(
+                        slot = DoseSlot.MORNING,
+                        time = "08:00",
+                        doseAmount = "1",
+                        doseUnit = "",
+                        isExpanded = false,
+                        foodRule = FoodRule.AFTER
+                    )
+                ),
+                durationDays = "5"
+            )
+        )
+
+        composeTestRule.setContent {
+            MediciTheme {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    MedicineFormCard(
+                        index = 0,
+                        medicine = medicineState,
+                        isExpanded = true,
+                        onToggleExpand = {},
+                        onDelete = {}
+                    )
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        // Time, doseAmount, foodRule are filled and MedicineType is TABLET -> must NOT show "অসম্পূর্ণ"
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_incomplete_morning").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_summary_morning", useUnmergedTree = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextContains("১ টি", substring = true)
+
+        // When foodRule becomes null -> "অসম্পূর্ণ" MUST appear
+        medicineState = medicineState.copy(
+            schedules = listOf(medicineState.schedules[0].copy(foodRule = null))
+        )
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_incomplete_morning", useUnmergedTree = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextEquals("অসম্পূর্ণ")
+
+        // When doseAmount is invalid ("0") -> "অসম্পূর্ণ" MUST appear
+        medicineState = medicineState.copy(
+            schedules = listOf(medicineState.schedules[0].copy(doseAmount = "0", foodRule = FoodRule.AFTER))
+        )
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_incomplete_morning", useUnmergedTree = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextEquals("অসম্পূর্ণ")
+
+        // When time is blank -> "অসম্পূর্ণ" MUST appear
+        medicineState = medicineState.copy(
+            schedules = listOf(medicineState.schedules[0].copy(time = "", doseAmount = "1", foodRule = FoodRule.AFTER))
+        )
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_incomplete_morning", useUnmergedTree = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextEquals("অসম্পূর্ণ")
     }
 }

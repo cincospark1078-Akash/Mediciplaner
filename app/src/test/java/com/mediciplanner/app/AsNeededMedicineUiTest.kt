@@ -136,10 +136,18 @@ class AsNeededMedicineUiTest {
         }
         composeTestRule.waitForIdle()
 
-        // Initially regular mode (toggle OFF, no "নিয়মিত" chip): schedule, interval, duration, stock visible; info hidden
+        // Initially regular mode (toggle OFF, no "নিয়মিত" chip): helper sub-labels, schedule, interval, duration, stock visible; info hidden
         composeTestRule.onNodeWithTag("medicine_form_0_mode_regular").assertDoesNotExist()
         composeTestRule.onNodeWithTag("medicine_form_0_as_needed_toggle").assertIsOff()
+        composeTestRule.onNodeWithTag("medicine_form_0_as_needed_helper")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextEquals("নির্দিষ্ট সময় নেই, প্রয়োজন হলে সেবন করবেন")
         composeTestRule.onNodeWithTag("medicine_form_0_ongoing_toggle").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("medicine_form_0_ongoing_helper")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextEquals("নির্দিষ্ট শেষ দিন নেই; নিয়মিত চলতে থাকবে")
         composeTestRule.onNodeWithTag("medicine_form_0_slots_row").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("medicine_form_0_interval_row").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("medicine_form_0_duration_input").performScrollTo().assertIsDisplayed()
@@ -151,6 +159,8 @@ class AsNeededMedicineUiTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("medicine_form_0_as_needed_toggle").assertIsOn()
+        composeTestRule.onNodeWithTag("medicine_form_0_as_needed_helper").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("medicine_form_0_ongoing_helper").assertDoesNotExist()
         composeTestRule.onNodeWithTag("medicine_form_0_as_needed_info")
             .performScrollTo()
             .assertIsDisplayed()
@@ -194,6 +204,7 @@ class AsNeededMedicineUiTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("medicine_form_0_as_needed_toggle").assertIsOn()
+        composeTestRule.onNodeWithTag("medicine_form_0_as_needed_helper").assertDoesNotExist()
         composeTestRule.onNodeWithTag("medicine_form_0_as_needed_info").performScrollTo().assertIsDisplayed()
 
         // Turn OFF "প্রয়োজনে" toggle
@@ -202,12 +213,66 @@ class AsNeededMedicineUiTest {
 
         composeTestRule.onNodeWithTag("medicine_form_0_as_needed_toggle").assertIsOff()
         composeTestRule.onNodeWithTag("medicine_form_0_as_needed_info").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("medicine_form_0_as_needed_helper")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextEquals("নির্দিষ্ট সময় নেই, প্রয়োজন হলে সেবন করবেন")
         composeTestRule.onNodeWithTag("medicine_form_0_ongoing_toggle").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("medicine_form_0_ongoing_helper")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextEquals("নির্দিষ্ট শেষ দিন নেই; নিয়মিত চলতে থাকবে")
         composeTestRule.onNodeWithTag("medicine_form_0_header_schedule_dose").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("medicine_form_0_slots_row").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("medicine_form_0_interval_row").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("medicine_form_0_duration_input").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("medicine_form_0_stock_input").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun asNeededHelperSubLabel_usesP0AdministeredVariantAndDisappearsWhenToggledOn() {
+        var draftState by mutableStateOf(
+            DraftMedicine(
+                name = "অ্যাসিথ্রো ড্রপস",
+                type = MedicineType.DROPS,
+                isAsNeeded = false
+            )
+        )
+
+        composeTestRule.setContent {
+            MediciTheme {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    MedicineFormCard(
+                        index = 0,
+                        medicine = draftState,
+                        isExpanded = true,
+                        onToggleExpand = {},
+                        onDelete = {},
+                        onAsNeededChanged = { asNeeded ->
+                            draftState = draftState.copy(isAsNeeded = asNeeded)
+                        }
+                    )
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("medicine_form_0_as_needed_helper")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextEquals("নির্দিষ্ট সময় নেই, প্রয়োজন হলে গ্রহণ করবেন")
+
+        draftState = draftState.copy(type = null)
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_as_needed_helper")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextEquals("নির্দিষ্ট সময় নেই, প্রয়োজন হলে গ্রহণ করবেন")
+
+        composeTestRule.onNodeWithTag("medicine_form_0_as_needed_toggle").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_as_needed_helper").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("medicine_form_0_as_needed_info").performScrollTo().assertIsDisplayed()
     }
 
     // (গ) showErrors = true অবস্থায় প্রয়োজনে ওষুধে slot/মেয়াদ ত্রুটি দেখায় না, নিয়মিত ওষুধে দেখায়

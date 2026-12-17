@@ -140,7 +140,10 @@ class PrescriptionDateIsoStorageTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_morning").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_morning").performScrollTo().performTextInput("1")
-        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_morning_after").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_dropdown_morning").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_option_morning_after").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_duration_input").performScrollTo().performTextInput("5")
         composeTestRule.waitForIdle()
 

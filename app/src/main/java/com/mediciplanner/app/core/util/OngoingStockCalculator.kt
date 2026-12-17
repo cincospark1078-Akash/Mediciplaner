@@ -54,6 +54,22 @@ object OngoingStockCalculator {
         return totalDosePerCycle / safeInterval.toDouble()
     }
 
+    fun computeDailyRateFromDoses(
+        doses: List<Pair<Double, String>>,
+        intervalDays: Int = 1
+    ): Double {
+        return computeDailyRate(
+            doseAmounts = doses.map { (amount, unit) ->
+                if (amount.isFinite() && amount > 0.0) {
+                    UnitHelper.toStockQuantity(amount, unit)
+                } else {
+                    amount
+                }
+            },
+            intervalDays = intervalDays
+        )
+    }
+
     fun calculateDaysRemaining(
         stockCount: Double,
         dailyRate: Double
@@ -74,6 +90,28 @@ object OngoingStockCalculator {
         if (!stockCount.isFinite() || stockCount < 1.0) return true
         val daysRemaining = calculateDaysRemaining(stockCount, dailyRate)
         return daysRemaining <= lowStockDays
+    }
+
+    fun calculateForDoses(
+        stockCount: Int,
+        doses: List<Pair<Double, String>>,
+        intervalDays: Int = 1,
+        rollingCapDays: Int = DEFAULT_ONGOING_ROLLING_CAP_DAYS,
+        lowStockDays: Double = DEFAULT_ONGOING_LOW_STOCK_DAYS.toDouble()
+    ): OngoingStockPlan {
+        return calculate(
+            stockCount = stockCount.toDouble(),
+            doseAmounts = doses.map { (amount, unit) ->
+                if (amount.isFinite() && amount > 0.0) {
+                    UnitHelper.toStockQuantity(amount, unit)
+                } else {
+                    amount
+                }
+            },
+            intervalDays = intervalDays,
+            rollingCapDays = rollingCapDays,
+            lowStockDays = lowStockDays
+        )
     }
 
     fun calculate(

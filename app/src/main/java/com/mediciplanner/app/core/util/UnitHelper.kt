@@ -29,5 +29,16 @@ object UnitHelper {
         }
     }
 
+    const val ML_PER_TSP = 5.0
 
+    /**
+     * Converts a dose amount in [doseUnit] to the medicine's stock unit.
+     * For SYRUP, stock is stored in mL while doses may be entered in "tsp" (1 tsp = 5 mL).
+     */
+    fun toStockQuantity(doseAmount: Double, doseUnit: String): Double {
+        return when (doseUnit.trim().lowercase(java.util.Locale.US)) {
+            "tsp" -> doseAmount * ML_PER_TSP
+            else -> doseAmount
+        }
+    }
 }

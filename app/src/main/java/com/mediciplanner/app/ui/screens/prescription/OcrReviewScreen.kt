@@ -1161,7 +1161,8 @@ private fun OcrReviewMedicineCard(
                     value = medicine.foodRule?.let { stringResource(getFoodRuleResId(it)) } ?: "",
                     onValueChange = {},
                     readOnly = true,
-                    singleLine = true,
+                    singleLine = false,
+                    maxLines = 2,
                     isError = isFoodRuleMissing,
                     label = {
                         Text(
@@ -1227,7 +1228,7 @@ private fun OcrReviewMedicineCard(
                                         MediciTheme.colors.textPrimary
                                     },
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             },

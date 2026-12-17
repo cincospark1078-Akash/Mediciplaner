@@ -2,6 +2,7 @@ package com.mediciplanner.app
 
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -515,6 +516,70 @@ class TrackFilterTest {
         composeTestRule.onNodeWithTag("track_clear_filters").assertDoesNotExist()
         composeTestRule.onNodeWithTag("history_dose_$napaSchedId").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("history_dose_$secloSchedId").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun trackScreenCompose_foodRuleFilterIncludesAnyAndFiltersCorrectly(): Unit = runBlocking {
+        val afterSchedId = "sched-after"
+        val anySchedId = "sched-any"
+
+        seedDose(
+            medicineName = "অ্যামোক্সি",
+            type = MedicineType.CAPSULE,
+            foodRule = FoodRule.AFTER,
+            slot = DoseSlot.MORNING,
+            time = "08:00",
+            scheduleId = afterSchedId
+        )
+        seedDose(
+            medicineName = "ভিটামিন সি",
+            type = MedicineType.TABLET,
+            foodRule = FoodRule.ANY,
+            slot = DoseSlot.NIGHT,
+            time = "21:00",
+            scheduleId = anySchedId
+        )
+
+        composeTestRule.setContent {
+            MediciTheme {
+                TrackScreen(trackViewModelOverride = viewModel)
+            }
+        }
+
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("history_dose_$afterSchedId") &&
+                composeTestRule.hasNodeWithTag("history_dose_$anySchedId")
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("track_food_rule_filter_row").performScrollTo()
+        composeTestRule.waitForIdle()
+
+        FoodRule.entries.forEach { rule ->
+            val expectedLabel = when (rule) {
+                FoodRule.BEFORE -> "খাবারের আগে"
+                FoodRule.AFTER -> "খাবারের পরে"
+                FoodRule.WITH -> "খাবারের সাথে"
+                FoodRule.EMPTY -> "খালি পেটে"
+                FoodRule.ANY -> "খাবারের আগে বা পরে যেকোনো সময়"
+            }
+            composeTestRule.onNodeWithTag("track_food_rule_filter_${rule.name.lowercase()}")
+                .performScrollTo()
+                .assertIsDisplayed()
+                .assertTextEquals(expectedLabel)
+        }
+
+        composeTestRule.onNodeWithTag("track_food_rule_filter_any")
+            .performScrollTo()
+            .performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            !composeTestRule.hasNodeWithTag("history_dose_$afterSchedId") &&
+                composeTestRule.hasNodeWithTag("history_dose_$anySchedId")
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("history_dose_$anySchedId").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("history_dose_$afterSchedId").assertDoesNotExist()
     }
 
     private fun ComposeContentTestRule.hasNodeWithTag(tag: String): Boolean {

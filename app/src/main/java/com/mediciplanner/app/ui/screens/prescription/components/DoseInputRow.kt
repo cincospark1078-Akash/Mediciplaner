@@ -1,21 +1,34 @@
 package com.mediciplanner.app.ui.screens.prescription.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -23,14 +36,17 @@ import androidx.compose.ui.unit.dp
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
 import com.mediciplanner.app.core.util.DoseAmountHelper
+import com.mediciplanner.app.core.util.UnitHelper
 import com.mediciplanner.app.data.local.entity.MedicineType
 import com.mediciplanner.app.ui.screens.prescription.DraftSchedule
 import com.mediciplanner.app.ui.screens.prescription.getDoseAmountHelperResId
+import com.mediciplanner.app.ui.screens.prescription.getDoseAmountLabelResId
 import com.mediciplanner.app.ui.screens.prescription.getDoseAmountPlaceholderResId
+import com.mediciplanner.app.ui.screens.prescription.getSelectableDoseUnitsForType
 import com.mediciplanner.app.ui.screens.prescription.resolveDisplayDoseUnit
 
 /**
- * Focused Dose Input component for Card 3 with auto-synced unit badge from MedicineType.
+ * Focused Dose Input component for Card 3 with auto-synced unit badge (or dropdown for SYRUP/INJECTION/DROPS).
  */
 @Composable
 fun DoseInputRow(
@@ -47,18 +63,24 @@ fun DoseInputRow(
     val hasAmountError = isAmountEmpty || isAmountInvalid
     val slotTag = schedule.slot.name.lowercase()
     val displayDoseUnit = resolveDisplayDoseUnit(schedule.doseUnit, medicineType)
+    val unitChoices = getSelectableDoseUnitsForType(
+        type = medicineType,
+        availableUnits = availableUnits.ifEmpty { UnitHelper.getDoseUnitsForType(medicineType) }
+    )
+    val isUnitDropdownEnabled = unitChoices.size > 1
+    var unitMenuExpanded by remember(medicineType, schedule.slot) { mutableStateOf(false) }
 
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        // Full width OutlinedTextField for Dose Amount with auto-synced unit badge
+        // Full width OutlinedTextField for Dose Amount with auto-synced unit pill/dropdown
         OutlinedTextField(
             value = schedule.doseAmount,
             onValueChange = onAmountChanged,
             label = {
                 Text(
-                    text = stringResource(R.string.field_dose_amount),
+                    text = stringResource(getDoseAmountLabelResId(medicineType)),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -72,22 +94,84 @@ fun DoseInputRow(
             },
             trailingIcon = if (displayDoseUnit.isNotBlank()) {
                 {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MediciTheme.tokens.primaryContainer,
-                        modifier = Modifier.padding(end = 8.dp)
-                    ) {
-                        Text(
-                            text = displayDoseUnit,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MediciTheme.tokens.primary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier
-                                .padding(horizontal = 10.dp, vertical = 4.dp)
-                                .testTag("dose_unit_badge_$slotTag")
-                        )
+                    if (isUnitDropdownEnabled) {
+                        Box(modifier = Modifier.padding(end = 8.dp)) {
+                            Surface(
+                                onClick = { unitMenuExpanded = true },
+                                shape = RoundedCornerShape(12.dp),
+                                color = MediciTheme.tokens.primaryContainer,
+                                border = BorderStroke(1.dp, MediciTheme.tokens.primary.copy(alpha = 0.25f)),
+                                modifier = Modifier.testTag("dose_unit_dropdown_$slotTag")
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                    modifier = Modifier.padding(start = 10.dp, end = 6.dp, top = 4.dp, bottom = 4.dp)
+                                ) {
+                                    Text(
+                                        text = displayDoseUnit,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MediciTheme.tokens.primary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.testTag("dose_unit_badge_$slotTag")
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Default.ArrowDropDown,
+                                        contentDescription = stringResource(R.string.dose_unit_select_desc),
+                                        tint = MediciTheme.tokens.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+
+                            DropdownMenu(
+                                expanded = unitMenuExpanded,
+                                onDismissRequest = { unitMenuExpanded = false }
+                            ) {
+                                unitChoices.forEach { unit ->
+                                    val isSelected = schedule.doseUnit == unit ||
+                                        (schedule.doseUnit.isBlank() && unit == unitChoices.first())
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = resolveDisplayDoseUnit(unit, medicineType),
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                                color = if (isSelected) {
+                                                    MediciTheme.tokens.primary
+                                                } else {
+                                                    MediciTheme.tokens.textPrimary
+                                                }
+                                            )
+                                        },
+                                        onClick = {
+                                            onUnitChanged(unit)
+                                            unitMenuExpanded = false
+                                        },
+                                        modifier = Modifier.testTag("dose_unit_option_${slotTag}_${unit.lowercase()}")
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MediciTheme.tokens.primaryContainer,
+                            modifier = Modifier.padding(end = 8.dp)
+                        ) {
+                            Text(
+                                text = displayDoseUnit,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MediciTheme.tokens.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                                    .testTag("dose_unit_badge_$slotTag")
+                            )
+                        }
                     }
                 }
             } else {

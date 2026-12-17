@@ -8,6 +8,7 @@ import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
@@ -1500,5 +1501,67 @@ class OcrParserAndDraftTest {
         } finally {
             db.close()
         }
+    }
+
+    @Test
+    fun ocrReviewScreenFoodRuleDropdownCoversAllFiveOptionsIncludingAny() {
+        var latestRule: FoodRule? = null
+        val medicinesState = mutableStateOf(
+            listOf(
+                ParsedMedicine(
+                    name = "Tab. Napa 500 mg",
+                    dose = "1+0+1",
+                    foodRule = null,
+                    rawText = "Tab. Napa 500 mg 1+0+1"
+                )
+            )
+        )
+
+        composeTestRule.setContent {
+            MediciTheme {
+                OcrReviewScreen(
+                    imageUri = null,
+                    medicines = medicinesState.value,
+                    onUpdateMedicine = { index, name, dose, foodRule ->
+                        latestRule = foodRule
+                        val list = medicinesState.value.toMutableList()
+                        list[index] = list[index].copy(name = name, dose = dose, foodRule = foodRule)
+                        medicinesState.value = list
+                    },
+                    onDeleteMedicine = {},
+                    onAddNewMedicine = {},
+                    onAddAll = {},
+                    onCancel = {}
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("ocr_review_food_rule_dropdown_0")
+            .performScrollTo()
+            .performClick()
+        composeTestRule.waitForIdle()
+
+        FoodRule.entries.forEach { rule ->
+            val expectedLabel = when (rule) {
+                FoodRule.BEFORE -> "খাবারের আগে"
+                FoodRule.AFTER -> "খাবারের পরে"
+                FoodRule.WITH -> "খাবারের সাথে"
+                FoodRule.EMPTY -> "খালি পেটে"
+                FoodRule.ANY -> "খাবারের আগে বা পরে যেকোনো সময়"
+            }
+            composeTestRule.onNodeWithTag("ocr_review_food_rule_option_0_${rule.name.lowercase()}")
+                .assertIsDisplayed()
+                .assertTextEquals(expectedLabel)
+        }
+
+        composeTestRule.onNodeWithTag("ocr_review_food_rule_option_0_any").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(FoodRule.ANY, latestRule)
+        assertEquals(FoodRule.ANY, medicinesState.value.single().foodRule)
+        composeTestRule.onNodeWithTag("ocr_review_food_rule_dropdown_0")
+            .assertTextContains("খাবারের আগে বা পরে যেকোনো সময়")
+        composeTestRule.onNodeWithTag("ocr_review_food_rule_warning_chip_0").assertDoesNotExist()
     }
 }

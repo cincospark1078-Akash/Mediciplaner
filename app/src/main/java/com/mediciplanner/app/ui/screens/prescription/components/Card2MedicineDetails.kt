@@ -21,18 +21,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Medication
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -41,6 +41,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -119,7 +123,7 @@ fun Card2MedicineDetails(
         }
     }
     val medicineTypes = MedicineType.entries
-    var typeDropdownExpanded by remember { mutableStateOf(false) }
+    var typeDropdownExpanded by remember(selectedMedicineIndex) { mutableStateOf(false) }
     var isMedicinesExpanded by remember { mutableStateOf(false) }
 
     Card(
@@ -430,15 +434,26 @@ fun Card2MedicineDetails(
                     stringResource(getMedicineTypeResId(it))
                 } ?: ""
 
-                ExposedDropdownMenuBox(
-                    expanded = typeDropdownExpanded,
-                    onExpandedChange = { typeDropdownExpanded = it },
-                    modifier = Modifier.fillMaxWidth()
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(
+                            role = Role.DropdownList,
+                            onClick = { typeDropdownExpanded = !typeDropdownExpanded }
+                        )
+                        .semantics(mergeDescendants = true) {
+                            if (selectedTypeText.isNotEmpty()) {
+                                text = AnnotatedString(selectedTypeText)
+                            }
+                        }
+                        .testTag("medicine_type_dropdown")
                 ) {
                     OutlinedTextField(
                         value = selectedTypeText,
                         onValueChange = {},
                         readOnly = true,
+                        enabled = false,
                         singleLine = true,
                         isError = isTypeError,
                         label = {
@@ -467,55 +482,102 @@ fun Card2MedicineDetails(
                         },
                         shape = RoundedCornerShape(12.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MediciTheme.tokens.primary,
-                            unfocusedBorderColor = if (isTypeError) {
+                            disabledTextColor = MediciTheme.tokens.textPrimary,
+                            disabledBorderColor = when {
+                                isTypeError -> MediciTheme.tokens.warning
+                                typeDropdownExpanded -> MediciTheme.tokens.primary
+                                else -> MediciTheme.tokens.outline
+                            },
+                            disabledLabelColor = if (isTypeError) {
+                                MediciTheme.tokens.warning
+                            } else if (typeDropdownExpanded) {
+                                MediciTheme.tokens.primary
+                            } else {
+                                MediciTheme.tokens.textSecondary
+                            },
+                            disabledLeadingIconColor = if (isTypeError) {
                                 MediciTheme.tokens.warning
                             } else {
-                                MediciTheme.tokens.outline
+                                MediciTheme.tokens.primary
                             },
-                            errorBorderColor = MediciTheme.tokens.warning,
-                            errorLabelColor = MediciTheme.tokens.warning,
-                            focusedTextColor = MediciTheme.tokens.textPrimary,
-                            unfocusedTextColor = MediciTheme.tokens.textPrimary,
-                            focusedLabelColor = MediciTheme.tokens.primary,
-                            unfocusedLabelColor = MediciTheme.tokens.textSecondary
+                            disabledTrailingIconColor = if (typeDropdownExpanded) {
+                                MediciTheme.tokens.primary
+                            } else {
+                                MediciTheme.tokens.textSecondary
+                            },
+                            disabledPlaceholderColor = MediciTheme.tokens.textSecondary
                         ),
                         modifier = Modifier
-                            .menuAnchor(MenuAnchorType.PrimaryNotEditable)
                             .fillMaxWidth()
                             .heightIn(min = 56.dp)
-                            .testTag("medicine_type_dropdown")
                     )
+                }
 
-                    ExposedDropdownMenu(
-                        expanded = typeDropdownExpanded,
-                        onDismissRequest = { typeDropdownExpanded = false },
-                        modifier = Modifier.testTag("medicine_type_menu")
+                AnimatedVisibility(
+                    visible = typeDropdownExpanded,
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut()
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MediciTheme.colors.surface,
+                        tonalElevation = 2.dp,
+                        shadowElevation = 4.dp,
+                        border = BorderStroke(1.dp, MediciTheme.colors.outlineVariant),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp)
+                            .testTag("medicine_type_menu")
                     ) {
-                        medicineTypes.forEach { type ->
-                            val isSelected = draftMedicine.type == type
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        text = stringResource(getMedicineTypeResId(type)),
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        color = if (isSelected) {
-                                            MediciTheme.tokens.primary
-                                        } else {
-                                            MediciTheme.tokens.textPrimary
-                                        },
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                },
-                                onClick = {
-                                    onTypeChanged(type)
-                                    typeDropdownExpanded = false
-                                },
-                                contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
-                                modifier = Modifier.testTag("type_option_${type.name.lowercase()}")
-                            )
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            medicineTypes.forEachIndexed { entryIdx, type ->
+                                val isSelected = draftMedicine.type == type
+                                if (entryIdx > 0) {
+                                    HorizontalDivider(color = MediciTheme.colors.outlineVariant.copy(alpha = 0.5f))
+                                }
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = stringResource(getMedicineTypeResId(type)),
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color = if (isSelected) {
+                                                MediciTheme.tokens.primary
+                                            } else {
+                                                MediciTheme.tokens.textPrimary
+                                            },
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    },
+                                    trailingIcon = if (isSelected) {
+                                        {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = null,
+                                                tint = MediciTheme.tokens.primary
+                                            )
+                                        }
+                                    } else {
+                                        null
+                                    },
+                                    onClick = {
+                                        onTypeChanged(type)
+                                        typeDropdownExpanded = false
+                                    },
+                                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(
+                                            if (isSelected) {
+                                                MediciTheme.tokens.primaryContainer.copy(alpha = 0.4f)
+                                            } else {
+                                                MediciTheme.colors.surface
+                                            }
+                                        )
+                                        .testTag("type_option_${type.name.lowercase()}")
+                                )
+                            }
                         }
                     }
                 }

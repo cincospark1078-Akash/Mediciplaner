@@ -319,7 +319,7 @@ fun Card4DurationNotes(
 
                     // 3: অন্যান্য বিরতি (Custom Interval Chip)
                     val customLabel = if (isCustomActive) {
-                        stringResource(R.string.interval_custom_badge, toBengaliDigits(currentInterval.toString()))
+                        stringResource(R.string.interval_custom_every_n_days, toBengaliDigits(currentInterval.toString()))
                     } else {
                         stringResource(R.string.interval_custom)
                     }
@@ -656,17 +656,19 @@ fun Card4DurationNotes(
             }
 
             if (draftMedicine.isOngoing) {
-                val parsedDoses = draftMedicine.schedules.mapNotNull {
-                    DoseAmountHelper.parseDoseAmount(it.doseAmount)
+                val parsedDosesWithUnits = draftMedicine.schedules.mapNotNull { sched ->
+                    DoseAmountHelper.parseDoseAmount(sched.doseAmount)?.let { amount ->
+                        amount to sched.doseUnit
+                    }
                 }
                 val ongoingPlan = remember(
                     draftMedicine.stockCount,
                     draftMedicine.intervalDays,
-                    parsedDoses
+                    parsedDosesWithUnits
                 ) {
-                    OngoingStockCalculator.calculate(
+                    OngoingStockCalculator.calculateForDoses(
                         stockCount = draftMedicine.stockCount,
-                        doseAmounts = parsedDoses,
+                        doses = parsedDosesWithUnits,
                         intervalDays = draftMedicine.intervalDays
                     ).takeIf { it.isSchedulable }
                 }
@@ -1005,7 +1007,7 @@ fun Card4DurationNotes(
                     OutlinedTextField(
                         value = localInput,
                         onValueChange = {
-                            val digits = it.filter { ch -> ch.isDigit() }
+                            val digits = DoseAmountHelper.normalizeDigits(it).filter { ch -> ch in '0'..'9' }
                             localInput = digits
                             inputError = false
                         },

@@ -391,12 +391,12 @@ class MediciCarouselTest {
         viewModel.updateScheduleDoseAmount(DoseSlot.MORNING, "1")
         assertNull(viewModel.errorMessage.value)
 
-        // Empty dose unit
+        // Trying to clear dose unit while TABLET is selected keeps a valid synced unit ("টি")
         viewModel.updateScheduleDoseUnit(DoseSlot.MORNING, "")
-        assertFalse(viewModel.validateCard(2))
-        assertEquals("অনুগ্রহ করে ডোজের একক সিলেক্ট করুন", viewModel.errorMessage.value)
+        assertEquals("টি", viewModel.draftMedicine.value.schedules.first().doseUnit)
+        assertTrue(viewModel.validateCard(2))
 
-        // Select dose unit -> error cleared
+        // Select alternate valid dose unit ("pcs") -> remains valid
         viewModel.updateScheduleDoseUnit(DoseSlot.MORNING, "pcs")
         assertNull(viewModel.errorMessage.value)
         assertTrue(viewModel.validateCard(2))
@@ -504,7 +504,7 @@ class MediciCarouselTest {
 
     @Test
     fun testDoseUnitsAndAmountsRemainIndependentAcrossSlots() {
-        viewModel.updateMedicineType(MedicineType.TABLET)
+        viewModel.updateMedicineType(MedicineType.SYRUP)
 
         // Add multiple slots
         viewModel.toggleSlot(DoseSlot.MORNING)
@@ -512,24 +512,24 @@ class MediciCarouselTest {
         viewModel.toggleSlot(DoseSlot.CUSTOM)
         viewModel.toggleSlot(DoseSlot.NIGHT)
 
-        // Set initial independent values
+        // Set initial independent values (all valid for SYRUP: mL and tsp)
         viewModel.updateScheduleDoseAmount(DoseSlot.MORNING, "1")
-        viewModel.updateScheduleDoseUnit(DoseSlot.MORNING, "টি")
+        viewModel.updateScheduleDoseUnit(DoseSlot.MORNING, "mL")
 
         viewModel.updateScheduleDoseAmount(DoseSlot.NOON, "2")
-        viewModel.updateScheduleDoseUnit(DoseSlot.NOON, "টি")
+        viewModel.updateScheduleDoseUnit(DoseSlot.NOON, "mL")
 
         viewModel.updateScheduleDoseAmount(DoseSlot.CUSTOM, "1.5")
         viewModel.updateScheduleDoseUnit(DoseSlot.CUSTOM, "mL")
 
         viewModel.updateScheduleDoseAmount(DoseSlot.NIGHT, "3")
-        viewModel.updateScheduleDoseUnit(DoseSlot.NIGHT, "pcs")
+        viewModel.updateScheduleDoseUnit(DoseSlot.NIGHT, "tsp")
 
         val schedules = viewModel.draftMedicine.value.schedules
         assertEquals(4, schedules.size)
 
         // Change ONLY Morning's dose unit and amount
-        viewModel.updateScheduleDoseUnit(DoseSlot.MORNING, "drop")
+        viewModel.updateScheduleDoseUnit(DoseSlot.MORNING, "tsp")
         viewModel.updateScheduleDoseAmount(DoseSlot.MORNING, "5")
 
         val updatedSchedules = viewModel.draftMedicine.value.schedules
@@ -540,11 +540,11 @@ class MediciCarouselTest {
 
         // Morning is updated
         assertEquals("5", morningSched.doseAmount)
-        assertEquals("drop", morningSched.doseUnit)
+        assertEquals("tsp", morningSched.doseUnit)
 
         // Noon is completely unchanged!
         assertEquals("2", noonSched.doseAmount)
-        assertEquals("টি", noonSched.doseUnit)
+        assertEquals("mL", noonSched.doseUnit)
 
         // Custom is completely unchanged!
         assertEquals("1.5", customSched.doseAmount)
@@ -552,13 +552,13 @@ class MediciCarouselTest {
 
         // Night is completely unchanged!
         assertEquals("3", nightSched.doseAmount)
-        assertEquals("pcs", nightSched.doseUnit)
+        assertEquals("tsp", nightSched.doseUnit)
 
         // Changing Noon's unit does NOT affect Morning
         viewModel.updateScheduleDoseUnit(DoseSlot.NOON, "tsp")
         val finalMorningSched = viewModel.draftMedicine.value.schedules.first { it.slot == DoseSlot.MORNING }
         val finalNoonSched = viewModel.draftMedicine.value.schedules.first { it.slot == DoseSlot.NOON }
-        assertEquals("drop", finalMorningSched.doseUnit)
+        assertEquals("tsp", finalMorningSched.doseUnit)
         assertEquals("tsp", finalNoonSched.doseUnit)
     }
 
@@ -941,10 +941,36 @@ class MediciCarouselTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("food_rule_chip_night_empty").assertIsSelected()
 
-        // Tap Morning header again -> Morning must remain BEFORE
+        // Tap Morning header again -> Morning must remain BEFORE, verify all 5 FoodRule chips including ANY and select ANY
         composeTestRule.onNodeWithTag("schedule_header_morning").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("food_rule_chip_morning_before").performScrollTo().assertIsSelected()
+
+        FoodRule.entries.forEach { rule ->
+            val expectedLabel = when (rule) {
+                FoodRule.BEFORE -> "খাবারের আগে"
+                FoodRule.AFTER -> "খাবারের পরে"
+                FoodRule.WITH -> "খাবারের সাথে"
+                FoodRule.EMPTY -> "খালি পেটে"
+                FoodRule.ANY -> "খাবারের আগে বা পরে যেকোনো সময়"
+            }
+            composeTestRule.onNodeWithTag("food_rule_chip_morning_${rule.name.lowercase()}")
+                .performScrollTo()
+                .assertIsDisplayed()
+                .assertTextEquals(expectedLabel)
+        }
+
+        composeTestRule.onNodeWithTag("food_rule_chip_morning_any").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("food_rule_chip_morning_any").assertIsSelected()
+
+        // Collapse Morning by expanding Night -> Morning summary displays "খাবারের আগে বা পরে যেকোনো সময়"
+        composeTestRule.onNodeWithTag("schedule_header_night").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("schedule_summary_morning", useUnmergedTree = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextContains("খাবারের আগে বা পরে যেকোনো সময়", substring = true)
     }
 
     @Test

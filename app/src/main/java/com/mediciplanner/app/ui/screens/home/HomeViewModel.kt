@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.mediciplanner.app.core.theme.AppThemeMode
 import com.mediciplanner.app.core.util.SlotActivationHelper
+import com.mediciplanner.app.core.util.UnitHelper
 import com.mediciplanner.app.core.util.isSlotEnabled
 import com.mediciplanner.app.core.util.parsePrescriptionDateToLocalDate
 import com.mediciplanner.app.data.local.entity.DoseScheduleEntity
@@ -533,7 +534,10 @@ class HomeViewModel(
                 val stockResult = if (targetInfo != null) {
                     prescriptionRepository.decrementStockWithResult(
                         medicineId = targetInfo.medicine.id,
-                        doseAmount = targetInfo.schedule.doseAmount
+                        doseAmount = UnitHelper.toStockQuantity(
+                            targetInfo.schedule.doseAmount,
+                            targetInfo.schedule.doseUnit
+                        )
                     )
                 } else {
                     existing?.doseScheduleId?.let { scheduleId ->

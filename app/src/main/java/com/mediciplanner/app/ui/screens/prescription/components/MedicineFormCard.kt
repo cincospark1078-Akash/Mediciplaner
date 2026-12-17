@@ -17,12 +17,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -34,6 +36,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddPhotoAlternate
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.EditNote
@@ -43,6 +46,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Medication
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -63,10 +67,12 @@ import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -107,10 +113,15 @@ import com.mediciplanner.app.ui.screens.home.toBengaliDigits
 import com.mediciplanner.app.ui.screens.prescription.DraftMedicine
 import com.mediciplanner.app.ui.screens.prescription.computeTotalMedicineQuantity
 import com.mediciplanner.app.ui.screens.prescription.computeTotalMedicineSummary
+import com.mediciplanner.app.ui.screens.prescription.getAsNeededHelperResId
+import com.mediciplanner.app.ui.screens.prescription.getCustomIntervalDialogHelperResId
 import com.mediciplanner.app.ui.screens.prescription.getDoseSlotResId
+import com.mediciplanner.app.ui.screens.prescription.getDurationLabelResId
+import com.mediciplanner.app.ui.screens.prescription.getIntervalLabelResId
 import com.mediciplanner.app.ui.screens.prescription.getMedicineTypeResId
 import com.mediciplanner.app.ui.screens.prescription.getStockLabelResId
 import com.mediciplanner.app.ui.screens.prescription.getStockPlaceholderResId
+import com.mediciplanner.app.ui.screens.prescription.resolveScheduleDoseUnit
 import java.io.File
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -344,14 +355,7 @@ fun MedicineFormCard(
 
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    // 1. ওষুধের নাম (Required, maxLines = 3 for full visibility of long names)
-                    FormSectionHeader(
-                        text = stringResource(R.string.section_header_medicine_name),
-                        modifier = Modifier.testTag("medicine_form_${index}_header_name")
-                    )
-
-                    Spacer(modifier = Modifier.height(6.dp))
-
+                    // 1. ওষুধের নাম ও মাত্রা (Required, maxLines = 3 for full visibility of long names)
                     OutlinedTextField(
                         value = medicine.name,
                         onValueChange = onNameChanged,
@@ -399,106 +403,111 @@ fun MedicineFormCard(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = stringResource(R.string.field_medicine_name_helper),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MediciTheme.colors.textSecondary,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .padding(start = 4.dp)
-                            .testTag("medicine_form_${index}_name_helper")
-                    )
-
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    // 2. ধরন (MedicineType Dropdown)
-                    FormSectionHeader(
-                        text = stringResource(R.string.section_header_medicine_type),
-                        modifier = Modifier.testTag("medicine_form_${index}_header_type")
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
+                    // 2. ওষুধের ধরন (ExposedDropdownMenuBox on the same Row as label)
                     var typeDropdownExpanded by remember { mutableStateOf(false) }
+                    LaunchedEffect(isExpanded) {
+                        if (!isExpanded) {
+                            typeDropdownExpanded = false
+                        }
+                    }
                     val selectedTypeText = medicine.type?.let {
                         stringResource(getMedicineTypeResId(it))
                     } ?: ""
 
-                    ExposedDropdownMenuBox(
-                        expanded = typeDropdownExpanded,
-                        onExpandedChange = { typeDropdownExpanded = it },
-                        modifier = Modifier.fillMaxWidth()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("medicine_form_${index}_type_row"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        OutlinedTextField(
-                            value = selectedTypeText,
-                            onValueChange = {},
-                            readOnly = true,
-                            singleLine = true,
-                            isError = isTypeMissing,
-                            label = {
-                                Text(
-                                    text = stringResource(R.string.field_medicine_type),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                        Text(
+                            text = stringResource(R.string.field_medicine_type),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isTypeMissing) {
+                                MediciTheme.colors.warning
+                            } else {
+                                MediciTheme.colors.textPrimary
                             },
-                            placeholder = {
-                                Text(
-                                    text = stringResource(R.string.field_medicine_type_placeholder),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Default.Medication,
-                                    contentDescription = stringResource(R.string.section_header_medicine_type),
-                                    tint = if (isTypeMissing) MediciTheme.colors.warning else MediciTheme.colors.primary
-                                )
-                            },
-                            trailingIcon = {
-                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = typeDropdownExpanded)
-                            },
-                            shape = fieldShape,
-                            colors = medicineOutlinedFieldColors(isError = isTypeMissing),
-                            modifier = Modifier
-                                .menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                                .fillMaxWidth()
-                                .heightIn(min = 56.dp)
-                                .testTag("medicine_form_${index}_type_dropdown")
+                            maxLines = 1,
+                            softWrap = false
                         )
 
-                        ExposedDropdownMenu(
+                        ExposedDropdownMenuBox(
                             expanded = typeDropdownExpanded,
-                            onDismissRequest = { typeDropdownExpanded = false },
-                            modifier = Modifier.testTag("medicine_form_${index}_type_menu")
+                            onExpandedChange = { typeDropdownExpanded = it },
+                            modifier = Modifier.weight(1f)
                         ) {
-                            MedicineType.entries.forEach { type ->
-                                val isSelected = medicine.type == type
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = stringResource(getMedicineTypeResId(type)),
-                                            style = MaterialTheme.typography.bodyLarge,
-                                            color = if (isSelected) {
-                                                MediciTheme.colors.primary
-                                            } else {
-                                                MediciTheme.colors.textPrimary
-                                            },
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    },
-                                    onClick = {
-                                        onTypeChanged(type)
-                                        typeDropdownExpanded = false
-                                    },
-                                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
-                                    modifier = Modifier.testTag("medicine_form_${index}_type_option_${type.name.lowercase()}")
-                                )
+                            OutlinedTextField(
+                                value = selectedTypeText,
+                                onValueChange = {},
+                                readOnly = true,
+                                singleLine = true,
+                                isError = isTypeMissing,
+                                trailingIcon = {
+                                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = typeDropdownExpanded)
+                                },
+                                shape = fieldShape,
+                                colors = medicineOutlinedFieldColors(isError = isTypeMissing),
+                                modifier = Modifier
+                                    .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                                    .fillMaxWidth()
+                                    .heightIn(min = 52.dp)
+                                    .testTag("medicine_form_${index}_type_dropdown")
+                            )
+
+                            ExposedDropdownMenu(
+                                expanded = typeDropdownExpanded,
+                                onDismissRequest = { typeDropdownExpanded = false },
+                                modifier = Modifier.testTag("medicine_form_${index}_type_menu")
+                            ) {
+                                MedicineType.entries.forEach { type ->
+                                    val isSelected = medicine.type == type
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = stringResource(getMedicineTypeResId(type)),
+                                                style = MaterialTheme.typography.bodyLarge,
+                                                color = if (isSelected) {
+                                                    MediciTheme.colors.primary
+                                                } else {
+                                                    MediciTheme.colors.textPrimary
+                                                },
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        },
+                                        trailingIcon = if (isSelected) {
+                                            {
+                                                Icon(
+                                                    imageVector = Icons.Default.Check,
+                                                    contentDescription = null,
+                                                    tint = MediciTheme.colors.primary
+                                                )
+                                            }
+                                        } else {
+                                            null
+                                        },
+                                        onClick = {
+                                            onTypeChanged(type)
+                                            typeDropdownExpanded = false
+                                        },
+                                        contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+                                        modifier = Modifier
+                                            .background(
+                                                if (isSelected) {
+                                                    MediciTheme.colors.primaryContainer.copy(alpha = 0.4f)
+                                                } else {
+                                                    MediciTheme.colors.surface
+                                                }
+                                            )
+                                            .testTag("medicine_form_${index}_type_option_${type.name.lowercase()}")
+                                    )
+                                }
                             }
                         }
                     }
@@ -576,6 +585,18 @@ fun MedicineFormCard(
                     }
 
                     if (!medicine.isAsNeeded) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = stringResource(getAsNeededHelperResId(medicine.type)),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MediciTheme.colors.textSecondary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .padding(start = 4.dp)
+                                .testTag("medicine_form_${index}_as_needed_helper")
+                        )
+
                         Spacer(modifier = Modifier.height(10.dp))
                         Row(
                             modifier = Modifier
@@ -633,6 +654,19 @@ fun MedicineFormCard(
                                 )
                             )
                         }
+
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = stringResource(R.string.medicine_ongoing_toggle_helper),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MediciTheme.colors.textSecondary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .padding(start = 4.dp)
+                                .testTag("medicine_form_${index}_ongoing_helper")
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
                     }
 
 
@@ -776,22 +810,23 @@ fun MedicineFormCard(
 
                     // 5. Interval FilterChips (প্রতিদিন, প্রতি ২ দিন, প্রতি ৩ দিন, সাপ্তাহিক, কাস্টম)
                     Text(
-                        text = stringResource(R.string.field_interval_label),
+                        text = stringResource(getIntervalLabelResId(medicine.type)),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
                         color = MediciTheme.colors.textPrimary,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.testTag("medicine_form_${index}_interval_label")
                     )
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
                     val currentInterval = maxOf(1, medicine.intervalDays)
                     val standardIntervals = listOf(1, 2)
                     val isCustomIntervalActive = currentInterval !in standardIntervals
                     val customIntervalLabel = if (isCustomIntervalActive) {
                         stringResource(
-                            R.string.interval_custom_badge,
+                            R.string.interval_custom_every_n_days,
                             toBengaliDigits(currentInterval.toString())
                         )
                     } else {
@@ -802,7 +837,7 @@ fun MedicineFormCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("medicine_form_${index}_interval_row"),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         // 1. প্রতিদিন
@@ -814,6 +849,7 @@ fun MedicineFormCard(
                                 Text(
                                     text = stringResource(R.string.interval_everyday),
                                     maxLines = 1,
+                                    softWrap = false,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             },
@@ -832,6 +868,7 @@ fun MedicineFormCard(
                                 Text(
                                     text = stringResource(R.string.interval_alternate),
                                     maxLines = 1,
+                                    softWrap = false,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             },
@@ -841,33 +878,74 @@ fun MedicineFormCard(
                             modifier = Modifier.testTag("medicine_form_${index}_interval_chip_2")
                         )
 
-                        // 3. অন্যান্য বিরতি
-                        FilterChip(
-                            selected = isCustomIntervalActive,
-                            onClick = {
-                                if (onRequestCustomInterval != null) {
-                                    onRequestCustomInterval()
-                                } else {
-                                    customIntervalInitial = if (isCustomIntervalActive) {
-                                        currentInterval.toString()
+                        // 3. নির্দিষ্ট বিরতি (or floating label + "প্রতি N দিনে" when custom active)
+                        Box {
+                            FilterChip(
+                                selected = isCustomIntervalActive,
+                                onClick = {
+                                    if (onRequestCustomInterval != null) {
+                                        onRequestCustomInterval()
                                     } else {
-                                        ""
+                                        customIntervalInitial = if (isCustomIntervalActive) {
+                                            currentInterval.toString()
+                                        } else {
+                                            ""
+                                        }
+                                        showCustomIntervalDialog = true
                                     }
-                                    showCustomIntervalDialog = true
-                                }
-                            },
-                            label = {
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Default.Tune,
+                                        contentDescription = null,
+                                        tint = if (isCustomIntervalActive) {
+                                            MediciTheme.colors.primary
+                                        } else {
+                                            MediciTheme.colors.textPrimary
+                                        },
+                                        modifier = Modifier
+                                            .size(16.dp)
+                                            .testTag("medicine_form_${index}_interval_chip_custom_icon")
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        text = customIntervalLabel,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
+                                shape = fieldShape,
+                                colors = medicineFilterChipColors(),
+                                border = medicineFilterChipBorder(isCustomIntervalActive),
+                                modifier = Modifier.testTag("medicine_form_${index}_interval_chip_custom")
+                            )
+
+                            if (isCustomIntervalActive) {
                                 Text(
-                                    text = customIntervalLabel,
+                                    text = stringResource(R.string.interval_custom),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = 10.sp,
+                                        lineHeight = 12.sp
+                                    ),
+                                    color = MediciTheme.colors.primary,
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .align(Alignment.TopStart)
+                                        .padding(start = 12.dp)
+                                        .offset(y = 1.dp)
+                                        .background(
+                                            color = MediciTheme.colors.card,
+                                            shape = RoundedCornerShape(4.dp)
+                                        )
+                                        .padding(horizontal = 4.dp)
+                                        .testTag("medicine_form_${index}_interval_chip_custom_floating_label")
                                 )
-                            },
-                            shape = fieldShape,
-                            colors = medicineFilterChipColors(),
-                            border = medicineFilterChipBorder(isCustomIntervalActive),
-                            modifier = Modifier.testTag("medicine_form_${index}_interval_chip_custom")
-                        )
+                            }
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(6.dp))
@@ -942,12 +1020,14 @@ fun MedicineFormCard(
                         }
                     } else {
                         // মেয়াদ (দিন) stepper
+                        val durationLabelText = stringResource(getDurationLabelResId(medicine.type))
                         Text(
-                            text = stringResource(R.string.field_duration_days),
+                            text = durationLabelText,
                             style = MaterialTheme.typography.labelLarge,
                             color = MediciTheme.colors.textPrimary,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.testTag("medicine_form_${index}_duration_label")
                         )
 
                         Spacer(modifier = Modifier.height(6.dp))
@@ -993,7 +1073,7 @@ fun MedicineFormCard(
                                 leadingIcon = {
                                     Icon(
                                         imageVector = Icons.Default.DateRange,
-                                        contentDescription = stringResource(R.string.field_duration_days),
+                                        contentDescription = durationLabelText,
                                         tint = if (isDurationInvalid) MediciTheme.colors.warning else MediciTheme.colors.primary
                                     )
                                 },
@@ -1128,9 +1208,16 @@ fun MedicineFormCard(
                         }
                     }
 
+                    val resolvedSchedules = remember(medicine.schedules, medicine.type) {
+                        medicine.schedules.map { sched ->
+                            val resolvedUnit = resolveScheduleDoseUnit(sched.doseUnit, medicine.type)
+                            if (resolvedUnit == sched.doseUnit) sched else sched.copy(doseUnit = resolvedUnit)
+                        }
+                    }
+
                     val hasSingleDoseStockMismatch = !medicine.isAsNeeded &&
                         medicine.stockCount > 0 &&
-                        medicine.schedules.any { sched ->
+                        resolvedSchedules.any { sched ->
                             val doseAmt = DoseAmountHelper.parseDoseAmount(sched.doseAmount)
                             val isPieceLikeUnit = sched.doseUnit.trim().let { unit ->
                                 unit.isBlank() ||
@@ -1160,17 +1247,19 @@ fun MedicineFormCard(
                     }
 
                     if (medicine.isOngoing) {
-                        val parsedDoses = medicine.schedules.mapNotNull {
-                            DoseAmountHelper.parseDoseAmount(it.doseAmount)
+                        val parsedDosesWithUnits = resolvedSchedules.mapNotNull { sched ->
+                            DoseAmountHelper.parseDoseAmount(sched.doseAmount)?.let { amount ->
+                                amount to sched.doseUnit
+                            }
                         }
                         val ongoingPlan = remember(
                             medicine.stockCount,
                             medicine.intervalDays,
-                            parsedDoses
+                            parsedDosesWithUnits
                         ) {
-                            OngoingStockCalculator.calculate(
+                            OngoingStockCalculator.calculateForDoses(
                                 stockCount = medicine.stockCount,
-                                doseAmounts = parsedDoses,
+                                doses = parsedDosesWithUnits,
                                 intervalDays = medicine.intervalDays
                             ).takeIf { it.isSchedulable }
                         }
@@ -1268,12 +1357,12 @@ fun MedicineFormCard(
                         val totalQuantityPair = computeTotalMedicineQuantity(
                             duration = durationInt,
                             interval = medicine.intervalDays,
-                            schedules = medicine.schedules
+                            schedules = resolvedSchedules
                         )
                         val calculatedSummary = computeTotalMedicineSummary(
                             duration = durationInt,
                             interval = medicine.intervalDays,
-                            schedules = medicine.schedules
+                            schedules = resolvedSchedules
                         )
 
                         if (durationInt > 0 && calculatedSummary.isNotBlank()) {
@@ -1669,30 +1758,65 @@ fun MedicineFormCard(
     }
 
     if (showCustomIntervalDialog) {
-        var localInput by remember { mutableStateOf(customIntervalInitial) }
-        var inputError by remember { mutableStateOf(false) }
+        CustomIntervalDialog(
+            index = index,
+            medicineType = medicine.type,
+            initialInput = customIntervalInitial,
+            onDismiss = { showCustomIntervalDialog = false },
+            onConfirm = { parsed ->
+                onIntervalChanged(parsed)
+                showCustomIntervalDialog = false
+            }
+        )
+    }
+}
 
-        Dialog(
-            onDismissRequest = { showCustomIntervalDialog = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false)
+internal fun parseValidCustomInterval(input: String): Int? {
+    val trimmed = DoseAmountHelper.normalizeDigits(input).trim()
+    if (trimmed.isEmpty() || !trimmed.all { ch -> ch in '0'..'9' }) return null
+    val parsed = trimmed.toIntOrNull() ?: return null
+    return parsed.takeIf { it >= 1 }
+}
+
+@Composable
+internal fun CustomIntervalDialog(
+    index: Int,
+    medicineType: MedicineType?,
+    initialInput: String,
+    onDismiss: () -> Unit,
+    onConfirm: (Int) -> Unit
+) {
+    val fieldShape = RoundedCornerShape(16.dp)
+    var localInput by remember(initialInput) { mutableStateOf(initialInput) }
+    val parsedInterval = parseValidCustomInterval(localInput)
+    val isInputValid = parsedInterval != null
+    val showFieldError = localInput.isNotEmpty() && !isInputValid
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 400.dp)
+                .padding(horizontal = 24.dp),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = MediciTheme.colors.card
+            ),
+            border = BorderStroke(1.dp, MediciTheme.colors.outlineVariant),
+            elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
         ) {
-            Card(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 400.dp)
-                    .padding(horizontal = 24.dp),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MediciTheme.colors.card
-                ),
-                border = BorderStroke(1.dp, MediciTheme.colors.outlineVariant),
-                elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
                         text = stringResource(R.string.interval_custom_dialog_title),
@@ -1700,81 +1824,91 @@ fun MedicineFormCard(
                         fontWeight = FontWeight.Bold,
                         color = MediciTheme.colors.textPrimary,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.testTag("medicine_form_${index}_custom_interval_title")
                     )
 
-                    OutlinedTextField(
-                        value = localInput,
-                        onValueChange = {
-                            localInput = it.filter { ch -> ch.isDigit() }
-                            inputError = false
-                        },
-                        placeholder = {
-                            Text(
-                                text = stringResource(R.string.interval_custom_placeholder),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        isError = inputError,
-                        shape = fieldShape,
-                        colors = medicineOutlinedFieldColors(isError = inputError),
+                    Text(
+                        text = stringResource(getCustomIntervalDialogHelperResId(medicineType)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MediciTheme.colors.textSecondary,
+                        modifier = Modifier.testTag("medicine_form_${index}_custom_interval_helper")
+                    )
+
+                    Text(
+                        text = stringResource(R.string.interval_custom_dialog_rule_hint),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MediciTheme.colors.textSecondary,
+                        modifier = Modifier.testTag("medicine_form_${index}_custom_interval_hint")
+                    )
+                }
+
+                OutlinedTextField(
+                    value = localInput,
+                    onValueChange = { localInput = DoseAmountHelper.normalizeDigits(it) },
+                    placeholder = {
+                        Text(
+                            text = stringResource(R.string.interval_custom_placeholder),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    isError = showFieldError,
+                    shape = fieldShape,
+                    colors = medicineOutlinedFieldColors(isError = showFieldError),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("medicine_form_${index}_custom_interval_input")
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        shape = RoundedCornerShape(20.dp),
+                        border = BorderStroke(1.dp, MediciTheme.colors.outline),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = MediciTheme.colors.textSecondary
+                        ),
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("medicine_form_${index}_custom_interval_input")
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            .heightIn(min = 48.dp)
+                            .testTag("medicine_form_${index}_custom_interval_cancel")
                     ) {
-                        OutlinedButton(
-                            onClick = { showCustomIntervalDialog = false },
-                            shape = RoundedCornerShape(20.dp),
-                            border = BorderStroke(1.dp, MediciTheme.colors.outline),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = MediciTheme.colors.textSecondary
-                            ),
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                                .testTag("medicine_form_${index}_custom_interval_cancel")
-                        ) {
-                            Text(
-                                text = stringResource(R.string.interval_custom_cancel),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                        Text(
+                            text = stringResource(R.string.interval_custom_cancel),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
 
-                        Button(
-                            onClick = {
-                                val parsed = localInput.toIntOrNull()
-                                if (parsed != null && parsed >= 1) {
-                                    onIntervalChanged(parsed)
-                                    showCustomIntervalDialog = false
-                                } else {
-                                    inputError = true
-                                }
-                            },
-                            shape = RoundedCornerShape(20.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MediciTheme.colors.primary,
-                                contentColor = MediciTheme.colors.onPrimary
-                            ),
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                                .testTag("medicine_form_${index}_custom_interval_confirm")
-                        ) {
-                            Text(
-                                text = stringResource(R.string.interval_custom_confirm),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                    Button(
+                        onClick = {
+                            if (parsedInterval != null) {
+                                onConfirm(parsedInterval)
+                            }
+                        },
+                        enabled = isInputValid,
+                        shape = RoundedCornerShape(20.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MediciTheme.colors.primary,
+                            contentColor = MediciTheme.colors.onPrimary
+                        ),
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("medicine_form_${index}_custom_interval_confirm")
+                    ) {
+                        Text(
+                            text = stringResource(R.string.interval_custom_confirm),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }

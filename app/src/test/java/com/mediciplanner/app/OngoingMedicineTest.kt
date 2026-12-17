@@ -334,6 +334,10 @@ class OngoingMedicineTest {
 
         // Initially finite duration: duration stepper, stock stepper, total summary, shortfall all visible; ongoing info hidden
         composeTestRule.onNodeWithTag("medicine_form_0_ongoing_toggle").performScrollTo().assertIsOff()
+        composeTestRule.onNodeWithTag("medicine_form_0_ongoing_helper")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextEquals("নির্দিষ্ট শেষ দিন নেই; নিয়মিত চলতে থাকবে")
         composeTestRule.onNodeWithTag("medicine_form_0_ongoing_info").assertDoesNotExist()
         composeTestRule.onNodeWithTag("medicine_form_0_duration_input").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("medicine_form_0_duration_increment").performScrollTo().assertIsDisplayed()
@@ -347,6 +351,10 @@ class OngoingMedicineTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("medicine_form_0_ongoing_toggle").performScrollTo().assertIsOn()
+        composeTestRule.onNodeWithTag("medicine_form_0_ongoing_helper")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextEquals("নির্দিষ্ট শেষ দিন নেই; নিয়মিত চলতে থাকবে")
         composeTestRule.onNodeWithTag("medicine_form_0_ongoing_info")
             .performScrollTo()
             .assertIsDisplayed()
@@ -360,11 +368,15 @@ class OngoingMedicineTest {
         composeTestRule.onNodeWithTag("medicine_form_0_slots_row").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("medicine_form_0_stock_input").performScrollTo().assertIsDisplayed()
 
-        // Turn ongoing OFF again -> duration input & steppers return
+        // Turn ongoing OFF again -> duration input & steppers return; ongoing helper remains visible
         composeTestRule.onNodeWithTag("medicine_form_0_ongoing_toggle").performScrollTo().performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("medicine_form_0_ongoing_toggle").performScrollTo().assertIsOff()
+        composeTestRule.onNodeWithTag("medicine_form_0_ongoing_helper")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextEquals("নির্দিষ্ট শেষ দিন নেই; নিয়মিত চলতে থাকবে")
         composeTestRule.onNodeWithTag("medicine_form_0_ongoing_info").assertDoesNotExist()
         composeTestRule.onNodeWithTag("medicine_form_0_duration_input").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("medicine_form_0_duration_increment").performScrollTo().assertIsDisplayed()

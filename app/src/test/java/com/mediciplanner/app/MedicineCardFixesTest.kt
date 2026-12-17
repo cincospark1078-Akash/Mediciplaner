@@ -4,11 +4,13 @@ import android.content.Context
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -37,6 +39,7 @@ import com.mediciplanner.app.ui.screens.prescription.DraftMedicine
 import com.mediciplanner.app.ui.screens.prescription.DraftPrescription
 import com.mediciplanner.app.ui.screens.prescription.PrescriptionCarouselViewModel
 import com.mediciplanner.app.ui.screens.prescription.computeTotalMedicineQuantity
+import com.mediciplanner.app.ui.screens.prescription.getFoodRuleResId
 import com.mediciplanner.app.ui.screens.prescription.components.Card4DurationNotes
 import com.mediciplanner.app.ui.screens.prescription.components.MedicineFormCard
 import kotlinx.coroutines.Dispatchers
@@ -201,27 +204,45 @@ class MedicineCardFixesTest {
         }
         composeTestRule.waitForIdle()
 
-        // No food rule chip is pre-selected ("খাবারের পরে" is not selected)
+        // Food rule starts unselected in ExposedDropdownMenuBox with helper text (no chips)
         FoodRule.entries.forEach { rule ->
             composeTestRule
                 .onNodeWithTag("medicine_form_0_food_rule_night_${rule.name.lowercase()}")
-                .performScrollTo()
-                .assertIsNotSelected()
+                .assertDoesNotExist()
+            composeTestRule
+                .onNodeWithText(context.getString(getFoodRuleResId(rule)))
+                .assertDoesNotExist()
         }
+        composeTestRule
+            .onNodeWithTag("medicine_form_0_food_rule_dropdown_night")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule
+            .onNodeWithTag("medicine_form_0_food_rule_helper_night")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextEquals(context.getString(R.string.food_rule_helper_unselected))
         // Dose unit and dose amount do not pre-fill "pcs" or "1"
         composeTestRule.onNodeWithText("pcs").assertDoesNotExist()
     }
 
-    // Fix 3: Duration label reads "কতদিন সেবন করতে হবে" (not "মেয়াদ (দিন)")
+    // Fix 3: MedicineFormCard uses P0 duration label ("কত দিন সেবন করবেন?" / "কত দিন গ্রহণ করবেন?")
+    // while Card4DurationNotes and MedicineDetailBottomSheet retain "কতদিন সেবন করতে হবে"
     @Test
-    fun durationLabel_readsKotodinSebonKorteHobe_acrossFormAndDetailViews() {
+    fun durationLabel_usesP0InMedicineFormCard_andRetainsLegacyInCard4AndDetailSheet() {
         assertEquals("কতদিন সেবন করতে হবে", context.getString(R.string.field_duration_days))
+        assertEquals("কত দিন সেবন করবেন?", context.getString(R.string.field_duration_days_ingested))
+        assertEquals("কত দিন গ্রহণ করবেন?", context.getString(R.string.field_duration_days_administered))
+        assertEquals("যেমন: ৭", context.getString(R.string.field_duration_placeholder))
+        assertEquals("যেমন: ৩০", context.getString(R.string.field_stock_placeholder))
+        assertEquals("যেমন: ৬০", context.getString(R.string.field_stock_placeholder_syrup))
+        assertEquals("যেমন: ৫০", context.getString(R.string.field_stock_placeholder_drops))
+        assertEquals("যেমন: ২০০", context.getString(R.string.field_stock_placeholder_inhaler))
+        assertEquals("যেমন: ১০০", context.getString(R.string.field_stock_placeholder_spray))
+        assertEquals("যেমন: ২০", context.getString(R.string.field_stock_placeholder_ointment))
+        assertEquals("যেমন: ১০", context.getString(R.string.field_stock_placeholder_injection))
 
-        val sampleDraft = DraftMedicine(
-            name = "নাপা",
-            type = MedicineType.TABLET,
-            durationDays = "7"
-        )
+        val typeState = mutableStateOf<MedicineType?>(MedicineType.TABLET)
         val sampleEntity = MedicineEntity(
             id = "med-duration-label",
             prescriptionId = "pres-duration-label",
@@ -234,6 +255,11 @@ class MedicineCardFixesTest {
 
         composeTestRule.setContent {
             MediciTheme {
+                val sampleDraft = DraftMedicine(
+                    name = "নাপা",
+                    type = typeState.value,
+                    durationDays = ""
+                )
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     MedicineFormCard(
                         index = 0,
@@ -264,12 +290,42 @@ class MedicineCardFixesTest {
         }
         composeTestRule.waitForIdle()
 
+        composeTestRule.onNodeWithTag("medicine_form_0_duration_label")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextEquals("কত দিন সেবন করবেন?")
+        composeTestRule.onNodeWithTag("medicine_form_0_duration_input")
+            .performScrollTo()
+            .assertTextContains("যেমন: ৭")
+        composeTestRule.onNodeWithTag("medicine_form_0_stock_input")
+            .performScrollTo()
+            .assertTextContains("যেমন: ৩০")
+
         composeTestRule.onAllNodes(
             androidx.compose.ui.test.hasText("কতদিন সেবন করতে হবে")
         ).fetchSemanticsNodes().let { nodes ->
-            assertEquals(3, nodes.size)
+            assertEquals(2, nodes.size)
         }
         composeTestRule.onNodeWithText("মেয়াদ (দিন)").assertDoesNotExist()
+
+        // Switch to non-ingested type (INHALER) -> "কত দিন গ্রহণ করবেন?" + "যেমন: ২০০"
+        typeState.value = MedicineType.INHALER
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_duration_label")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextEquals("কত দিন গ্রহণ করবেন?")
+        composeTestRule.onNodeWithTag("medicine_form_0_stock_input")
+            .performScrollTo()
+            .assertTextContains("যেমন: ২০০")
+
+        // Switch to null -> "কত দিন গ্রহণ করবেন?"
+        typeState.value = null
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_duration_label")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextEquals("কত দিন গ্রহণ করবেন?")
     }
 
     // Fix 4: Stock < totalNeeded (duration * dose * slots per day) displays "মজুদ পূরণ প্রয়োজন"

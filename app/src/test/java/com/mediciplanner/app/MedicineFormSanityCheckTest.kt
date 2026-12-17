@@ -87,15 +87,14 @@ class MedicineFormSanityCheckTest {
         }
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithTag("medicine_form_0_name_helper")
-            .performScrollTo()
-            .assertIsDisplayed()
-            .assertTextEquals(context.getString(R.string.field_medicine_name_helper))
+        composeTestRule.onNodeWithTag("medicine_form_0_header_name").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("medicine_form_0_header_type").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("medicine_form_0_name_helper").assertDoesNotExist()
 
         composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_helper_morning")
             .performScrollTo()
             .assertIsDisplayed()
-            .assertTextEquals(context.getString(R.string.dose_amount_helper_text))
+            .assertTextEquals(context.getString(R.string.dose_helper_tablet_capsule))
     }
 
     @Test

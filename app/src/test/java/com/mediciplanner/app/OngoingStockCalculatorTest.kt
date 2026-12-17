@@ -226,4 +226,30 @@ class OngoingStockCalculatorTest {
         assertEquals(8, plan.estimatedDays)
         assertTrue(plan.isLowStock)
     }
+
+    @Test
+    fun syrupDosedInTsp_convertsToMlBeforeDailyRateAndDaysRemaining() {
+        // 1 tsp Morning + 1 tsp Night = 2 tsp/day = 10 mL/day; 100 mL stock -> 10 days (not 50 days)
+        val plan = OngoingStockCalculator.calculateForDoses(
+            stockCount = 100,
+            doses = listOf(1.0 to "tsp", 1.0 to "tsp"),
+            intervalDays = 1
+        )
+        assertTrue(plan.isSchedulable)
+        assertEquals(10.0, plan.dailyRate, 1e-9)
+        assertEquals(10, plan.estimatedDays)
+        assertEquals(10.0, plan.daysRemaining, 1e-9)
+        assertFalse(plan.isLowStock)
+
+        // Mixed tsp + mL with interval = 2: (1 tsp [5 mL] + 5 mL) / 2 days = 5 mL/day; 25 mL stock -> 5 days (low stock)
+        val mixedPlan = OngoingStockCalculator.calculateForDoses(
+            stockCount = 25,
+            doses = listOf(1.0 to "tsp", 5.0 to "mL"),
+            intervalDays = 2
+        )
+        assertEquals(5.0, mixedPlan.dailyRate, 1e-9)
+        assertEquals(5, mixedPlan.estimatedDays)
+        assertEquals(5.0, mixedPlan.daysRemaining, 1e-9)
+        assertTrue(mixedPlan.isLowStock)
+    }
 }

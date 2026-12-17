@@ -85,6 +85,7 @@ import com.mediciplanner.app.ui.screens.prescription.components.Card1BaseInfo
 import com.mediciplanner.app.ui.screens.prescription.components.CreatePrescriptionStep
 import com.mediciplanner.app.ui.screens.prescription.components.CreatePrescriptionUploadStep
 import com.mediciplanner.app.ui.screens.prescription.components.ManualPrescriptionDetailsDialog
+import com.mediciplanner.app.ui.screens.prescription.components.CustomIntervalDialog
 import com.mediciplanner.app.ui.screens.prescription.components.MedicineFormCard
 import com.mediciplanner.app.ui.screens.prescription.components.PrescriptionDetailsSummaryCard
 import kotlinx.coroutines.launch
@@ -312,126 +313,17 @@ fun AddPrescriptionListScreen(
         val targetMedicine = draftPrescription.medicines.getOrNull(activeIntervalIdx)
         if (targetMedicine != null) {
             val currentInterval = maxOf(1, targetMedicine.intervalDays)
-            val standardIntervals = listOf(1, 2, 3, 7)
-            val initialInput = if (currentInterval !in standardIntervals) currentInterval.toString() else ""
-            var localInput by remember(activeIntervalIdx) { mutableStateOf(initialInput) }
-            var inputError by remember(activeIntervalIdx) { mutableStateOf(false) }
-
-            Dialog(
-                onDismissRequest = { customIntervalTargetIndex = null },
-                properties = DialogProperties(usePlatformDefaultWidth = false)
-            ) {
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .widthIn(max = 400.dp)
-                        .padding(horizontal = 24.dp),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MediciTheme.colors.card
-                    ),
-                    border = BorderStroke(1.dp, MediciTheme.colors.outlineVariant),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.interval_custom_dialog_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MediciTheme.colors.textPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-
-                        OutlinedTextField(
-                            value = localInput,
-                            onValueChange = {
-                                localInput = it.filter { ch -> ch.isDigit() }
-                                inputError = false
-                            },
-                            placeholder = {
-                                Text(
-                                    text = stringResource(R.string.interval_custom_placeholder),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            singleLine = true,
-                            isError = inputError,
-                            shape = RoundedCornerShape(16.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = MediciTheme.colors.primary,
-                                unfocusedBorderColor = if (inputError) MediciTheme.colors.warning else MediciTheme.colors.outline,
-                                errorBorderColor = MediciTheme.colors.warning,
-                                focusedTextColor = MediciTheme.colors.textPrimary,
-                                unfocusedTextColor = MediciTheme.colors.textPrimary,
-                                focusedContainerColor = MediciTheme.colors.surface,
-                                unfocusedContainerColor = MediciTheme.colors.surface
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("medicine_form_${activeIntervalIdx}_custom_interval_input")
-                        )
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            OutlinedButton(
-                                onClick = { customIntervalTargetIndex = null },
-                                shape = RoundedCornerShape(20.dp),
-                                border = BorderStroke(1.dp, MediciTheme.colors.outline),
-                                colors = ButtonDefaults.outlinedButtonColors(
-                                    contentColor = MediciTheme.colors.textSecondary
-                                ),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 48.dp)
-                                    .testTag("medicine_form_${activeIntervalIdx}_custom_interval_cancel")
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.interval_custom_cancel),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-
-                            Button(
-                                onClick = {
-                                    val parsed = localInput.toIntOrNull()
-                                    if (parsed != null && parsed >= 1) {
-                                        viewModel.updateIntervalDaysAt(activeIntervalIdx, parsed)
-                                        customIntervalTargetIndex = null
-                                    } else {
-                                        inputError = true
-                                    }
-                                },
-                                shape = RoundedCornerShape(20.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MediciTheme.colors.primary,
-                                    contentColor = MediciTheme.colors.onPrimary
-                                ),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 48.dp)
-                                    .testTag("medicine_form_${activeIntervalIdx}_custom_interval_confirm")
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.interval_custom_confirm),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
+            val initialInput = if (currentInterval >= 3) currentInterval.toString() else ""
+            CustomIntervalDialog(
+                index = activeIntervalIdx,
+                medicineType = targetMedicine.type,
+                initialInput = initialInput,
+                onDismiss = { customIntervalTargetIndex = null },
+                onConfirm = { parsed ->
+                    viewModel.updateIntervalDaysAt(activeIntervalIdx, parsed)
+                    customIntervalTargetIndex = null
                 }
-            }
+            )
         } else {
             customIntervalTargetIndex = null
         }
@@ -886,12 +778,10 @@ fun AddPrescriptionListScreen(
                             val hasStrengthUnitError = med.strength.isNotBlank() &&
                                 UnitHelper.getStrengthUnitsForType(med.type).isNotEmpty() &&
                                 med.strengthUnit.isBlank()
-                            val hasSlotError = !med.isAsNeeded && (med.schedules.isEmpty() || med.schedules.any { sched ->
-                                sched.time.isBlank() ||
-                                    DoseAmountHelper.parseDoseAmount(sched.doseAmount) == null ||
-                                    sched.doseUnit.isBlank() ||
-                                    sched.foodRule == null
-                            })
+                            val hasSlotError = !med.isAsNeeded && (
+                                med.schedules.isEmpty() ||
+                                    med.schedules.any { sched -> isDraftScheduleIncomplete(sched, med.type) }
+                            )
                             val hasDurationError = !med.isAsNeeded && !med.isOngoing && (parsedDuration == null || parsedDuration < 1)
                             val hasIntervalError = !med.isAsNeeded && !med.isOngoing && parsedDuration != null &&
                                 maxOf(1, med.intervalDays) > parsedDuration

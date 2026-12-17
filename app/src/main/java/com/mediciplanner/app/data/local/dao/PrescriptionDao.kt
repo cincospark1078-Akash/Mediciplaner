@@ -8,6 +8,7 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
 import com.mediciplanner.app.core.util.OngoingStockCalculator
+import com.mediciplanner.app.core.util.UnitHelper
 import com.mediciplanner.app.data.local.entity.DoseScheduleEntity
 import com.mediciplanner.app.data.local.entity.MedicineEntity
 import com.mediciplanner.app.data.local.entity.PrescriptionEntity
@@ -192,15 +193,15 @@ interface PrescriptionDao {
 
         if (isOngoing) {
             val schedules = getDoseSchedulesByMedicineId(medicineId)
-            val doseAmounts = schedules.map { it.doseAmount }
-            val prevPlan = OngoingStockCalculator.calculate(
+            val doses = schedules.map { it.doseAmount to it.doseUnit }
+            val prevPlan = OngoingStockCalculator.calculateForDoses(
                 stockCount = previousStock,
-                doseAmounts = doseAmounts,
+                doses = doses,
                 intervalDays = med.intervalDays
             )
-            val newPlan = OngoingStockCalculator.calculate(
+            val newPlan = OngoingStockCalculator.calculateForDoses(
                 stockCount = newStock,
-                doseAmounts = doseAmounts,
+                doses = doses,
                 intervalDays = med.intervalDays
             )
             if (newPlan.dailyRate > 0.0) {
@@ -225,7 +226,8 @@ interface PrescriptionDao {
     @Transaction
     suspend fun decrementStockForSchedule(doseScheduleId: String): StockDecrementResult? {
         val schedule = getDoseScheduleById(doseScheduleId) ?: return null
-        return decrementStockWithResult(schedule.medicineId, schedule.doseAmount)
+        val stockDoseAmount = UnitHelper.toStockQuantity(schedule.doseAmount, schedule.doseUnit)
+        return decrementStockWithResult(schedule.medicineId, stockDoseAmount)
     }
 
     @Transaction

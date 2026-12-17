@@ -357,4 +357,62 @@ class MedicineFormTotalTest {
             androidx.compose.ui.test.hasContentDescription(context.getString(R.string.duration_decrement))
         ).fetchSemanticsNodes().size)
     }
+
+    @Test
+    fun syrupDosedInTsp_totalNeedAndOngoingDaysRemainingConvertTspToMl() {
+        val tspSchedules = listOf(
+            DraftSchedule(slot = DoseSlot.MORNING, time = "08:00", doseAmount = "1", doseUnit = "tsp"),
+            DraftSchedule(slot = DoseSlot.NIGHT, time = "20:00", doseAmount = "1", doseUnit = "tsp")
+        )
+
+        // 1) Finite duration total-need: 2 tsp/day * 5 mL/tsp * 7 days = 70 mL
+        val totalPair = computeTotalMedicineQuantity(duration = 7, interval = 1, schedules = tspSchedules)
+        assertNotNull(totalPair)
+        assertEquals(70.0, totalPair!!.first, 1e-6)
+        assertEquals("আনুমানিক: 70 mL", computeTotalMedicineSummary(duration = 7, interval = 1, schedules = tspSchedules))
+
+        // 2) UI check on MedicineFormCard: fixed duration -> 70 mL summary; ongoing with 100 mL stock -> 10 days (not 50)
+        val stateHolder = mutableStateOf(
+            DraftMedicine(
+                name = "নাপা সিরাপ",
+                type = MedicineType.SYRUP,
+                schedules = tspSchedules,
+                durationDays = "7",
+                stockCount = 100,
+                isOngoing = false
+            )
+        )
+
+        composeTestRule.setContent {
+            MediciTheme {
+                val medicine = stateHolder.value
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    MedicineFormCard(
+                        index = 0,
+                        medicine = medicine,
+                        isExpanded = true,
+                        onToggleExpand = {},
+                        onDelete = {},
+                        onDurationChanged = { stateHolder.value = medicine.copy(durationDays = it) },
+                        onStockChanged = { stateHolder.value = medicine.copy(stockCount = it) }
+                    )
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("medicine_form_0_total_summary")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextEquals("আনুমানিক: 70 mL", includeEditableText = false)
+
+        // Switch to ongoing with 100 mL stock and 2 tsp/day (= 10 mL/day) -> 10 days remaining
+        stateHolder.value = stateHolder.value.copy(durationDays = "", isOngoing = true)
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("medicine_form_0_ongoing_stock_guidance", useUnmergedTree = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextEquals("আপনার মজুত অনুযায়ী আনুমানিক ১০ দিন পর্যন্ত চলবে")
+    }
 }

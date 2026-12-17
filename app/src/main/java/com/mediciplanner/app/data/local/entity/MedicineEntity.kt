@@ -21,7 +21,8 @@ enum class FoodRule {
     BEFORE,
     AFTER,
     WITH,
-    EMPTY
+    EMPTY,
+    ANY
 }
 
 @Entity(

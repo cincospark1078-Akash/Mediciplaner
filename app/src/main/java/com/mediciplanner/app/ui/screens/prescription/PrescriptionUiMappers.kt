@@ -5,10 +5,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.util.DoseAmountHelper
+import com.mediciplanner.app.core.util.UnitHelper
 import com.mediciplanner.app.core.util.formatTime
 import com.mediciplanner.app.data.local.entity.DoseSlot
 import com.mediciplanner.app.data.local.entity.FoodRule
 import com.mediciplanner.app.data.local.entity.MedicineType
+import com.mediciplanner.app.data.util.UnitValidator
 import com.mediciplanner.app.ui.screens.home.toBengaliDigits
 
 @StringRes
@@ -72,21 +74,105 @@ fun getFoodRuleResId(rule: FoodRule): Int {
         FoodRule.AFTER -> R.string.food_after
         FoodRule.WITH -> R.string.food_with
         FoodRule.EMPTY -> R.string.food_empty
+        FoodRule.ANY -> R.string.food_any
     }
 }
 
-@StringRes
-fun getFoodRuleLabelResId(type: MedicineType?): Int {
+fun isIngestedType(type: MedicineType?): Boolean {
     return when (type) {
         MedicineType.TABLET,
         MedicineType.CAPSULE,
-        MedicineType.SYRUP -> R.string.rule_consumption
+        MedicineType.SYRUP -> true
         MedicineType.INHALER,
         MedicineType.SPRAY,
         MedicineType.INJECTION,
         MedicineType.OINTMENT,
         MedicineType.DROPS,
-        null -> R.string.rule_administration
+        null -> false
+    }
+}
+
+@StringRes
+fun getIntakeVariantResId(
+    type: MedicineType?,
+    @StringRes ingestedResId: Int,
+    @StringRes administeredResId: Int
+): Int {
+    return if (isIngestedType(type)) ingestedResId else administeredResId
+}
+
+@StringRes
+fun getFoodRuleLabelResId(type: MedicineType?): Int {
+    return if (isIngestedType(type)) R.string.rule_consumption else R.string.rule_administration
+}
+
+@StringRes
+fun getFoodRuleFieldLabelResId(type: MedicineType?): Int {
+    return when (getFoodRuleLabelResId(type)) {
+        R.string.rule_consumption -> R.string.field_food_rule_ingested
+        else -> R.string.field_food_rule_administered
+    }
+}
+
+@StringRes
+fun getDoseAmountLabelResId(type: MedicineType?): Int {
+    return getIntakeVariantResId(
+        type = type,
+        ingestedResId = R.string.field_dose_amount_ingested,
+        administeredResId = R.string.field_dose_amount_administered
+    )
+}
+
+@StringRes
+fun getIntervalLabelResId(type: MedicineType?): Int {
+    return getIntakeVariantResId(
+        type = type,
+        ingestedResId = R.string.field_interval_ingested,
+        administeredResId = R.string.field_interval_administered
+    )
+}
+
+@StringRes
+fun getCustomIntervalDialogHelperResId(type: MedicineType?): Int {
+    return getIntakeVariantResId(
+        type = type,
+        ingestedResId = R.string.interval_custom_dialog_helper_ingested,
+        administeredResId = R.string.interval_custom_dialog_helper_administered
+    )
+}
+
+@StringRes
+fun getDurationLabelResId(type: MedicineType?): Int {
+    return getIntakeVariantResId(
+        type = type,
+        ingestedResId = R.string.field_duration_days_ingested,
+        administeredResId = R.string.field_duration_days_administered
+    )
+}
+
+@StringRes
+fun getAsNeededHelperResId(type: MedicineType?): Int {
+    return getIntakeVariantResId(
+        type = type,
+        ingestedResId = R.string.medicine_mode_as_needed_helper_ingested,
+        administeredResId = R.string.medicine_mode_as_needed_helper_administered
+    )
+}
+
+fun getSelectableDoseUnitsForType(
+    type: MedicineType?,
+    availableUnits: List<String> = UnitHelper.getDoseUnitsForType(type)
+): List<String> {
+    return when (type) {
+        MedicineType.SYRUP,
+        MedicineType.INJECTION,
+        MedicineType.DROPS -> availableUnits.distinct()
+        MedicineType.TABLET,
+        MedicineType.CAPSULE,
+        MedicineType.INHALER,
+        MedicineType.SPRAY,
+        MedicineType.OINTMENT,
+        null -> emptyList()
     }
 }
 
@@ -145,7 +231,7 @@ fun getDoseAmountPlaceholderResId(type: MedicineType?): Int {
 @StringRes
 fun getDoseAmountHelperResId(type: MedicineType?): Int {
     return when (type) {
-        MedicineType.TABLET, MedicineType.CAPSULE -> R.string.dose_amount_helper_text
+        MedicineType.TABLET, MedicineType.CAPSULE -> R.string.dose_helper_tablet_capsule
         MedicineType.SYRUP -> R.string.dose_helper_syrup
         MedicineType.DROPS -> R.string.dose_helper_drops
         MedicineType.INHALER -> R.string.dose_helper_inhaler
@@ -197,10 +283,36 @@ fun getStockUnitSuffixResId(type: MedicineType?): Int {
     }
 }
 
-fun isDraftScheduleIncomplete(schedule: DraftSchedule): Boolean {
+fun resolveScheduleDoseUnit(
+    doseUnit: String,
+    medicineType: MedicineType?
+): String {
+    val clean = doseUnit.trim()
+    if (medicineType == null) {
+        return clean
+    }
+    val allowedUnits = UnitHelper.getDoseUnitsForType(medicineType)
+    if (clean.isBlank()) {
+        return allowedUnits.firstOrNull() ?: ""
+    }
+    val canonicalMatch = allowedUnits.firstOrNull { it.equals(clean, ignoreCase = true) }
+    if (canonicalMatch != null) {
+        return canonicalMatch
+    }
+    if (UnitValidator.isDoseUnitValid(medicineType, clean)) {
+        return clean
+    }
+    return allowedUnits.firstOrNull() ?: clean
+}
+
+fun isDraftScheduleIncomplete(
+    schedule: DraftSchedule,
+    medicineType: MedicineType? = null
+): Boolean {
+    val effectiveDoseUnit = resolveScheduleDoseUnit(schedule.doseUnit, medicineType)
     return schedule.time.isBlank() ||
         DoseAmountHelper.parseDoseAmount(schedule.doseAmount) == null ||
-        schedule.doseUnit.isBlank() ||
+        effectiveDoseUnit.isBlank() ||
         schedule.foodRule == null
 }
 
@@ -209,7 +321,7 @@ fun resolveDisplayDoseUnit(
     doseUnit: String,
     medicineType: MedicineType?
 ): String {
-    val clean = doseUnit.trim()
+    val clean = resolveScheduleDoseUnit(doseUnit, medicineType)
     return when (clean) {
         "pcs", "টি" -> stringResource(R.string.unit_ti)
         "mL" -> stringResource(R.string.unit_ml)
@@ -219,7 +331,7 @@ fun resolveDisplayDoseUnit(
         "application" -> stringResource(R.string.unit_application_bn)
         "tsp" -> stringResource(R.string.unit_tsp)
         "unit" -> stringResource(R.string.unit_unit)
-        "" -> if (medicineType != null) stringResource(getDoseUnitDisplayResId(medicineType)) else ""
+        "" -> ""
         else -> clean
     }
 }

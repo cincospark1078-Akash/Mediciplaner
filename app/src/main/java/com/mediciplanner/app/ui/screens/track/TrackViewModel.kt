@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.util.SlotActivationHelper
+import com.mediciplanner.app.core.util.UnitHelper
 import com.mediciplanner.app.core.util.isSlotEnabled
 import com.mediciplanner.app.core.util.parsePrescriptionDateToLocalDate
 import com.mediciplanner.app.data.local.entity.DoseScheduleEntity
@@ -405,7 +406,10 @@ class TrackViewModel(
             if (!wasAlreadyTaken) {
                 val stockResult = prescriptionRepository.decrementStockWithResult(
                     medicineId = doseItem.medicine.id,
-                    doseAmount = doseItem.schedule.doseAmount
+                    doseAmount = UnitHelper.toStockQuantity(
+                        doseItem.schedule.doseAmount,
+                        doseItem.schedule.doseUnit
+                    )
                 )
                 if (stockResult != null) {
                     if (stockResult.crossedLowStockThreshold) {
@@ -479,7 +483,10 @@ class TrackViewModel(
 
             prescriptionRepository.restoreStockCapped(
                 medicineId = doseItem.medicine.id,
-                doseAmount = doseItem.schedule.doseAmount
+                doseAmount = UnitHelper.toStockQuantity(
+                    doseItem.schedule.doseAmount,
+                    doseItem.schedule.doseUnit
+                )
             )
 
             reminderRepository.updateReminderStatus(
@@ -554,7 +561,10 @@ class TrackViewModel(
                 }
                 val stockResult = prescriptionRepository.decrementStockWithResult(
                     medicineId = doseItem.medicine.id,
-                    doseAmount = doseItem.schedule.doseAmount
+                    doseAmount = UnitHelper.toStockQuantity(
+                        doseItem.schedule.doseAmount,
+                        doseItem.schedule.doseUnit
+                    )
                 )
                 if (stockResult != null) {
                     if (stockResult.crossedLowStockThreshold) {

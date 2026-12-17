@@ -508,9 +508,9 @@ fun MedicineCard(
                     allSchedules
                 ) {
                     if (isOngoing && allSchedules.isNotEmpty()) {
-                        OngoingStockCalculator.calculate(
+                        OngoingStockCalculator.calculateForDoses(
                             stockCount = medicine.stockCount,
-                            doseAmounts = allSchedules.map { it.doseAmount },
+                            doses = allSchedules.map { it.doseAmount to it.doseUnit },
                             intervalDays = medicine.intervalDays
                         ).takeIf { it.isSchedulable }
                     } else {

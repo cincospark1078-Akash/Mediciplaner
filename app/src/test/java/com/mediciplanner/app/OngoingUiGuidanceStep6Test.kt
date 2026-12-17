@@ -478,4 +478,65 @@ class OngoingUiGuidanceStep6Test {
             .onNodeWithTag("medicine_detail_ongoing_fallback_notice", useUnmergedTree = true)
             .assertDoesNotExist()
     }
+
+    @Test
+    fun ongoingSyrupInTsp_showsConvertedMlDaysRemainingOnCardAndDetailSheet() {
+        val syrupMed = MedicineEntity(
+            id = "med-ongoing-syrup-tsp",
+            prescriptionId = "pres-4",
+            name = "নাপা সিরাপ",
+            type = MedicineType.SYRUP,
+            durationDays = null,
+            intervalDays = 1,
+            foodRule = FoodRule.AFTER,
+            createdAt = "2026-04-01T08:00:00",
+            stockCount = 40, // 40 mL
+            initialStock = 100
+        )
+        // 2 tsp/day = 10 mL/day -> 40 mL / 10 mL/day = 4 days (triggers low stock too)
+        val tspSchedules = listOf(
+            DoseScheduleEntity("s-s1", syrupMed.id, DoseSlot.MORNING, "08:00", 1.0, "tsp"),
+            DoseScheduleEntity("s-s2", syrupMed.id, DoseSlot.NIGHT, "20:00", 1.0, "tsp")
+        )
+
+        composeTestRule.setContent {
+            MediciTheme {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    MedicineCard(
+                        medicine = syrupMed,
+                        schedule = tspSchedules.first(),
+                        allSchedules = tspSchedules,
+                        isTaken = false,
+                        slotName = "MORNING",
+                        isSlotActive = true
+                    )
+                    MedicineDetailBottomSheet(
+                        medicine = syrupMed,
+                        schedules = tspSchedules,
+                        isReadOnly = true,
+                        onDismiss = {}
+                    )
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.mainClock.advanceTimeBy(500)
+        composeTestRule.waitForIdle()
+
+        composeTestRule
+            .onNodeWithTag("medicine_card_ongoing_estimate_${syrupMed.id}", useUnmergedTree = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextEquals("আপনার মজুত অনুযায়ী আনুমানিক ৪ দিন পর্যন্ত চলবে")
+        composeTestRule
+            .onNodeWithTag("medicine_detail_ongoing_estimate", useUnmergedTree = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextEquals("আপনার মজুত অনুযায়ী আনুমানিক ৪ দিন পর্যন্ত চলবে")
+        composeTestRule
+            .onNodeWithTag("medicine_detail_ongoing_low_stock", useUnmergedTree = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextEquals("প্রায় ৪ দিনের স্টক • রিফিল করুন")
+    }
 }

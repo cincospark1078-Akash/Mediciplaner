@@ -144,8 +144,6 @@
     <string name="medicine_card_expand_desc">বিস্তারিত দেখুন</string>
     <string name="medicine_card_collapse_desc">বিস্তারিত লুকান</string>
     <string name="medicine_card_placeholder_fields">ওষুধের নাম, ধরন ও ডোজের তথ্য পরবর্তী ধাপে যুক্ত হবে</string>
-    <string name="section_header_medicine_name">ওষুধের নাম</string>
-    <string name="section_header_medicine_type">ধরন</string>
     <string name="section_header_strength">মাত্রা</string>
     <string name="section_header_schedule_dose">সময়সূচি ও ডোজ</string>
     <string name="section_header_duration_stock">মেয়াদ ও স্টক</string>
@@ -170,12 +168,17 @@
     <string name="card3_subtitle">ওষুধ সেবনের সময় এবং পরিমাণ নির্ধারণ করুন</string>
     <string name="field_dose_slots">সেবনের সময় নির্বাচন করুন *</string>
     <string name="field_time_picker">সময়</string>
-    <string name="field_dose_amount">ডোজ পরিমাণ *</string>
+    <string name="field_dose_amount_ingested">সেবনের পরিমাণ *</string>
+    <string name="field_dose_amount_administered">গ্রহণের পরিমাণ *</string>
     <string name="field_dose_amount_placeholder">যেমন: ১</string>
     <string name="field_dose_unit">ডোজের একক *</string>
+    <string name="dose_unit_select_desc">ডোজের একক নির্বাচন করুন</string>
     <string name="field_food_rule">খাবারের নিয়ম</string>
     <string name="rule_consumption">সেবনের নিয়ম</string>
     <string name="rule_administration">গ্রহণের নিয়ম</string>
+    <string name="field_food_rule_ingested">সেবনের নিয়ম *</string>
+    <string name="field_food_rule_administered">গ্রহণের নিয়ম *</string>
+    <string name="food_rule_helper_unselected">ড্রপ ডাউন থেকে নির্দেশিত নিয়ম নির্বাচন করুন</string>
     <string name="error_slot_required">সেবনের সময় সিলেক্ট করুন</string>
     <string name="field_select_time">সময় দিন</string>
     <string name="error_time_required">অনুগ্রহ করে সময় নির্ধারণ করুন</string>
@@ -185,6 +188,8 @@
     <string name="card4_title">মেয়াদ ও নোট</string>
     <string name="card4_subtitle">ওষুধ সেবনের মেয়াদ ও অন্যান্য নির্দেশনা</string>
     <string name="field_duration_days">কতদিন সেবন করতে হবে</string>
+    <string name="field_duration_days_ingested">কত দিন সেবন করবেন?</string>
+    <string name="field_duration_days_administered">কত দিন গ্রহণ করবেন?</string>
     <string name="field_duration_placeholder">যেমন: ৭</string>
     <string name="field_notes">বিশেষ নির্দেশনা / নোট (ঐচ্ছিক)</string>
     <string name="field_notes_placeholder">খাবার পর প্রচুর পানি পান করুন...</string>
@@ -197,13 +202,13 @@
     <string name="field_stock_quantity_spray">কত spray আছে?</string>
     <string name="field_stock_quantity_ointment">কত বার ব্যবহারের জন্য আছে?</string>
     <string name="field_stock_quantity_injection">কত mL আছে?</string>
-    <string name="field_stock_placeholder">যেমন: 30</string>
-    <string name="field_stock_placeholder_syrup">যেমন: 60</string>
-    <string name="field_stock_placeholder_drops">যেমন: 50</string>
-    <string name="field_stock_placeholder_inhaler">যেমন: 200</string>
-    <string name="field_stock_placeholder_spray">যেমন: 100</string>
-    <string name="field_stock_placeholder_ointment">যেমন: 20</string>
-    <string name="field_stock_placeholder_injection">যেমন: 10</string>
+    <string name="field_stock_placeholder">যেমন: ৩০</string>
+    <string name="field_stock_placeholder_syrup">যেমন: ৬০</string>
+    <string name="field_stock_placeholder_drops">যেমন: ৫০</string>
+    <string name="field_stock_placeholder_inhaler">যেমন: ২০০</string>
+    <string name="field_stock_placeholder_spray">যেমন: ১০০</string>
+    <string name="field_stock_placeholder_ointment">যেমন: ২০</string>
+    <string name="field_stock_placeholder_injection">যেমন: ১০</string>
     <string name="stock_unit_ti">টি</string>
     <string name="stock_unit_ml">mL</string>
     <string name="stock_unit_drop">ফোঁটা</string>
@@ -215,21 +220,23 @@
     <string name="stock_shortfall">আরও %1$s টি দরকার</string>
     <string name="stock_refill_needed">মজুদ পূরণ প্রয়োজন</string>
     <string name="field_interval_label">কত দিন পর পর খাবেন? *</string>
+    <string name="field_interval_ingested">সেবনের নিয়মিততা বা বিরতি *</string>
+    <string name="field_interval_administered">গ্রহণের নিয়মিততা বা বিরতি *</string>
     <string name="interval_everyday">প্রতিদিন</string>
     <string name="interval_daily">প্রতি ১ দিন পর</string>
-    <string name="interval_every_2_days">১ দিন পরপর</string>
     <string name="interval_alternate">১ দিন পরপর</string>
     <string name="interval_every_3_days">প্রতি ৩ দিন পর</string>
     <string name="interval_weekly">সাপ্তাহিক</string>
-    <string name="interval_custom">অন্যান্য বিরতি</string>
-    <string name="interval_other">অন্যান্য বিরতি</string>
-    <string name="interval_custom_dialog_title">কাস্টম বিরতি (দিন)</string>
+    <string name="interval_custom">নির্দিষ্ট বিরতি</string>
+    <string name="interval_custom_dialog_title">নির্দিষ্ট বিরতি (দিন)</string>
+    <string name="interval_custom_dialog_helper_ingested">প্রতি কত দিনে একবার সেবন করবেন, সেই সংখ্যা লিখুন</string>
+    <string name="interval_custom_dialog_helper_administered">প্রতি কত দিনে একবার গ্রহণ করবেন, সেই সংখ্যা লিখুন</string>
+    <string name="interval_custom_dialog_rule_hint">১ লিখলে প্রতিদিন, ২ লিখলে ১ দিন পরপর নির্বাচিত হবে।</string>
     <string name="interval_custom_placeholder">যেমন: ৪, ১৪ বা ৩০</string>
     <string name="interval_custom_confirm">ঠিক আছে</string>
     <string name="interval_custom_cancel">বাতিল</string>
-    <string name="interval_custom_badge">অন্যান্য বিরতি (%1$s দিন)</string>
-    <string name="interval_other_badge">অন্যান্য বিরতি (%1$s দিন)</string>
-    <string name="interval_helper_text">প্রেসক্রিপশনে উল্লিখিত বিরতি সেট করুন (যেমন: প্রতি ৩ বা ৪ দিন পরপর)</string>
+    <string name="interval_custom_every_n_days">প্রতি %1$s দিনে</string>
+    <string name="interval_helper_text">প্রেসক্রিপশনে নির্দেশিত বিরতি উল্লেখ করুন (যেমন: প্রতিদিন, ১ দিন পরপর বা প্রতি ৩ দিনে একবার)</string>
     <string name="error_interval_greater_than_duration">মেয়াদের চেয়ে বেশি বিরতি দেয়া যাবে না</string>
 
     <!-- Carousel Footer & Actions -->
@@ -266,6 +273,7 @@
     <string name="food_after">খাবারের পরে</string>
     <string name="food_with">খাবারের সাথে</string>
     <string name="food_empty">খালি পেটে</string>
+    <string name="food_any">খাবারের আগে বা পরে যেকোনো সময়</string>
 
     <!-- Units -->
     <string name="unit_mg">mg</string>
@@ -438,7 +446,7 @@
     <string name="followup_save_action">সেভ করুন</string>
     <string name="followup_delete_action">মুছে ফেলুন</string>
     <string name="followup_cancel_action">বাতিল</string>
-    <string name="followup_type_label">ধরণ</string>
+    <string name="followup_type_label">ধরন</string>
     <string name="followup_doctor_name_label">ডাক্তারের নাম *</string>
     <string name="followup_doctor_name_placeholder">ডাক্তারের নাম লিখুন</string>
     <string name="followup_hospital_clinic_label">হাসপাতাল বা ক্লিনিক (ঐচ্ছিক)</string>
@@ -615,7 +623,7 @@
     <string name="followup_detail_date_label">তারিখ:</string>
     <string name="followup_detail_time_label">সময়:</string>
     <string name="followup_detail_note_label">নোট / বিবরণ</string>
-    <string name="followup_detail_type_label">ধরণ:</string>
+    <string name="followup_detail_type_label">ধরন:</string>
     <string name="followup_reminder_off">রিমাইন্ডার বন্ধ</string>
 
     <!-- Profile Avatar, Dropdown Menu, Notification Settings & About Dialog -->
@@ -761,10 +769,13 @@
     <!-- As-needed (প্রয়োজনে) medicine strings -->
     <string name="medicine_mode_regular">নিয়মিত</string>
     <string name="medicine_mode_as_needed">প্রয়োজনে</string>
+    <string name="medicine_mode_as_needed_helper_ingested">নির্দিষ্ট সময় নেই, প্রয়োজন হলে সেবন করবেন</string>
+    <string name="medicine_mode_as_needed_helper_administered">নির্দিষ্ট সময় নেই, প্রয়োজন হলে গ্রহণ করবেন</string>
     <string name="as_needed_info">প্রয়োজন হলে খাবেন। এর জন্য অ্যালার্ম বা ডোজের হিসাব থাকবে না।</string>
     <string name="as_needed_badge">প্রয়োজনে</string>
     <string name="food_rule_required">খাবারের নিয়ম বাছুন</string>
     <string name="medicine_ongoing_toggle_label">চলবে</string>
+    <string name="medicine_ongoing_toggle_helper">নির্দিষ্ট শেষ দিন নেই; নিয়মিত চলতে থাকবে</string>
     <string name="ongoing_info">এই ওষুধ চলবে, নির্দিষ্ট মেয়াদ নেই।</string>
     <string name="ongoing_supply_estimate_label">চলমান সরবরাহ</string>
     <string name="ongoing_stock_estimate_days">আপনার মজুত অনুযায়ী আনুমানিক %1$s দিন পর্যন্ত চলবে</string>

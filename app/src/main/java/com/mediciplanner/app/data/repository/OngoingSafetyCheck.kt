@@ -70,9 +70,9 @@ object OngoingSafetyCheck {
                 for (medicine in activeOngoing) {
                     val inserted = runCatching {
                         val schedules = prescriptionRepository.getDoseSchedulesByMedicineId(medicine.id)
-                        val plan = OngoingStockCalculator.calculate(
+                        val plan = OngoingStockCalculator.calculateForDoses(
                             stockCount = medicine.stockCount,
-                            doseAmounts = schedules.map { it.doseAmount },
+                            doses = schedules.map { it.doseAmount to it.doseUnit },
                             intervalDays = medicine.intervalDays,
                             rollingCapDays = OngoingStockCalculator.DEFAULT_ONGOING_ROLLING_CAP_DAYS
                         )
