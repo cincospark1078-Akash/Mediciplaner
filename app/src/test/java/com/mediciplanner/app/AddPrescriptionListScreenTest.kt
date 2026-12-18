@@ -1017,7 +1017,11 @@ class AddPrescriptionListScreenTest {
             .performClick()
         composeTestRule.waitForIdle()
 
-        // Modify note on card 0 and save in edit mode -> existing imagePath must be kept in V2
+        // Re-expand card 0 (additional info remains open via rememberSaveable + draftId), modify note and save in edit mode -> existing imagePath must be kept in V2
+        composeTestRule.onNodeWithTag("add_prescription_lazy_column").performScrollToIndex(2)
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_card_header_0").performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_note_input")
             .performScrollTo()
             .performTextInput("খাবার পরে")
@@ -1352,5 +1356,133 @@ class AddPrescriptionListScreenTest {
         composeTestRule.onNodeWithTag("medicine_form_0_interval_chip_custom_floating_label", useUnmergedTree = true)
             .assertIsDisplayed()
             .assertTextEquals("নির্দিষ্ট বিরতি")
+    }
+
+    @Test
+    fun testSingleExpandedCardOnAddSwitchCollapseAndDelete() {
+        viewModel.updateDate("2026-11-25")
+        composeTestRule.setContent {
+            MediciTheme {
+                AddPrescriptionListScreen(
+                    viewModel = viewModel,
+                    onDismiss = {}
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("create_manually_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("manual_details_continue_button").performClick()
+        composeTestRule.waitForIdle()
+
+        // Add Card 0 -> Card 0 expanded
+        composeTestRule.onNodeWithTag("add_prescription_add_medicine_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_name_input").performScrollTo().performTextInput("Napa")
+        composeTestRule.onNodeWithTag("medicine_form_card_content_0").assertIsDisplayed()
+
+        // Add Card 1 -> Card 1 expanded and Card 0 auto-collapsed
+        composeTestRule.onNodeWithTag("add_prescription_add_medicine_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_card_content_1").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("medicine_form_card_content_0").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("medicine_form_1_name_input").performScrollTo().performTextInput("Maxpro")
+
+        // Tap Card 0 header -> Card 0 expands and Card 1 auto-collapses
+        composeTestRule.onNodeWithTag("add_prescription_lazy_column").performScrollToIndex(2)
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_card_header_0").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_card_content_0").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("medicine_form_card_content_1").assertDoesNotExist()
+
+        // Tap Card 0 header again -> collapses Card 0 (none expanded)
+        composeTestRule.onNodeWithTag("add_prescription_lazy_column").performScrollToIndex(2)
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_card_header_0").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_card_content_0").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("medicine_form_card_content_1").assertDoesNotExist()
+
+        // Expand Card 1, then delete Card 0 -> Card 1 shifts to index 0 and stays expanded via draftId
+        composeTestRule.onNodeWithTag("add_prescription_lazy_column").performScrollToIndex(3)
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_card_header_1").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_card_content_1").performScrollTo().assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("add_prescription_lazy_column").performScrollToIndex(2)
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_card_delete_0").performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(1, viewModel.draftPrescription.value.medicines.size)
+        assertEquals("Maxpro", viewModel.draftPrescription.value.medicines[0].name)
+        composeTestRule.onNodeWithTag("medicine_form_card_content_0").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun testBatchOcrAddExpandsOnlyFirstNewCard() {
+        viewModel.updateDate("2026-11-25")
+        composeTestRule.setContent {
+            MediciTheme {
+                AddPrescriptionListScreen(
+                    viewModel = viewModel,
+                    onDismiss = {}
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        // Open OCR review with 2 reviewed medicines
+        viewModel.openOcrReview()
+        viewModel.addEmptyReviewMedicine()
+        viewModel.updateReviewMedicine(0, "Napa 500", "1+0+1", FoodRule.AFTER)
+        viewModel.addEmptyReviewMedicine()
+        viewModel.updateReviewMedicine(1, "Maxpro 20", "1+0+0", FoodRule.BEFORE)
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("ocr_review_add_all_button").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(2, viewModel.draftPrescription.value.medicines.size)
+        composeTestRule.onNodeWithTag("medicine_form_card_content_0").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("medicine_form_card_content_1").assertDoesNotExist()
+    }
+
+    @Test
+    fun testSaveValidationExpandsOnlyFirstInvalidMedicineCard() {
+        viewModel.updateDate("2026-11-25")
+        composeTestRule.setContent {
+            MediciTheme {
+                AddPrescriptionListScreen(
+                    viewModel = viewModel,
+                    onDismiss = {}
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("create_manually_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("manual_details_continue_button").performClick()
+        composeTestRule.waitForIdle()
+
+        // Add two invalid cards, collapse the active one
+        composeTestRule.onNodeWithTag("add_prescription_add_medicine_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("add_prescription_add_medicine_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_card_header_1").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_card_content_0").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("medicine_form_card_content_1").assertDoesNotExist()
+
+        // Save -> only first invalid card (index 0) expands
+        composeTestRule.onNodeWithTag("add_prescription_save_button").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("medicine_form_card_content_0").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("medicine_form_card_content_1").assertDoesNotExist()
     }
 }

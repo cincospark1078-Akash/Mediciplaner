@@ -91,7 +91,8 @@ data class DraftMedicine(
     val lineageId: String? = null,
     val stockCount: Int = 0,
     val isAsNeeded: Boolean = false,
-    val isOngoing: Boolean = false
+    val isOngoing: Boolean = false,
+    val draftId: String = UUID.randomUUID().toString()
 )
 
 data class DraftPrescription(

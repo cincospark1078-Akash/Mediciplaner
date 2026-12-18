@@ -4,8 +4,13 @@ import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -41,6 +47,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -50,9 +57,11 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -60,11 +69,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.scrollBy
+import androidx.compose.ui.semantics.semantics
 import com.mediciplanner.app.ui.screens.patient.ActivePatientLabel
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -87,11 +101,12 @@ import com.mediciplanner.app.ui.screens.prescription.components.CreatePrescripti
 import com.mediciplanner.app.ui.screens.prescription.components.ManualPrescriptionDetailsDialog
 import com.mediciplanner.app.ui.screens.prescription.components.CustomIntervalDialog
 import com.mediciplanner.app.ui.screens.prescription.components.MedicineFormCard
+import com.mediciplanner.app.ui.screens.prescription.components.MedicineFormCardHeader
 import com.mediciplanner.app.ui.screens.prescription.components.PrescriptionDetailsSummaryCard
 import kotlinx.coroutines.launch
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun AddPrescriptionListScreen(
     viewModel: PrescriptionCarouselViewModel,
@@ -145,7 +160,8 @@ fun AddPrescriptionListScreen(
     var showFormErrors by remember { mutableStateOf(false) }
     var timePickerTarget by remember { mutableStateOf<Pair<Int, DoseSlot>?>(null) }
     var customIntervalTargetIndex by remember { mutableStateOf<Int?>(null) }
-    val expandedMap = remember { mutableStateMapOf<Int, Boolean>() }
+    var expandedMedicineDraftId by rememberSaveable { mutableStateOf<String?>(null) }
+    var lastAutoSelectedDraftId by rememberSaveable { mutableStateOf<String?>(null) }
 
     BackHandler(enabled = !showOcrReview) {
         if (!isEditMode && createStep == CreatePrescriptionStep.MEDICINES) {
@@ -163,10 +179,17 @@ fun AddPrescriptionListScreen(
         }
     }
 
-    LaunchedEffect(selectedMedicineIndex, draftPrescription.medicines.size) {
+    LaunchedEffect(selectedMedicineIndex, draftPrescription.medicines) {
         val sel = selectedMedicineIndex
-        if (sel != null && sel in draftPrescription.medicines.indices && expandedMap[sel] == null) {
-            expandedMap[sel] = true
+        val selectedDraftId = sel?.let { draftPrescription.medicines.getOrNull(it)?.draftId }
+        if (selectedDraftId == null) {
+            if (draftPrescription.medicines.isEmpty()) {
+                expandedMedicineDraftId = null
+                lastAutoSelectedDraftId = null
+            }
+        } else if (selectedDraftId != lastAutoSelectedDraftId) {
+            expandedMedicineDraftId = selectedDraftId
+            lastAutoSelectedDraftId = selectedDraftId
         }
     }
 
@@ -203,16 +226,20 @@ fun AddPrescriptionListScreen(
             onAddAll = {
                 val prevCount = viewModel.draftPrescription.value.medicines.size
                 viewModel.confirmAddAllReviewedMedicines {
-                    val newSize = viewModel.draftPrescription.value.medicines.size
-                    for (i in prevCount until newSize) {
-                        expandedMap[i] = true
+                    val meds = viewModel.draftPrescription.value.medicines
+                    val targetIndex = viewModel.selectedMedicineIndex.value ?: prevCount
+                    val firstNewMed = meds.getOrNull(targetIndex)
+                    if (firstNewMed != null) {
+                        focusManager.clearFocus()
+                        expandedMedicineDraftId = firstNewMed.draftId
+                        lastAutoSelectedDraftId = firstNewMed.draftId
                     }
                     if (!isEditMode) {
                         createStep = CreatePrescriptionStep.MEDICINES
                     }
-                    if (newSize > prevCount) {
+                    if (meds.size > prevCount && targetIndex in meds.indices) {
                         scope.launch {
-                            listState.animateScrollToItem(prevCount + 2)
+                            listState.animateScrollToItem(targetIndex + 2)
                         }
                     }
                 }
@@ -262,9 +289,11 @@ fun AddPrescriptionListScreen(
             },
             onAddParsedMedicine = { parsed ->
                 viewModel.addParsedMedicineToDraft(parsed)
-                val addedIdx = viewModel.draftPrescription.value.medicines.lastIndex
-                if (addedIdx >= 0) {
-                    expandedMap[addedIdx] = true
+                val addedMed = viewModel.draftPrescription.value.medicines.lastOrNull()
+                if (addedMed != null) {
+                    focusManager.clearFocus()
+                    expandedMedicineDraftId = addedMed.draftId
+                    lastAutoSelectedDraftId = addedMed.draftId
                 }
                 createStep = CreatePrescriptionStep.MEDICINES
             },
@@ -329,12 +358,52 @@ fun AddPrescriptionListScreen(
         }
     }
 
+    val expandedIndex = remember(draftPrescription.medicines, expandedMedicineDraftId) {
+        expandedMedicineDraftId?.let { id ->
+            draftPrescription.medicines.indexOfFirst { it.draftId == id }.takeIf { it >= 0 }
+        }
+    }
+    val expandedMedicine = expandedIndex?.let { draftPrescription.medicines.getOrNull(it) }
+    var pinnedHeaderHeightPx by remember { mutableIntStateOf(0) }
+    val pinnedHeaderTranslationY by remember(expandedIndex, pinnedHeaderHeightPx) {
+        derivedStateOf {
+            val idx = expandedIndex ?: return@derivedStateOf null
+            val targetLazyIndex = idx + 2
+            val layoutInfo = listState.layoutInfo
+            val itemInfo = layoutInfo.visibleItemsInfo.firstOrNull { it.index == targetLazyIndex }
+                ?: return@derivedStateOf null
+            val visualOffset = itemInfo.offset - layoutInfo.viewportStartOffset
+            val remainingHeight = visualOffset + itemInfo.size
+            if (visualOffset < 0 && remainingHeight > 0) {
+                if (pinnedHeaderHeightPx > 0 && remainingHeight < pinnedHeaderHeightPx) {
+                    (remainingHeight - pinnedHeaderHeightPx).toFloat()
+                } else {
+                    0f
+                }
+            } else {
+                null
+            }
+        }
+    }
+    val isListScrolled by remember {
+        derivedStateOf {
+            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0
+        }
+    }
+    val isPinnedHeaderVisible = pinnedHeaderTranslationY != null
+    val isHeaderElevated = isListScrolled || isPinnedHeaderVisible
+    val pageHeaderShadowElevation by animateDpAsState(
+        targetValue = if (isHeaderElevated) 8.dp else 2.dp,
+        label = "add_prescription_header_shadow_elevation"
+    )
+
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(MediciTheme.colors.surface)
             .statusBarsPadding()
             .navigationBarsPadding()
+            .imePadding()
             .pointerInput(Unit) {
                 detectTapGestures(onTap = { focusManager.clearFocus() })
             }
@@ -344,7 +413,7 @@ fun AddPrescriptionListScreen(
         Surface(
             modifier = Modifier.fillMaxWidth(),
             color = MediciTheme.colors.surface,
-            shadowElevation = 2.dp
+            shadowElevation = pageHeaderShadowElevation
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
@@ -432,6 +501,9 @@ fun AddPrescriptionListScreen(
                 ActivePatientLabel(
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
                 )
+                if (isHeaderElevated) {
+                    HorizontalDivider(color = MediciTheme.colors.outlineVariant)
+                }
             }
         }
 
@@ -477,6 +549,7 @@ fun AddPrescriptionListScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
+                .clipToBounds()
         ) {
             val hasOcrOrImages = extractedText.isNotBlank() ||
                 parsedMedicines.isNotEmpty() ||
@@ -488,10 +561,59 @@ fun AddPrescriptionListScreen(
                 minOf(460.dp, (maxHeight * 0.85f).coerceAtLeast(360.dp))
             }
 
+            val pinnedBringIntoViewSpec = remember {
+                object : BringIntoViewSpec {
+                    override fun calculateScrollDistance(
+                        offset: Float,
+                        size: Float,
+                        containerSize: Float
+                    ): Float {
+                        val leadingEdge = if (pinnedHeaderTranslationY != null && pinnedHeaderHeightPx > 0) {
+                            pinnedHeaderHeightPx.toFloat()
+                        } else {
+                            0f
+                        }
+                        val trailingEdge = offset + size
+                        return when {
+                            offset >= leadingEdge && trailingEdge <= containerSize -> 0f
+                            offset < leadingEdge && trailingEdge > containerSize -> 0f
+                            offset < leadingEdge -> offset - leadingEdge
+                            else -> minOf(trailingEdge - containerSize, (offset - leadingEdge).coerceAtLeast(0f))
+                        }
+                    }
+                }
+            }
+
+            CompositionLocalProvider(LocalBringIntoViewSpec provides pinnedBringIntoViewSpec) {
             LazyColumn(
                 state = listState,
                 modifier = Modifier
                     .fillMaxSize()
+                    .semantics {
+                        scrollBy { _, y ->
+                            val currentOffset = expandedIndex?.let { idx ->
+                                val layoutInfo = listState.layoutInfo
+                                layoutInfo.visibleItemsInfo
+                                    .firstOrNull { it.index == idx + 2 }
+                                    ?.let { it.offset - layoutInfo.viewportStartOffset }
+                            }
+                            val adjustedY = if (
+                                y < 0f &&
+                                pinnedHeaderTranslationY != null &&
+                                pinnedHeaderHeightPx > 0 &&
+                                currentOffset != null &&
+                                (currentOffset - y) < 0f
+                            ) {
+                                y - pinnedHeaderHeightPx.toFloat()
+                            } else {
+                                y
+                            }
+                            scope.launch {
+                                listState.animateScrollBy(adjustedY)
+                            }
+                            true
+                        }
+                    }
                     .testTag("add_prescription_lazy_column"),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -550,9 +672,13 @@ fun AddPrescriptionListScreen(
                                 },
                                 onAddParsedMedicine = { parsed ->
                                     viewModel.addParsedMedicineToDraft(parsed)
-                                    val addedIdx = viewModel.draftPrescription.value.medicines.lastIndex
-                                    if (addedIdx >= 0) {
-                                        expandedMap[addedIdx] = true
+                                    val meds = viewModel.draftPrescription.value.medicines
+                                    val addedIdx = meds.lastIndex
+                                    val addedMed = meds.getOrNull(addedIdx)
+                                    if (addedMed != null) {
+                                        focusManager.clearFocus()
+                                        expandedMedicineDraftId = addedMed.draftId
+                                        lastAutoSelectedDraftId = addedMed.draftId
                                         scope.launch {
                                             listState.animateScrollToItem(addedIdx + 2)
                                         }
@@ -663,27 +789,31 @@ fun AddPrescriptionListScreen(
             } else {
                 itemsIndexed(
                     items = draftPrescription.medicines,
-                    key = { idx, med -> "${idx}_${med.lineageId.orEmpty()}" }
+                    key = { _, med -> med.draftId }
                 ) { index, medicine ->
-                    val isExpanded = expandedMap[index] == true
+                    val isExpanded = expandedMedicineDraftId == medicine.draftId
                     MedicineFormCard(
                         index = index,
                         medicine = medicine,
                         isExpanded = isExpanded,
                         onToggleExpand = {
-                            expandedMap[index] = !isExpanded
+                            focusManager.clearFocus()
+                            expandedMedicineDraftId = if (isExpanded) {
+                                null
+                            } else {
+                                medicine.draftId
+                            }
                         },
                         onDelete = {
-                            val updatedExpanded = mutableMapOf<Int, Boolean>()
-                            expandedMap.forEach { (key, value) ->
-                                when {
-                                    key < index -> updatedExpanded[key] = value
-                                    key > index -> updatedExpanded[key - 1] = value
-                                }
+                            focusManager.clearFocus()
+                            if (expandedMedicineDraftId == medicine.draftId) {
+                                expandedMedicineDraftId = null
                             }
-                            expandedMap.clear()
-                            expandedMap.putAll(updatedExpanded)
                             viewModel.removeDraftMedicineAt(index)
+                            val nextSel = viewModel.selectedMedicineIndex.value
+                            lastAutoSelectedDraftId = nextSel?.let {
+                                viewModel.draftPrescription.value.medicines.getOrNull(it)?.draftId
+                            }
                         },
                         onNameChanged = { viewModel.updateMedicineNameAt(index, it) },
                         onTypeChanged = { viewModel.updateMedicineTypeAt(index, it) },
@@ -716,6 +846,46 @@ fun AddPrescriptionListScreen(
                 }
             }
         }
+            }
+
+            val activeTranslationY = pinnedHeaderTranslationY
+            if (activeTranslationY != null && expandedIndex != null && expandedMedicine != null) {
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .onSizeChanged { pinnedHeaderHeightPx = it.height }
+                        .graphicsLayer { translationY = activeTranslationY },
+                    shape = RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp),
+                    color = MediciTheme.colors.card,
+                    border = BorderStroke(
+                        width = 1.dp,
+                        color = MediciTheme.colors.primary.copy(alpha = 0.5f)
+                    ),
+                    shadowElevation = 4.dp
+                ) {
+                    MedicineFormCardHeader(
+                        index = expandedIndex,
+                        medicine = expandedMedicine,
+                        isExpanded = true,
+                        onToggleExpand = {
+                            focusManager.clearFocus()
+                            expandedMedicineDraftId = null
+                        },
+                        onDelete = {
+                            focusManager.clearFocus()
+                            expandedMedicineDraftId = null
+                            viewModel.removeDraftMedicineAt(expandedIndex)
+                            val nextSel = viewModel.selectedMedicineIndex.value
+                            lastAutoSelectedDraftId = nextSel?.let {
+                                viewModel.draftPrescription.value.medicines.getOrNull(it)?.draftId
+                            }
+                        },
+                        tagPrefix = "pinned_medicine_form_card"
+                    )
+                }
+            }
         }
 
         // Fixed Bottom Action Buttons: "নতুন ওষুধ যোগ করুন" and "সংরক্ষণ করুন"
@@ -732,10 +902,17 @@ fun AddPrescriptionListScreen(
             ) {
                 OutlinedButton(
                     onClick = {
+                        focusManager.clearFocus()
                         val newIndex = viewModel.addEmptyDraftMedicine()
-                        expandedMap[newIndex] = true
-                        scope.launch {
-                            listState.animateScrollToItem(newIndex + 2)
+                        val addedMed = viewModel.draftPrescription.value.medicines.getOrNull(newIndex)
+                        if (addedMed != null) {
+                            expandedMedicineDraftId = addedMed.draftId
+                            lastAutoSelectedDraftId = addedMed.draftId
+                        }
+                        if (isEditMode || newIndex > 0) {
+                            scope.launch {
+                                listState.animateScrollToItem(newIndex + 2)
+                            }
                         }
                     },
                     enabled = !isSaving,
@@ -791,13 +968,12 @@ fun AddPrescriptionListScreen(
                                 hasSlotError ||
                                 hasDurationError ||
                                 hasIntervalError
-                            if (hasAnyMedError) {
-                                expandedMap[idx] = true
+                            if (hasAnyMedError && firstInvalidMedIndex == null) {
+                                firstInvalidMedIndex = idx
+                                expandedMedicineDraftId = med.draftId
+                                lastAutoSelectedDraftId = med.draftId
                                 if (hasSlotError) {
                                     viewModel.expandFirstInvalidSlotAt(idx)
-                                }
-                                if (firstInvalidMedIndex == null) {
-                                    firstInvalidMedIndex = idx
                                 }
                             }
                         }

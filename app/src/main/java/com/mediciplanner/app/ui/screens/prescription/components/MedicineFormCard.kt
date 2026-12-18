@@ -182,10 +182,6 @@ fun MedicineFormCard(
         }
     }
 
-    val cardTitle = stringResource(
-        R.string.card2_medicine_default_name,
-        toBengaliDigits((index + 1).toString())
-    )
     val fieldShape = RoundedCornerShape(16.dp)
     val availableStrengthUnits = UnitHelper.getStrengthUnitsForType(medicine.type)
     val availableDoseUnits = UnitHelper.getDoseUnitsForType(medicine.type)
@@ -227,117 +223,13 @@ fun MedicineFormCard(
         Column(
             modifier = Modifier.fillMaxWidth()
         ) {
-            // Header: "ওষুধ [index]" + Expand/Collapse Icon + Delete (X) Icon
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 56.dp)
-                    .clickable(onClick = onToggleExpand)
-                    .padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 8.dp)
-                    .testTag("medicine_form_card_header_$index"),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .background(
-                            color = MediciTheme.colors.primaryContainer,
-                            shape = CircleShape
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Medication,
-                        contentDescription = null,
-                        tint = MediciTheme.colors.primary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = cardTitle,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MediciTheme.colors.textPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.testTag("medicine_form_card_title_$index")
-                        )
-                        if (!isExpanded && medicine.isAsNeeded) {
-                            Box(
-                                modifier = Modifier
-                                    .background(
-                                        color = MediciTheme.colors.primaryContainer,
-                                        shape = RoundedCornerShape(20.dp)
-                                    )
-                                    .border(
-                                        width = 1.dp,
-                                        color = MediciTheme.colors.primary.copy(alpha = 0.25f),
-                                        shape = RoundedCornerShape(20.dp)
-                                    )
-                                    .padding(horizontal = 8.dp, vertical = 2.dp)
-                                    .semantics(mergeDescendants = true) {}
-                                    .testTag("medicine_form_card_as_needed_badge_$index")
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.as_needed_badge),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MediciTheme.colors.primary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
-                    if (medicine.name.isNotBlank()) {
-                        Text(
-                            text = medicine.name,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MediciTheme.colors.textSecondary,
-                            modifier = Modifier.testTag("medicine_form_card_subtitle_$index")
-                        )
-                    }
-                }
-
-                IconButton(
-                    onClick = onToggleExpand,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .testTag("medicine_form_card_toggle_$index")
-                ) {
-                    Icon(
-                        imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                        contentDescription = stringResource(
-                            if (isExpanded) R.string.medicine_card_collapse_desc
-                            else R.string.medicine_card_expand_desc
-                        ),
-                        tint = MediciTheme.colors.primary
-                    )
-                }
-
-                IconButton(
-                    onClick = onDelete,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .testTag("medicine_form_card_delete_$index")
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = stringResource(R.string.card2_delete_medicine_desc),
-                        tint = MediciTheme.colors.warning
-                    )
-                }
-            }
+            MedicineFormCardHeader(
+                index = index,
+                medicine = medicine,
+                isExpanded = isExpanded,
+                onToggleExpand = onToggleExpand,
+                onDelete = onDelete
+            )
 
             // Expanded Content with all required medicine input fields
             AnimatedVisibility(
@@ -1768,6 +1660,133 @@ fun MedicineFormCard(
                 showCustomIntervalDialog = false
             }
         )
+    }
+}
+
+@Composable
+fun MedicineFormCardHeader(
+    index: Int,
+    medicine: DraftMedicine,
+    isExpanded: Boolean,
+    onToggleExpand: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+    tagPrefix: String = "medicine_form_card"
+) {
+    val cardTitle = stringResource(
+        R.string.card2_medicine_default_name,
+        toBengaliDigits((index + 1).toString())
+    )
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clickable(onClick = onToggleExpand)
+            .padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 8.dp)
+            .testTag("${tagPrefix}_header_$index"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .background(
+                    color = MediciTheme.colors.primaryContainer,
+                    shape = CircleShape
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Default.Medication,
+                contentDescription = null,
+                tint = MediciTheme.colors.primary,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = cardTitle,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MediciTheme.colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("${tagPrefix}_title_$index")
+                )
+                if (!isExpanded && medicine.isAsNeeded) {
+                    Box(
+                        modifier = Modifier
+                            .background(
+                                color = MediciTheme.colors.primaryContainer,
+                                shape = RoundedCornerShape(20.dp)
+                            )
+                            .border(
+                                width = 1.dp,
+                                color = MediciTheme.colors.primary.copy(alpha = 0.25f),
+                                shape = RoundedCornerShape(20.dp)
+                            )
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                            .semantics(mergeDescendants = true) {}
+                            .testTag("${tagPrefix}_as_needed_badge_$index")
+                    ) {
+                        Text(
+                            text = stringResource(R.string.as_needed_badge),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MediciTheme.colors.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+            if (medicine.name.isNotBlank()) {
+                Text(
+                    text = medicine.name,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MediciTheme.colors.textSecondary,
+                    modifier = Modifier.testTag("${tagPrefix}_subtitle_$index")
+                )
+            }
+        }
+
+        IconButton(
+            onClick = onToggleExpand,
+            modifier = Modifier
+                .size(48.dp)
+                .testTag("${tagPrefix}_toggle_$index")
+        ) {
+            Icon(
+                imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                contentDescription = stringResource(
+                    if (isExpanded) R.string.medicine_card_collapse_desc
+                    else R.string.medicine_card_expand_desc
+                ),
+                tint = MediciTheme.colors.primary
+            )
+        }
+
+        IconButton(
+            onClick = onDelete,
+            modifier = Modifier
+                .size(48.dp)
+                .testTag("${tagPrefix}_delete_$index")
+        ) {
+            Icon(
+                imageVector = Icons.Default.Close,
+                contentDescription = stringResource(R.string.card2_delete_medicine_desc),
+                tint = MediciTheme.colors.warning
+            )
+        }
     }
 }
 

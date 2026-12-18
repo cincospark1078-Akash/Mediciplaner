@@ -29,6 +29,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,7 +69,8 @@ import kotlinx.coroutines.flow.flatMapLatest
 @OptIn(ExperimentalCoroutinesApi::class)
 @Composable
 fun PrescriptionListScreen(
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOverlayVisibilityChanged: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
@@ -88,6 +91,15 @@ fun PrescriptionListScreen(
 
     var showAddPrescriptionList by rememberSaveable { mutableStateOf(false) }
     var selectedPrescriptionForDetail by remember { mutableStateOf<PrescriptionWithMedicines?>(null) }
+
+    LaunchedEffect(showAddPrescriptionList) {
+        onOverlayVisibilityChanged(showAddPrescriptionList)
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            onOverlayVisibilityChanged(false)
+        }
+    }
 
     val prescriptionsWithMedicines by remember(app, repository) {
         app.activePatientRepository.activePatientId.flatMapLatest { patientId ->

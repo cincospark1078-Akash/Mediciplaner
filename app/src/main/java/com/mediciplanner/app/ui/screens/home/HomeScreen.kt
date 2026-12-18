@@ -58,6 +58,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mediciplanner.app.MediciApplication
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -100,7 +101,8 @@ fun HomeScreen(
     onNavigateToSettings: () -> Unit = {},
     onNavigateToProfile: () -> Unit = {},
     onNavigateToNotificationSettings: () -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOverlayVisibilityChanged: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
@@ -257,6 +259,16 @@ fun HomeScreen(
     var showNewPrescriptionList by rememberSaveable { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
     var expandedSlots by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
+
+    val isPrescriptionOverlayVisible = editingMedicineId != null || showNewPrescriptionList
+    LaunchedEffect(isPrescriptionOverlayVisible) {
+        onOverlayVisibilityChanged(isPrescriptionOverlayVisible)
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            onOverlayVisibilityChanged(false)
+        }
+    }
 
     // 1. BACKGROUND GRADIENT (Global): Very light blue/purple to off-white
     val backgroundGradient = Brush.verticalGradient(

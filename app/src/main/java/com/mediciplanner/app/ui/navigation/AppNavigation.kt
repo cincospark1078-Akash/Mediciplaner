@@ -4,7 +4,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -53,8 +57,15 @@ fun AppNavigation(
 ) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
+    var isPrescriptionOverlayVisible by rememberSaveable { mutableStateOf(false) }
 
-    val shouldShowBottomBar = currentRoute in listOf(
+    LaunchedEffect(currentRoute) {
+        if (currentRoute !in listOf(AppRoutes.HOME, AppRoutes.PRESCRIPTION)) {
+            isPrescriptionOverlayVisible = false
+        }
+    }
+
+    val shouldShowBottomBar = !isPrescriptionOverlayVisible && currentRoute in listOf(
         AppRoutes.HOME,
         AppRoutes.PRESCRIPTION,
         AppRoutes.TRACK,
@@ -218,6 +229,9 @@ fun AppNavigation(
                     },
                     onNavigateToNotificationSettings = {
                         navController.navigate(AppRoutes.NOTIFICATION_SETTINGS)
+                    },
+                    onOverlayVisibilityChanged = { visible ->
+                        isPrescriptionOverlayVisible = visible
                     }
                 )
             }
@@ -241,7 +255,11 @@ fun AppNavigation(
             }
 
             composable(AppRoutes.PRESCRIPTION) {
-                com.mediciplanner.app.ui.screens.prescription.PrescriptionListScreen()
+                com.mediciplanner.app.ui.screens.prescription.PrescriptionListScreen(
+                    onOverlayVisibilityChanged = { visible ->
+                        isPrescriptionOverlayVisible = visible
+                    }
+                )
             }
 
             composable(AppRoutes.TRACK) {
