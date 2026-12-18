@@ -80,6 +80,7 @@ import com.mediciplanner.app.ui.screens.prescription.getFoodRuleResId
 import com.mediciplanner.app.ui.screens.prescription.getMedicineTypeResId
 import com.mediciplanner.app.ui.screens.prescription.getSlotMedicinesHeaderResId
 import com.mediciplanner.app.ui.screens.prescription.getSlotSwitchedMessageResId
+import com.mediciplanner.app.ui.screens.prescription.resolveDisplayDoseUnit
 import java.io.File
 import java.time.LocalTime
 import kotlin.math.ceil
@@ -483,7 +484,7 @@ private fun MedicineDetailPageContent(
                         val slotEmoji = stringResource(getDoseSlotEmojiResId(sched.slot))
                         val amountStr = DoseAmountHelper.formatDoseAmount(sched.doseAmount, useBengaliDigits = true)
                         val timeStr = toBengaliDigits(formatTime(sched.time, is24Hour))
-                        val unitStr = if (sched.doseUnit.isNotBlank()) sched.doseUnit else stringResource(R.string.unit_ti)
+                        val unitStr = resolveDisplayDoseUnit(sched.doseUnit, medicine.type)
                         val slotFoodRule = sched.foodRuleOverride ?: sched.foodRule
                         val foodRuleStr = stringResource(getFoodRuleResId(slotFoodRule))
                         val rowText = stringResource(

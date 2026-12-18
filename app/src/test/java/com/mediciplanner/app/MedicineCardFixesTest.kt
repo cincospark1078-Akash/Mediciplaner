@@ -22,6 +22,8 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.mediciplanner.app.core.theme.MediciTheme
 import com.mediciplanner.app.core.theme.WarningAmber
+import com.mediciplanner.app.core.util.DoseAmountHelper
+import com.mediciplanner.app.core.util.formatTime
 import com.mediciplanner.app.data.local.MediciDatabase
 import com.mediciplanner.app.data.local.entity.DoseScheduleEntity
 import com.mediciplanner.app.data.local.entity.DoseSlot
@@ -35,10 +37,12 @@ import com.mediciplanner.app.data.repository.ReminderRepository
 import com.mediciplanner.app.ui.screens.home.HomeViewModel
 import com.mediciplanner.app.ui.screens.home.components.MedicineCard
 import com.mediciplanner.app.ui.screens.home.components.MedicineDetailBottomSheet
+import com.mediciplanner.app.ui.screens.home.toBengaliDigits
 import com.mediciplanner.app.ui.screens.prescription.DraftMedicine
 import com.mediciplanner.app.ui.screens.prescription.DraftPrescription
 import com.mediciplanner.app.ui.screens.prescription.PrescriptionCarouselViewModel
 import com.mediciplanner.app.ui.screens.prescription.computeTotalMedicineQuantity
+import com.mediciplanner.app.ui.screens.prescription.getDoseSlotResId
 import com.mediciplanner.app.ui.screens.prescription.getFoodRuleResId
 import com.mediciplanner.app.ui.screens.prescription.components.Card4DurationNotes
 import com.mediciplanner.app.ui.screens.prescription.components.MedicineFormCard
@@ -490,5 +494,203 @@ class MedicineCardFixesTest {
         val totalNeeded = computeTotalMedicineQuantity(info.medicine, info.allSchedules)?.first
         assertEquals(14.0, totalNeeded!!, 1e-6)
         assertTrue(info.medicine.stockCount.toDouble() < totalNeeded)
+    }
+
+    @Test
+    fun displayDoseUnit_syrupWithBlankUnit_showsMlLabel() {
+        val med = MedicineEntity(
+            id = "med-syrup-blank-unit",
+            prescriptionId = "pres-unit-1",
+            name = "নাপা সিরাপ",
+            type = MedicineType.SYRUP,
+            durationDays = 5,
+            foodRule = FoodRule.AFTER,
+            createdAt = "2026-12-08T08:00:00"
+        )
+        val sched = DoseScheduleEntity(
+            id = "sched-syrup-blank",
+            medicineId = med.id,
+            slot = DoseSlot.MORNING,
+            time = "08:00",
+            doseAmount = 5.0,
+            doseUnit = "",
+            foodRule = FoodRule.AFTER
+        )
+
+        composeTestRule.setContent {
+            MediciTheme {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    MedicineCard(
+                        medicine = med,
+                        schedule = sched,
+                        isTaken = false,
+                        slotName = "MORNING",
+                        isSlotActive = true
+                    )
+                    MedicineDetailBottomSheet(
+                        medicine = med,
+                        schedules = listOf(sched),
+                        isReadOnly = true,
+                        onDismiss = {}
+                    )
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.mainClock.advanceTimeBy(500)
+        composeTestRule.waitForIdle()
+
+        val expectedUnit = context.getString(R.string.unit_ml)
+        val expectedAmt = DoseAmountHelper.formatDoseAmount(sched.doseAmount, useBengaliDigits = true)
+        composeTestRule
+            .onNodeWithTag("medicine_card_dose_chip_${med.id}", useUnmergedTree = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextEquals("$expectedAmt $expectedUnit")
+
+        val expectedDetailRow = context.getString(
+            R.string.medicine_detail_time_slot,
+            context.getString(getDoseSlotResId(sched.slot)),
+            toBengaliDigits(formatTime(sched.time, false)),
+            expectedAmt,
+            expectedUnit,
+            context.getString(getFoodRuleResId(sched.foodRule))
+        ).removePrefix("• ").trim()
+        composeTestRule
+            .onNodeWithText(expectedDetailRow)
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun displayDoseUnit_tabletWithTi_showsTiLabel() {
+        val med = MedicineEntity(
+            id = "med-tablet-ti-unit",
+            prescriptionId = "pres-unit-2",
+            name = "নাপা",
+            type = MedicineType.TABLET,
+            durationDays = 5,
+            foodRule = FoodRule.AFTER,
+            createdAt = "2026-12-08T08:00:00"
+        )
+        val sched = DoseScheduleEntity(
+            id = "sched-tablet-ti",
+            medicineId = med.id,
+            slot = DoseSlot.MORNING,
+            time = "08:00",
+            doseAmount = 1.0,
+            doseUnit = context.getString(R.string.unit_ti),
+            foodRule = FoodRule.AFTER
+        )
+
+        composeTestRule.setContent {
+            MediciTheme {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    MedicineCard(
+                        medicine = med,
+                        schedule = sched,
+                        isTaken = false,
+                        slotName = "MORNING",
+                        isSlotActive = true
+                    )
+                    MedicineDetailBottomSheet(
+                        medicine = med,
+                        schedules = listOf(sched),
+                        isReadOnly = true,
+                        onDismiss = {}
+                    )
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.mainClock.advanceTimeBy(500)
+        composeTestRule.waitForIdle()
+
+        val expectedUnit = context.getString(R.string.unit_ti)
+        val expectedAmt = toBengaliDigits("1")
+        composeTestRule
+            .onNodeWithTag("medicine_card_dose_chip_${med.id}", useUnmergedTree = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextEquals("$expectedAmt $expectedUnit")
+
+        val expectedDetailRow = context.getString(
+            R.string.medicine_detail_time_slot,
+            context.getString(getDoseSlotResId(sched.slot)),
+            toBengaliDigits(formatTime(sched.time, false)),
+            expectedAmt,
+            expectedUnit,
+            context.getString(getFoodRuleResId(sched.foodRule))
+        ).removePrefix("• ").trim()
+        composeTestRule
+            .onNodeWithText(expectedDetailRow)
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun displayDoseUnit_dropsWithDrop_showsLocalizedDropLabel() {
+        val med = MedicineEntity(
+            id = "med-drops-drop-unit",
+            prescriptionId = "pres-unit-3",
+            name = "অ্যারিস্টোমক্স ড্রপ",
+            type = MedicineType.DROPS,
+            durationDays = 5,
+            foodRule = FoodRule.ANY,
+            createdAt = "2026-12-08T08:00:00"
+        )
+        val sched = DoseScheduleEntity(
+            id = "sched-drops-drop",
+            medicineId = med.id,
+            slot = DoseSlot.NIGHT,
+            time = "22:00",
+            doseAmount = 2.0,
+            doseUnit = context.getString(R.string.unit_drop),
+            foodRule = FoodRule.ANY
+        )
+
+        composeTestRule.setContent {
+            MediciTheme {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    MedicineCard(
+                        medicine = med,
+                        schedule = sched,
+                        isTaken = false,
+                        slotName = "NIGHT",
+                        isSlotActive = true
+                    )
+                    MedicineDetailBottomSheet(
+                        medicine = med,
+                        schedules = listOf(sched),
+                        isReadOnly = true,
+                        onDismiss = {}
+                    )
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.mainClock.advanceTimeBy(500)
+        composeTestRule.waitForIdle()
+
+        val expectedUnit = context.getString(R.string.unit_drop_bn)
+        val expectedAmt = DoseAmountHelper.formatDoseAmount(sched.doseAmount, useBengaliDigits = true)
+        composeTestRule
+            .onNodeWithTag("medicine_card_dose_chip_${med.id}", useUnmergedTree = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextEquals("$expectedAmt $expectedUnit")
+
+        val expectedDetailRow = context.getString(
+            R.string.medicine_detail_time_slot,
+            context.getString(getDoseSlotResId(sched.slot)),
+            toBengaliDigits(formatTime(sched.time, false)),
+            expectedAmt,
+            expectedUnit,
+            context.getString(getFoodRuleResId(sched.foodRule))
+        ).removePrefix("• ").trim()
+        composeTestRule
+            .onNodeWithText(expectedDetailRow)
+            .performScrollTo()
+            .assertIsDisplayed()
     }
 }

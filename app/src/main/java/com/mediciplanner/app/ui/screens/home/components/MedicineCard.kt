@@ -82,6 +82,7 @@ import com.mediciplanner.app.ui.screens.prescription.computeTotalMedicineQuantit
 import com.mediciplanner.app.ui.screens.prescription.getDoseSlotResId
 import com.mediciplanner.app.ui.screens.prescription.getFoodRuleResId
 import com.mediciplanner.app.ui.screens.prescription.getMedicineTypeResId
+import com.mediciplanner.app.ui.screens.prescription.resolveDisplayDoseUnit
 import kotlinx.coroutines.delay
 import java.time.LocalTime
 import kotlin.math.ceil
@@ -159,7 +160,7 @@ fun MedicineCard(
     val defaultUnitTi = stringResource(R.string.unit_ti)
     val doseAmountText = if (schedule != null) {
         val rawAmt = DoseAmountHelper.formatDoseAmount(schedule.doseAmount, useBengaliDigits = true)
-        val unitStr = if (schedule.doseUnit.isNotBlank()) schedule.doseUnit else defaultUnitTi
+        val unitStr = resolveDisplayDoseUnit(schedule.doseUnit, medicine.type)
         "$rawAmt $unitStr"
     } else {
         "${toBengaliDigits("1")} $defaultUnitTi"
