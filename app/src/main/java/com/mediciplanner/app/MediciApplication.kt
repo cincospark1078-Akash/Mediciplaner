@@ -2,6 +2,7 @@ package com.mediciplanner.app
 
 import android.app.Application
 import android.os.SystemClock
+import android.util.Log
 import com.mediciplanner.app.core.util.OcrHelper
 import com.mediciplanner.app.data.backup.BackupManager
 import com.mediciplanner.app.data.local.MediciDatabase
@@ -78,6 +79,7 @@ class MediciApplication : Application() {
         NotificationHelper.createNotificationChannel(this)
 
         schedulePostMigration22RescheduleIfNeeded()
+        scheduleBlankDoseUnitRepairIfNeeded()
         scheduleOngoingSafetyCheckIfNeeded()
     }
 
@@ -123,6 +125,27 @@ class MediciApplication : Application() {
                 if (MediciDatabase.shouldRescheduleAlarmsAfterV22Migration(this@MediciApplication)) {
                     BackupManager.rescheduleAlarmsAfterRestore(this@MediciApplication)
                     MediciDatabase.markV22AlarmRescheduleCompleted(this@MediciApplication)
+                }
+            }
+        }
+    }
+
+    internal fun scheduleBlankDoseUnitRepairIfNeeded() {
+        if (MediciDatabase.isBlankDoseUnitRepairDone(this)) {
+            return
+        }
+        val dbFileExists = getDatabasePath(MediciDatabase.DATABASE_NAME).exists() ||
+            getDatabasePath("medici_planner_db").exists()
+        if (!dbFileExists) return
+
+        appScope.launch {
+            runCatching {
+                database.openHelper.writableDatabase
+                prescriptionRepository.repairBlankDoseUnits()
+                MediciDatabase.markBlankDoseUnitRepairDone(this@MediciApplication)
+            }.onFailure { e ->
+                runCatching {
+                    Log.e("MediciApplication", "Failed to repair blank doseUnit rows", e)
                 }
             }
         }

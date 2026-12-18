@@ -6,6 +6,7 @@ import com.mediciplanner.app.data.local.entity.MedicineEntity
 import com.mediciplanner.app.data.local.entity.PrescriptionEntity
 import com.mediciplanner.app.data.local.relation.PrescriptionWithMedicines
 import com.mediciplanner.app.data.util.UnitValidator
+import com.mediciplanner.app.ui.screens.prescription.resolveScheduleDoseUnit
 import kotlinx.coroutines.flow.Flow
 
 class PrescriptionRepository(
@@ -155,6 +156,18 @@ class PrescriptionRepository(
 
     suspend fun getActiveOngoingMedicines(): List<MedicineEntity> {
         return prescriptionDao.getActiveOngoingMedicines()
+    }
+
+    suspend fun repairBlankDoseUnits(): Int {
+        val blankRows = prescriptionDao.getSchedulesWithBlankDoseUnit()
+        if (blankRows.isEmpty()) return 0
+
+        val updates = blankRows
+            .map { row -> row.scheduleId to resolveScheduleDoseUnit("", row.medicineType) }
+            .filter { (_, resolvedUnit) -> resolvedUnit.isNotBlank() }
+        if (updates.isEmpty()) return 0
+
+        return prescriptionDao.repairBlankDoseUnits(updates)
     }
 
     suspend fun decrementStockIfAvailable(medicineId: String, doseAmount: Double = 1.0): MedicineEntity? {

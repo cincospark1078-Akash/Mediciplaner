@@ -263,6 +263,9 @@ object BackupManager {
             // 7. Clean up temporary directory
             tempExtractDir.deleteRecursively()
 
+            // Reset one-time doseUnit repair flag so restored pre-sync backups get repaired on next launch
+            MediciDatabase.resetBlankDoseUnitRepairFlag(context)
+
             Result.success(Unit)
         } catch (e: Exception) {
             Log.e(TAG, "Error restoring backup", e)

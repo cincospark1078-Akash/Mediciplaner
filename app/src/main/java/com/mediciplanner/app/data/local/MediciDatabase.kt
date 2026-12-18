@@ -295,6 +295,7 @@ abstract class MediciDatabase : RoomDatabase() {
         private const val MIGRATION_PREFS = "medici_migrations"
         private const val KEY_PENDING_V22_ALARM_RESCHEDULE = "pending_v22_alarm_reschedule"
         private const val KEY_DONE_V22_ALARM_RESCHEDULE = "done_v22_alarm_reschedule"
+        private const val KEY_DONE_BLANK_DOSE_UNIT_REPAIR = "done_blank_dose_unit_repair"
 
         @Volatile
         internal var didRunMigration21To22: Boolean = false
@@ -319,6 +320,28 @@ abstract class MediciDatabase : RoomDatabase() {
                 .edit()
                 .putBoolean(KEY_PENDING_V22_ALARM_RESCHEDULE, false)
                 .putBoolean(KEY_DONE_V22_ALARM_RESCHEDULE, true)
+                .apply()
+        }
+
+        internal fun isBlankDoseUnitRepairDone(context: Context): Boolean {
+            return context.applicationContext
+                .getSharedPreferences(MIGRATION_PREFS, Context.MODE_PRIVATE)
+                .getBoolean(KEY_DONE_BLANK_DOSE_UNIT_REPAIR, false)
+        }
+
+        internal fun markBlankDoseUnitRepairDone(context: Context) {
+            context.applicationContext
+                .getSharedPreferences(MIGRATION_PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(KEY_DONE_BLANK_DOSE_UNIT_REPAIR, true)
+                .apply()
+        }
+
+        internal fun resetBlankDoseUnitRepairFlag(context: Context) {
+            context.applicationContext
+                .getSharedPreferences(MIGRATION_PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(KEY_DONE_BLANK_DOSE_UNIT_REPAIR, false)
                 .apply()
         }
 

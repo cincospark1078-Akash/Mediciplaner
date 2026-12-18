@@ -11,6 +11,7 @@ import com.mediciplanner.app.core.util.OngoingStockCalculator
 import com.mediciplanner.app.core.util.UnitHelper
 import com.mediciplanner.app.data.local.entity.DoseScheduleEntity
 import com.mediciplanner.app.data.local.entity.MedicineEntity
+import com.mediciplanner.app.data.local.entity.MedicineType
 import com.mediciplanner.app.data.local.entity.PrescriptionEntity
 import com.mediciplanner.app.data.local.relation.PrescriptionWithMedicines
 import kotlinx.coroutines.flow.Flow
@@ -78,6 +79,25 @@ interface PrescriptionDao {
 
     @Query("SELECT * FROM dose_schedules WHERE medicineId = :medicineId")
     suspend fun getDoseSchedulesByMedicineId(medicineId: String): List<DoseScheduleEntity>
+
+    @Query("""
+        SELECT ds.id AS scheduleId, m.type AS medicineType
+        FROM dose_schedules ds
+        INNER JOIN medicines m ON ds.medicineId = m.id
+        WHERE TRIM(ds.doseUnit) = ''
+    """)
+    suspend fun getSchedulesWithBlankDoseUnit(): List<BlankDoseUnitScheduleRow>
+
+    @Query("UPDATE dose_schedules SET doseUnit = :doseUnit WHERE id = :scheduleId")
+    suspend fun updateDoseScheduleUnitById(scheduleId: String, doseUnit: String)
+
+    @Transaction
+    suspend fun repairBlankDoseUnits(updates: List<Pair<String, String>>): Int {
+        for ((scheduleId, doseUnit) in updates) {
+            updateDoseScheduleUnitById(scheduleId, doseUnit)
+        }
+        return updates.size
+    }
 
     @Query("""
         SELECT m.* FROM medicines m
@@ -246,6 +266,11 @@ interface PrescriptionDao {
         const val LOW_STOCK_THRESHOLD = 5
     }
 }
+
+data class BlankDoseUnitScheduleRow(
+    val scheduleId: String,
+    val medicineType: MedicineType
+)
 
 data class StockDecrementResult(
     val medicine: MedicineEntity,
