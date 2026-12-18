@@ -96,6 +96,7 @@ import com.mediciplanner.app.ui.screens.patient.ActivePatientLabel
 import com.mediciplanner.app.ui.screens.prescription.getDoseSlotResId
 import com.mediciplanner.app.ui.screens.prescription.getFoodRuleResId
 import com.mediciplanner.app.ui.screens.prescription.getMedicineTypeResId
+import com.mediciplanner.app.ui.screens.prescription.resolveDisplayDoseUnit
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
@@ -1063,7 +1064,7 @@ private fun HistoryDoseCard(
                         doseItem.schedule.doseAmount,
                         useBengaliDigits = true
                     )
-                    val doseUnit = if (doseItem.schedule.doseUnit.isNotBlank()) doseItem.schedule.doseUnit else stringResource(R.string.unit_ti)
+                    val doseUnit = resolveDisplayDoseUnit(doseItem.schedule.doseUnit, doseItem.medicine.type)
 
                     Text(
                         text = "$timeStr · $amountStr $doseUnit",
@@ -1474,7 +1475,7 @@ private fun MissedItemRow(
                     item.schedule.doseAmount,
                     useBengaliDigits = true
                 )
-                val doseUnit = if (item.schedule.doseUnit.isNotBlank()) item.schedule.doseUnit else stringResource(R.string.unit_ti)
+                val doseUnit = resolveDisplayDoseUnit(item.schedule.doseUnit, item.medicine.type)
                 Text(
                     text = "$timeStr · $amountStr $doseUnit",
                     style = MaterialTheme.typography.bodySmall,
