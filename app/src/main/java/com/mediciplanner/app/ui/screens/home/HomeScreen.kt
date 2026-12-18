@@ -80,6 +80,7 @@ import com.mediciplanner.app.ui.screens.home.components.GreetingHeader
 import com.mediciplanner.app.ui.screens.prescription.AddPrescriptionListScreen
 import com.mediciplanner.app.ui.screens.prescription.PrescriptionCarouselViewModel
 import com.mediciplanner.app.ui.screens.prescription.PrescriptionCarouselViewModelFactory
+import com.mediciplanner.app.ui.screens.home.components.AsNeededMedicineCard
 import com.mediciplanner.app.ui.screens.home.components.MedicineCard
 import com.mediciplanner.app.ui.screens.home.components.NextReminderCard
 import com.mediciplanner.app.ui.screens.home.components.ProgressRing
@@ -512,6 +513,9 @@ fun HomeScreen(
                                         }
                                     }
                                 }
+                                if (uiState.asNeededMedicines.isNotEmpty()) {
+                                    AsNeededMedicinesSection(medicines = uiState.asNeededMedicines)
+                                }
                             }
                             else -> {
                                 // 2. Next Reminder Card (Shows Next Dose or Mint Success when all completed)
@@ -669,6 +673,9 @@ fun HomeScreen(
                                             }
                                         }
                                     }
+                                }
+                                if (uiState.asNeededMedicines.isNotEmpty()) {
+                                    AsNeededMedicinesSection(medicines = uiState.asNeededMedicines)
                                 }
                             }
                         }
@@ -887,6 +894,39 @@ fun HomeScreen(
                         initialRelation = currentEditingPatient.relation
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AsNeededMedicinesSection(
+    medicines: List<MedicineEntity>,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(bottom = MediciTheme.spacing.medium)
+            .testTag("home_as_needed_section"),
+        verticalArrangement = Arrangement.spacedBy(MediciTheme.spacing.small)
+    ) {
+        Text(
+            text = stringResource(R.string.home_as_needed_section_header),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = MediciTheme.colors.textPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.testTag("home_as_needed_section_header")
+        )
+
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            medicines.forEach { medicine ->
+                AsNeededMedicineCard(medicine = medicine)
             }
         }
     }

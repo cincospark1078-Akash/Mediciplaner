@@ -75,6 +75,7 @@ data class HomeUiState(
     val nextReminderSchedule: DoseScheduleEntity? = null,
     val todayMedicinesGrouped: Map<String, List<MedicineEntity>> = emptyMap(),
     val todayScheduleInfoList: List<MedicineScheduleInfo> = emptyList(),
+    val asNeededMedicines: List<MedicineEntity> = emptyList(),
     val progressTaken: Int = 0,
     val progressMissed: Int = 0,
     val progressTotal: Int = 0,
@@ -267,6 +268,8 @@ class HomeViewModel(
 
         // Filter active prescriptions & medicines strictly for TODAY using java.time.LocalDate
         val activeMedicinesWithSchedules = mutableListOf<Triple<MedicineEntity, List<DoseScheduleEntity>, Long?>>()
+        val asNeededMedicinesList = mutableListOf<MedicineEntity>()
+        val seenAsNeededMedicineIds = mutableSetOf<String>()
 
         for (presWithMeds in prescriptionsWithMeds) {
             val presPatientId = presWithMeds.prescription.patientId
@@ -275,6 +278,13 @@ class HomeViewModel(
 
             for (medWithScheds in presWithMeds.medicines) {
                 val med = medWithScheds.medicine
+                if (med.isAsNeeded) {
+                    if (!prescriptionDate.isAfter(today) && seenAsNeededMedicineIds.add(med.id)) {
+                        asNeededMedicinesList.add(med)
+                    }
+                    continue
+                }
+
                 val duration = med.durationDays
 
                 // Check if active for TODAY respecting intervalDays
@@ -447,6 +457,7 @@ class HomeViewModel(
             nextReminderSchedule = nextScheduleInfo?.schedule,
             todayMedicinesGrouped = sortedGroupedMap,
             todayScheduleInfoList = scheduleInfoList,
+            asNeededMedicines = asNeededMedicinesList,
             progressTaken = takenCount,
             progressMissed = missedCount,
             progressTotal = evaluatedTotal,
