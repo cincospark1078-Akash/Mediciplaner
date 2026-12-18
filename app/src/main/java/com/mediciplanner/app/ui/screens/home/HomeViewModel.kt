@@ -39,6 +39,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 data class HomeToastMessage(
@@ -274,12 +275,16 @@ class HomeViewModel(
         for (presWithMeds in prescriptionsWithMeds) {
             val presPatientId = presWithMeds.prescription.patientId
             val dateStr = presWithMeds.prescription.date.ifBlank { presWithMeds.prescription.createdAt }
+            // Intentional fallback: a medicine must never be hidden because a date failed to parse.
             val prescriptionDate = parsePrescriptionDateToLocalDate(dateStr) ?: today
 
             for (medWithScheds in presWithMeds.medicines) {
                 val med = medWithScheds.medicine
                 if (med.isAsNeeded) {
-                    if (!prescriptionDate.isAfter(today) && seenAsNeededMedicineIds.add(med.id)) {
+                    if (!prescriptionDate.isAfter(today) &&
+                        ChronoUnit.DAYS.between(prescriptionDate, today) <= AS_NEEDED_HOME_WINDOW_DAYS &&
+                        seenAsNeededMedicineIds.add(med.id)
+                    ) {
                         asNeededMedicinesList.add(med)
                     }
                     continue
@@ -661,6 +666,10 @@ class HomeViewModel(
         pending?.reminder?.id?.let { reminderId ->
             markAsTaken(reminderId)
         }
+    }
+
+    companion object {
+        const val AS_NEEDED_HOME_WINDOW_DAYS = 90L
     }
 }
 

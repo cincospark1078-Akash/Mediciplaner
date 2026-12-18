@@ -456,4 +456,124 @@ class AsNeededHomeSectionTest {
         composeTestRule.onNodeWithText(context.getString(R.string.medicine_menu_delete)).assertDoesNotExist()
         composeTestRule.onNodeWithText(context.getString(R.string.action_mark_taken)).assertDoesNotExist()
     }
+
+    @Test
+    fun prnMedicine89DaysAgo_appearsInAsNeededMedicines() = runBlocking {
+        val patientId = inMemoryDb.patientDao().insertPatient(
+            PatientEntity(name = "নিজে", relation = "নিজে", createdAt = 1000L)
+        )
+        activePatientRepository.setActivePatient(patientId)
+
+        val date89DaysAgo = LocalDate.now().minusDays(89).format(DateTimeFormatter.ISO_LOCAL_DATE)
+        val pres = PrescriptionEntity(
+            id = "pres-prn-89",
+            date = date89DaysAgo,
+            createdAt = "${date89DaysAgo}T08:00:00",
+            patientId = patientId
+        )
+        val prnMed = MedicineEntity(
+            id = "med-prn-89",
+            prescriptionId = pres.id,
+            name = "নাপা এক্সট্রা",
+            type = MedicineType.TABLET,
+            durationDays = null,
+            foodRule = FoodRule.AFTER,
+            createdAt = "${date89DaysAgo}T08:00:00",
+            isAsNeeded = true
+        )
+        prescriptionRepository.saveFullPrescription(pres, listOf(prnMed), emptyList())
+
+        val vm = createHomeViewModel()
+        val collector = launch { vm.uiState.collect {} }
+        try {
+            val state = vm.uiState.first { it.hasPrescriptions }
+            assertEquals(listOf("med-prn-89"), state.asNeededMedicines.map { it.id })
+        } finally {
+            collector.cancel()
+        }
+    }
+
+    @Test
+    fun prnMedicine90DaysAgo_appearsInAsNeededMedicinesBoundaryInclusive() = runBlocking {
+        val patientId = inMemoryDb.patientDao().insertPatient(
+            PatientEntity(name = "নিজে", relation = "নিজে", createdAt = 1000L)
+        )
+        activePatientRepository.setActivePatient(patientId)
+
+        val date90DaysAgo = LocalDate.now().minusDays(90).format(DateTimeFormatter.ISO_LOCAL_DATE)
+        val pres = PrescriptionEntity(
+            id = "pres-prn-90",
+            date = date90DaysAgo,
+            createdAt = "${date90DaysAgo}T08:00:00",
+            patientId = patientId
+        )
+        val prnMed = MedicineEntity(
+            id = "med-prn-90",
+            prescriptionId = pres.id,
+            name = "অ্যালজিট",
+            type = MedicineType.TABLET,
+            durationDays = null,
+            foodRule = FoodRule.AFTER,
+            createdAt = "${date90DaysAgo}T08:00:00",
+            isAsNeeded = true
+        )
+        prescriptionRepository.saveFullPrescription(pres, listOf(prnMed), emptyList())
+
+        val vm = createHomeViewModel()
+        val collector = launch { vm.uiState.collect {} }
+        try {
+            val state = vm.uiState.first { it.hasPrescriptions }
+            assertEquals(listOf("med-prn-90"), state.asNeededMedicines.map { it.id })
+        } finally {
+            collector.cancel()
+        }
+    }
+
+    @Test
+    fun prnMedicine91DaysAgo_hiddenFromHomeButRemainsInPrescriptionRepository() = runBlocking {
+        val patientId = inMemoryDb.patientDao().insertPatient(
+            PatientEntity(name = "নিজে", relation = "নিজে", createdAt = 1000L)
+        )
+        activePatientRepository.setActivePatient(patientId)
+
+        val date91DaysAgo = LocalDate.now().minusDays(91).format(DateTimeFormatter.ISO_LOCAL_DATE)
+        val pres = PrescriptionEntity(
+            id = "pres-prn-91",
+            date = date91DaysAgo,
+            createdAt = "${date91DaysAgo}T08:00:00",
+            patientId = patientId
+        )
+        val prnMed = MedicineEntity(
+            id = "med-prn-91",
+            prescriptionId = pres.id,
+            name = "অ্যান্টাসিড",
+            type = MedicineType.SYRUP,
+            durationDays = null,
+            foodRule = FoodRule.AFTER,
+            createdAt = "${date91DaysAgo}T08:00:00",
+            isAsNeeded = true
+        )
+        prescriptionRepository.saveFullPrescription(pres, listOf(prnMed), emptyList())
+
+        val vm = createHomeViewModel()
+        val collector = launch { vm.uiState.collect {} }
+        try {
+            val state = vm.uiState.first { it.hasPrescriptions }
+            assertTrue(state.asNeededMedicines.isEmpty())
+            assertFalse(state.asNeededMedicines.any { it.id == "med-prn-91" })
+        } finally {
+            collector.cancel()
+        }
+
+        val repoPrescriptions = prescriptionRepository.allPrescriptionsWithMedicines.first()
+        assertTrue(
+            repoPrescriptions.any { pwm ->
+                pwm.prescription.id == "pres-prn-91" &&
+                    pwm.medicines.any { it.medicine.id == "med-prn-91" && it.medicine.isAsNeeded }
+            }
+        )
+        val storedMed = prescriptionRepository.getPrescriptionWithMedicinesById("pres-prn-91")
+            ?.medicines?.firstOrNull { it.medicine.id == "med-prn-91" }
+        assertTrue(storedMed != null && storedMed.medicine.isAsNeeded)
+    }
 }
