@@ -244,7 +244,8 @@ fun AddPrescriptionListScreen(
                 val lazyIndex = target.medicineIndex + 2
                 val isItemVisible = listState.layoutInfo.visibleItemsInfo.any { it.index == lazyIndex }
                 if (!isItemVisible) {
-                    listState.scrollToItem(lazyIndex)
+                    listState.animateScrollToItem(lazyIndex)
+                    withFrameNanos { }
                 }
                 if (activeScreenJump?.first == token) {
                     activeScreenJump = null
@@ -654,7 +655,11 @@ fun AddPrescriptionListScreen(
             }
         }
 
-        if (showFormErrors && validationIssues.isNotEmpty()) {
+        AnimatedVisibility(
+            visible = showFormErrors && validationIssues.isNotEmpty(),
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut()
+        ) {
             ValidationErrorChecklistBanner(
                 groups = validationGroups,
                 issues = validationIssues,
@@ -972,6 +977,12 @@ fun AddPrescriptionListScreen(
                                 expandedMedicineDraftId = null
                             }
                             viewModel.removeDraftMedicineAt(index)
+                            if (activeCardJump?.first == medicine.draftId) {
+                                activeCardJump = null
+                            }
+                            if ((activeScreenJump?.second as? PrescriptionValidationTarget.MedicineField)?.draftId == medicine.draftId) {
+                                activeScreenJump = null
+                            }
                             val nextSel = viewModel.selectedMedicineIndex.value
                             lastAutoSelectedDraftId = nextSel?.let {
                                 viewModel.draftPrescription.value.medicines.getOrNull(it)?.draftId
@@ -1189,7 +1200,8 @@ fun AddPrescriptionListScreen(
                                         Toast.LENGTH_SHORT
                                     ).show()
                                 }
-                            }
+                            },
+                            mergeDraftMedicineState = false
                         )
                     },
                     enabled = !isSaving,
@@ -1240,7 +1252,7 @@ fun AddPrescriptionListScreen(
 
 private fun formatChecklistIssueMessage(issue: PrescriptionValidationIssue): String {
     val medTarget = issue.target as? PrescriptionValidationTarget.MedicineField
-    return if (medTarget?.field == MedicineErrorField.STRENGTH_UNIT && !issue.message.contains("মাত্রা")) {
+    return if (medTarget?.field == MedicineErrorField.STRENGTH_UNIT) {
         "মাত্রার একক: ${issue.message} (ওষুধের নামে যেমন 500 mg লিখুন)"
     } else {
         issue.message

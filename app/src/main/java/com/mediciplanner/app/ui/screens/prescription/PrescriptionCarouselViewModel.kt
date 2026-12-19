@@ -1862,7 +1862,8 @@ class PrescriptionCarouselViewModel(
     fun reviewAndSave(
         onSuccess: () -> Unit,
         onNoChanges: (() -> Unit)? = null,
-        onSuccessWithType: ((PrescriptionSaveType) -> Unit)? = null
+        onSuccessWithType: ((PrescriptionSaveType) -> Unit)? = null,
+        mergeDraftMedicineState: Boolean = true
     ): kotlinx.coroutines.Job {
         return viewModelScope.launch {
             _isSaving.value = true
@@ -1872,7 +1873,9 @@ class PrescriptionCarouselViewModel(
                 val currentMed = _draftMedicine.value
                 val selIdx = _selectedMedicineIndex.value
                 val currentList = _draftPrescription.value.medicines
-                val allMedicines = if (selIdx != null && selIdx in currentList.indices) {
+                val allMedicines = if (!mergeDraftMedicineState) {
+                    currentList
+                } else if (selIdx != null && selIdx in currentList.indices) {
                     val updated = currentList.toMutableList()
                     if (isCurrentMedicineComplete()) {
                         updated[selIdx] = currentMed
@@ -1895,79 +1898,85 @@ class PrescriptionCarouselViewModel(
                     return@launch
                 }
 
-                // If currently editing a medicine, ensure duration is valid (unless as-needed or ongoing)
-                val currentDuration = currentMed.durationDays.toIntOrNull()
-                if (!currentMed.isAsNeeded &&
-                    !currentMed.isOngoing &&
-                    currentMed.name.isNotBlank() &&
-                    (currentDuration == null || currentDuration < 1)
-                ) {
-                    val msg = "অনুগ্রহ করে ওষুধ সেবনের মেয়াদ (কত দিন) লিখুন"
-                    _durationError.value = msg
-                    _errorMessage.value = msg
-                    _saveError.value = msg
-                    _isSaving.value = false
-                    return@launch
-                }
-
-                if (!currentMed.isAsNeeded &&
-                    currentMed.name.isNotBlank() &&
-                    currentMed.schedules.isNotEmpty() &&
-                    currentMed.schedules.any { it.time.isBlank() }
-                ) {
-                    val msg = "অনুগ্রহ করে সময় নির্ধারণ করুন"
-                    _errorMessage.value = msg
-                    _saveError.value = msg
-                    _isSaving.value = false
-                    return@launch
-                }
-
-                if (!currentMed.isAsNeeded &&
-                    currentMed.name.isNotBlank() &&
-                    currentMed.schedules.isNotEmpty() &&
-                    currentMed.schedules.any { DoseAmountHelper.parseDoseAmount(it.doseAmount) == null }
-                ) {
-                    val msg = if (currentMed.schedules.any { it.doseAmount.isBlank() }) {
-                        "অনুগ্রহ করে ডোজের পরিমাণ লিখুন"
-                    } else {
-                        "সঠিক ডোজ পরিমাণ লিখুন (যেমন: 1, 0.5, 1/2)"
+                if (mergeDraftMedicineState) {
+                    // If currently editing a medicine, ensure duration is valid (unless as-needed or ongoing)
+                    val currentDuration = currentMed.durationDays.toIntOrNull()
+                    if (!currentMed.isAsNeeded &&
+                        !currentMed.isOngoing &&
+                        currentMed.name.isNotBlank() &&
+                        (currentDuration == null || currentDuration < 1)
+                    ) {
+                        val msg = "অনুগ্রহ করে ওষুধ সেবনের মেয়াদ (কত দিন) লিখুন"
+                        _durationError.value = msg
+                        _errorMessage.value = msg
+                        _saveError.value = msg
+                        _isSaving.value = false
+                        return@launch
                     }
-                    _errorMessage.value = msg
-                    _saveError.value = msg
-                    _isSaving.value = false
-                    return@launch
-                }
 
-                if (!currentMed.isAsNeeded &&
-                    currentMed.name.isNotBlank() &&
-                    currentMed.schedules.isNotEmpty() &&
-                    currentMed.schedules.any { resolveScheduleDoseUnit(it.doseUnit, currentMed.type).isBlank() }
-                ) {
-                    val msg = "অনুগ্রহ করে ডোজের একক সিলেক্ট করুন"
-                    _errorMessage.value = msg
-                    _saveError.value = msg
-                    _isSaving.value = false
-                    return@launch
-                }
+                    if (!currentMed.isAsNeeded &&
+                        currentMed.name.isNotBlank() &&
+                        currentMed.schedules.isNotEmpty() &&
+                        currentMed.schedules.any { it.time.isBlank() }
+                    ) {
+                        val msg = "অনুগ্রহ করে সময় নির্ধারণ করুন"
+                        _errorMessage.value = msg
+                        _saveError.value = msg
+                        _isSaving.value = false
+                        return@launch
+                    }
 
-                if (!currentMed.isAsNeeded &&
-                    currentMed.name.isNotBlank() &&
-                    currentMed.schedules.isNotEmpty() &&
-                    currentMed.schedules.any { it.foodRule == null }
-                ) {
-                    val msg = "খাবারের নিয়ম বাছুন"
-                    _errorMessage.value = msg
-                    _saveError.value = msg
-                    _isSaving.value = false
-                    return@launch
+                    if (!currentMed.isAsNeeded &&
+                        currentMed.name.isNotBlank() &&
+                        currentMed.schedules.isNotEmpty() &&
+                        currentMed.schedules.any { DoseAmountHelper.parseDoseAmount(it.doseAmount) == null }
+                    ) {
+                        val msg = if (currentMed.schedules.any { it.doseAmount.isBlank() }) {
+                            "অনুগ্রহ করে ডোজের পরিমাণ লিখুন"
+                        } else {
+                            "সঠিক ডোজ পরিমাণ লিখুন (যেমন: 1, 0.5, 1/2)"
+                        }
+                        _errorMessage.value = msg
+                        _saveError.value = msg
+                        _isSaving.value = false
+                        return@launch
+                    }
+
+                    if (!currentMed.isAsNeeded &&
+                        currentMed.name.isNotBlank() &&
+                        currentMed.schedules.isNotEmpty() &&
+                        currentMed.schedules.any { resolveScheduleDoseUnit(it.doseUnit, currentMed.type).isBlank() }
+                    ) {
+                        val msg = "অনুগ্রহ করে ডোজের একক সিলেক্ট করুন"
+                        _errorMessage.value = msg
+                        _saveError.value = msg
+                        _isSaving.value = false
+                        return@launch
+                    }
+
+                    if (!currentMed.isAsNeeded &&
+                        currentMed.name.isNotBlank() &&
+                        currentMed.schedules.isNotEmpty() &&
+                        currentMed.schedules.any { it.foodRule == null }
+                    ) {
+                        val msg = "খাবারের নিয়ম বাছুন"
+                        _errorMessage.value = msg
+                        _saveError.value = msg
+                        _isSaving.value = false
+                        return@launch
+                    }
                 }
 
                 if (allMedicines.isEmpty()) {
-                    val msg = when {
-                        currentMed.name.isBlank() -> "কমপক্ষে একটি ওষুধ যোগ করা আবশ্যক"
-                        (currentMed.isAsNeeded || currentMed.isOngoing) && currentMed.type == null -> "অনুগ্রহ করে ওষুধের ধরন সিলেক্ট করুন"
-                        currentMed.isOngoing && currentMed.schedules.isEmpty() -> "অনুগ্রহ করে সেবনের সময় সিলেক্ট করুন"
-                        else -> "অনুগ্রহ করে ওষুধ সেবনের মেয়াদ (কত দিন) লিখুন"
+                    val msg = if (!mergeDraftMedicineState) {
+                        "কমপক্ষে একটি ওষুধ যোগ করা আবশ্যক"
+                    } else {
+                        when {
+                            currentMed.name.isBlank() -> "কমপক্ষে একটি ওষুধ যোগ করা আবশ্যক"
+                            (currentMed.isAsNeeded || currentMed.isOngoing) && currentMed.type == null -> "অনুগ্রহ করে ওষুধের ধরন সিলেক্ট করুন"
+                            currentMed.isOngoing && currentMed.schedules.isEmpty() -> "অনুগ্রহ করে সেবনের সময় সিলেক্ট করুন"
+                            else -> "অনুগ্রহ করে ওষুধ সেবনের মেয়াদ (কত দিন) লিখুন"
+                        }
                     }
                     _errorMessage.value = msg
                     _saveError.value = msg

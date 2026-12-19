@@ -114,6 +114,7 @@ import com.mediciplanner.app.core.util.UnitHelper
 import com.mediciplanner.app.data.local.entity.DoseSlot
 import com.mediciplanner.app.data.local.entity.FoodRule
 import com.mediciplanner.app.data.local.entity.MedicineType
+import com.mediciplanner.app.data.util.UnitValidator
 import com.mediciplanner.app.ui.components.AccessibleTimeInputDialog
 import com.mediciplanner.app.ui.screens.home.toBengaliDigits
 import com.mediciplanner.app.ui.screens.prescription.DraftMedicine
@@ -232,6 +233,11 @@ fun MedicineFormCard(
         medicine.strength.isNotBlank() &&
         availableStrengthUnits.isNotEmpty() &&
         medicine.strengthUnit.isBlank()
+    val isStrengthUnitInvalid = showErrors &&
+        medicine.type != null &&
+        medicine.strengthUnit.isNotBlank() &&
+        !UnitValidator.isStrengthUnitValid(medicine.type, medicine.strengthUnit)
+    val hasStrengthUnitIssue = isStrengthUnitMissing || isStrengthUnitInvalid
     val isSlotsMissing = showErrors && !medicine.isAsNeeded && medicine.schedules.isEmpty()
     val parsedDuration = medicine.durationDays.toIntOrNull()
     val isDurationInvalid = showErrors && !medicine.isAsNeeded && !medicine.isOngoing && (parsedDuration == null || parsedDuration < 1)
@@ -352,14 +358,14 @@ fun MedicineFormCard(
                             Icon(
                                 imageVector = Icons.Default.Medication,
                                 contentDescription = stringResource(R.string.field_medicine_name),
-                                tint = if (isNameMissing) MediciTheme.colors.warning else MediciTheme.colors.primary
+                                tint = if (isNameMissing || hasStrengthUnitIssue) MediciTheme.colors.warning else MediciTheme.colors.primary
                             )
                         },
                         singleLine = false,
                         maxLines = 3,
-                        isError = isNameMissing,
+                        isError = isNameMissing || hasStrengthUnitIssue,
                         shape = fieldShape,
-                        colors = medicineOutlinedFieldColors(isError = isNameMissing),
+                        colors = medicineOutlinedFieldColors(isError = isNameMissing || hasStrengthUnitIssue),
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 56.dp, max = 120.dp)
@@ -376,6 +382,21 @@ fun MedicineFormCard(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.testTag("medicine_form_${index}_error_name")
+                        )
+                    }
+                    if (hasStrengthUnitIssue) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = if (isStrengthUnitMissing) {
+                                "একক নির্বাচন করুন"
+                            } else {
+                                "ওষুধের ধরন অনুযায়ী সঠিক মাত্রার একক নির্বাচন করুন"
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MediciTheme.colors.warning,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.testTag("medicine_form_${index}_error_strength_unit")
                         )
                     }
                     }

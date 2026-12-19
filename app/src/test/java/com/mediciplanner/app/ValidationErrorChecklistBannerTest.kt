@@ -1,6 +1,9 @@
 package com.mediciplanner.app
 
 import android.content.Context
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
@@ -24,6 +27,7 @@ import com.mediciplanner.app.ui.screens.prescription.MedicineErrorField
 import com.mediciplanner.app.ui.screens.prescription.PrescriptionCarouselViewModel
 import com.mediciplanner.app.ui.screens.prescription.PrescriptionValidationIssue
 import com.mediciplanner.app.ui.screens.prescription.PrescriptionValidationTarget
+import com.mediciplanner.app.ui.screens.prescription.validatePrescriptionDraft
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -289,9 +293,10 @@ class ValidationErrorChecklistBannerTest {
         composeTestRule.onNodeWithTag("validation_checklist_item_text_med_${med0DraftId}_strength_unit", useUnmergedTree = true)
             .assertIsDisplayed()
             .assertTextContains("মাত্রার একক:", substring = true)
+            .assertTextContains("(ওষুধের নামে যেমন 500 mg লিখুন)", substring = true)
         composeTestRule.onNodeWithTag("validation_checklist_item_text_med_${med1DraftId}_strength_unit", useUnmergedTree = true)
             .assertIsDisplayed()
-            .assertTextEquals("ওষুধের ধরন অনুযায়ী সঠিক মাত্রার একক নির্বাচন করুন")
+            .assertTextEquals("মাত্রার একক: ওষুধের ধরন অনুযায়ী সঠিক মাত্রার একক নির্বাচন করুন (ওষুধের নামে যেমন 500 mg লিখুন)")
 
         // Tap "পরবর্তী" twice -> cycles Med 0 STRENGTH_UNIT then Med 1 STRENGTH_UNIT
         composeTestRule.onNodeWithTag("validation_checklist_next_button").performClick()
@@ -499,5 +504,88 @@ class ValidationErrorChecklistBannerTest {
                 durationBounds.top >= pinnedHeaders.first().boundsInRoot.bottom - 1f
             )
         }
+    }
+
+    @Test
+    fun strengthUnitError_highlightsNameFieldShowsInlineError_andClearsWhenNameIncludesValidUnit() {
+        composeTestRule.setContent {
+            MediciTheme {
+                AddPrescriptionListScreen(
+                    viewModel = viewModel,
+                    onDismiss = {}
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+        navigateToEmptyMedicinesStep()
+
+        // Med 0: missing strengthUnit (strength="500", type=TABLET, strengthUnit="")
+        val idx0 = viewModel.addEmptyDraftMedicine()
+        viewModel.updateMedicineNameAt(idx0, "Napa")
+        viewModel.updateMedicineTypeAt(idx0, MedicineType.TABLET)
+        viewModel.updateStrengthAt(idx0, "500")
+        viewModel.toggleSlotAt(idx0, DoseSlot.MORNING)
+        viewModel.updateScheduleDoseAmountAt(idx0, DoseSlot.MORNING, "1")
+        viewModel.updateSlotFoodRuleAt(idx0, DoseSlot.MORNING, FoodRule.AFTER)
+        viewModel.updateDurationDaysAt(idx0, "5")
+
+        // Med 1: mismatched strengthUnit ("mg" on SYRUP)
+        val idx1 = viewModel.addEmptyDraftMedicine()
+        viewModel.updateMedicineNameAt(idx1, "Histacin")
+        viewModel.updateMedicineTypeAt(idx1, MedicineType.SYRUP)
+        viewModel.updateStrengthAt(idx1, "100")
+        viewModel.updateStrengthUnitAt(idx1, "mg")
+        viewModel.toggleSlotAt(idx1, DoseSlot.NIGHT)
+        viewModel.updateScheduleDoseAmountAt(idx1, DoseSlot.NIGHT, "5")
+        viewModel.updateSlotFoodRuleAt(idx1, DoseSlot.NIGHT, FoodRule.AFTER)
+        viewModel.updateDurationDaysAt(idx1, "5")
+        composeTestRule.waitForIdle()
+
+        // Trigger validation -> Med 0 (first invalid card) auto-expands
+        composeTestRule.onNodeWithTag("add_prescription_save_button").performClick()
+        composeTestRule.mainClock.advanceTimeBy(500L)
+        composeTestRule.waitForIdle()
+
+        // Missing STRENGTH_UNIT: name field has isError=true and separate error text is visible
+        composeTestRule.onNodeWithTag("medicine_form_0_name_input")
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Error))
+        composeTestRule.onNodeWithTag("medicine_form_0_error_strength_unit")
+            .assertIsDisplayed()
+            .assertTextEquals("একক নির্বাচন করুন")
+
+        // Switch to Med 1 (type mismatch STRENGTH_UNIT) via checklist jump
+        composeTestRule.onNodeWithTag("validation_checklist_toggle_button").performClick()
+        composeTestRule.waitForIdle()
+        val med1DraftId = viewModel.draftPrescription.value.medicines[1].draftId
+        composeTestRule.onNodeWithTag("validation_checklist_item_med_${med1DraftId}_strength_unit").performClick()
+        composeTestRule.mainClock.advanceTimeBy(500L)
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("medicine_form_1_name_input")
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Error))
+        composeTestRule.onNodeWithTag("medicine_form_1_error_strength_unit")
+            .assertIsDisplayed()
+            .assertTextEquals("ওষুধের ধরন অনুযায়ী সঠিক মাত্রার একক নির্বাচন করুন")
+
+        // Fixing the name's strength+unit text clears the STRENGTH_UNIT issue from validatePrescriptionDraft
+        viewModel.updateMedicineNameAt(idx1, "Histacin 100 mg/5mL")
+        composeTestRule.waitForIdle()
+        val issuesAfterMed1Fix = validatePrescriptionDraft(viewModel.draftPrescription.value)
+        assertTrue(
+            issuesAfterMed1Fix.none {
+                val target = it.target as? PrescriptionValidationTarget.MedicineField
+                target?.medicineIndex == idx1 && target.field == MedicineErrorField.STRENGTH_UNIT
+            }
+        )
+
+        viewModel.updateMedicineNameAt(idx0, "Napa 500 mg")
+        composeTestRule.waitForIdle()
+        val issuesAfterBothFix = validatePrescriptionDraft(viewModel.draftPrescription.value)
+        assertTrue(
+            issuesAfterBothFix.none {
+                val target = it.target as? PrescriptionValidationTarget.MedicineField
+                target?.field == MedicineErrorField.STRENGTH_UNIT
+            }
+        )
     }
 }
