@@ -31,7 +31,9 @@ import com.mediciplanner.app.data.repository.ActivePatientRepository
 import com.mediciplanner.app.data.repository.OngoingReminderRecalculator
 import com.mediciplanner.app.data.repository.PrescriptionRepository
 import com.mediciplanner.app.data.repository.ReminderRepository
+import com.mediciplanner.app.data.util.UnitValidator
 import com.mediciplanner.app.notification.ReminderScheduler
+import com.mediciplanner.app.ui.screens.home.toBengaliDigits
 import com.mediciplanner.app.ui.screens.prescription.components.parsePrescriptionDateToLocalDate
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -104,6 +106,223 @@ data class DraftPrescription(
     val prescriptionImagePaths: List<String> = emptyList(),
     val note: String = ""
 )
+
+enum class MedicineErrorField {
+    NAME,
+    TYPE,
+    STRENGTH_UNIT,
+    SLOTS,
+    SLOT_TIME,
+    SLOT_DOSE_AMOUNT,
+    SLOT_DOSE_UNIT,
+    SLOT_FOOD_RULE,
+    DURATION,
+    INTERVAL
+}
+
+enum class PrescriptionValidationGroupType {
+    BASE_INFO,
+    MEDICINE_CARD
+}
+
+sealed interface PrescriptionValidationTarget {
+    data object PrescriptionDate : PrescriptionValidationTarget
+    data object EmptyMedicines : PrescriptionValidationTarget
+    data class MedicineField(
+        val draftId: String,
+        val medicineIndex: Int,
+        val field: MedicineErrorField,
+        val slot: DoseSlot? = null
+    ) : PrescriptionValidationTarget
+}
+
+data class PrescriptionValidationIssue(
+    val id: String,
+    val groupType: PrescriptionValidationGroupType,
+    val groupKey: String,
+    val groupLabel: String,
+    val target: PrescriptionValidationTarget,
+    val message: String
+)
+
+data class PrescriptionValidationGroup(
+    val groupType: PrescriptionValidationGroupType,
+    val groupKey: String,
+    val groupLabel: String,
+    val medicineIndex: Int? = null,
+    val draftId: String? = null,
+    val issues: List<PrescriptionValidationIssue>
+)
+
+private fun doseSlotToBengaliLabel(slot: DoseSlot): String = when (slot) {
+    DoseSlot.MORNING -> "সকাল"
+    DoseSlot.NOON -> "দুপুর"
+    DoseSlot.NIGHT -> "রাত"
+    DoseSlot.CUSTOM -> "কাস্টম"
+}
+
+/**
+ * Pure validation helper returning all active blocking issues across base prescription info,
+ * empty medicine list, and every medicine card / schedule slot, ordered consistently.
+ */
+fun validatePrescriptionDraft(draft: DraftPrescription): List<PrescriptionValidationIssue> {
+    val issues = mutableListOf<PrescriptionValidationIssue>()
+    val baseGroupKey = "base_info"
+    val baseGroupLabel = "সাধারণ তথ্য"
+
+    if (draft.date.isNullOrBlank()) {
+        issues += PrescriptionValidationIssue(
+            id = "prescription_date",
+            groupType = PrescriptionValidationGroupType.BASE_INFO,
+            groupKey = baseGroupKey,
+            groupLabel = baseGroupLabel,
+            target = PrescriptionValidationTarget.PrescriptionDate,
+            message = "তারিখ সিলেক্ট করুন"
+        )
+    }
+
+    if (draft.medicines.isEmpty()) {
+        issues += PrescriptionValidationIssue(
+            id = "empty_medicines",
+            groupType = PrescriptionValidationGroupType.BASE_INFO,
+            groupKey = baseGroupKey,
+            groupLabel = baseGroupLabel,
+            target = PrescriptionValidationTarget.EmptyMedicines,
+            message = "কমপক্ষে একটি ওষুধ যোগ করা আবশ্যক"
+        )
+        return issues
+    }
+
+    draft.medicines.forEachIndexed { index, med ->
+        val cardNumberBn = toBengaliDigits((index + 1).toString())
+        val trimmedName = med.name.trim()
+        val groupKey = "medicine_${med.draftId}"
+        val groupLabel = if (trimmedName.isNotBlank()) {
+            "ওষুধ $cardNumberBn • $trimmedName"
+        } else {
+            "ওষুধ $cardNumberBn"
+        }
+
+        fun addMedIssue(
+            field: MedicineErrorField,
+            message: String,
+            slot: DoseSlot? = null
+        ) {
+            val slotSuffix = slot?.let { "_${it.name.lowercase()}" }.orEmpty()
+            issues += PrescriptionValidationIssue(
+                id = "med_${med.draftId}_${field.name.lowercase()}$slotSuffix",
+                groupType = PrescriptionValidationGroupType.MEDICINE_CARD,
+                groupKey = groupKey,
+                groupLabel = groupLabel,
+                target = PrescriptionValidationTarget.MedicineField(
+                    draftId = med.draftId,
+                    medicineIndex = index,
+                    field = field,
+                    slot = slot
+                ),
+                message = message
+            )
+        }
+
+        if (med.name.isBlank()) {
+            addMedIssue(MedicineErrorField.NAME, "ওষুধের নাম ও মাত্রা লিখুন")
+        }
+        if (med.type == null) {
+            addMedIssue(MedicineErrorField.TYPE, "ওষুধের ধরন নির্বাচন করুন")
+        }
+
+        val availableStrengthUnits = UnitHelper.getStrengthUnitsForType(med.type)
+        val isStrengthUnitMissing = med.strength.isNotBlank() &&
+            availableStrengthUnits.isNotEmpty() &&
+            med.strengthUnit.isBlank()
+        val isStrengthUnitInvalid = med.type != null &&
+            med.strengthUnit.isNotBlank() &&
+            !UnitValidator.isStrengthUnitValid(med.type, med.strengthUnit)
+
+        if (isStrengthUnitMissing) {
+            addMedIssue(MedicineErrorField.STRENGTH_UNIT, "একক নির্বাচন করুন")
+        } else if (isStrengthUnitInvalid) {
+            addMedIssue(MedicineErrorField.STRENGTH_UNIT, "ওষুধের ধরন অনুযায়ী সঠিক মাত্রার একক নির্বাচন করুন")
+        }
+
+        if (!med.isAsNeeded) {
+            if (med.schedules.isEmpty()) {
+                addMedIssue(MedicineErrorField.SLOTS, "সেবনের সময় সিলেক্ট করুন")
+            } else {
+                med.schedules.forEach { sched ->
+                    val slotBn = doseSlotToBengaliLabel(sched.slot)
+                    if (sched.time.isBlank()) {
+                        addMedIssue(
+                            field = MedicineErrorField.SLOT_TIME,
+                            message = "$slotBn: অনুগ্রহ করে সময় নির্ধারণ করুন",
+                            slot = sched.slot
+                        )
+                    }
+                    if (sched.doseAmount.isBlank()) {
+                        addMedIssue(
+                            field = MedicineErrorField.SLOT_DOSE_AMOUNT,
+                            message = "$slotBn: ডোজ পরিমাণ প্রদান করুন",
+                            slot = sched.slot
+                        )
+                    } else if (DoseAmountHelper.parseDoseAmount(sched.doseAmount) == null) {
+                        addMedIssue(
+                            field = MedicineErrorField.SLOT_DOSE_AMOUNT,
+                            message = "$slotBn: সঠিক ডোজ পরিমাণ লিখুন (যেমন: 1, 0.5, 1/2)",
+                            slot = sched.slot
+                        )
+                    }
+                    if (resolveScheduleDoseUnit(sched.doseUnit, med.type).isBlank()) {
+                        addMedIssue(
+                            field = MedicineErrorField.SLOT_DOSE_UNIT,
+                            message = "$slotBn: ডোজ একক নির্বাচন করুন",
+                            slot = sched.slot
+                        )
+                    }
+                    if (sched.foodRule == null) {
+                        addMedIssue(
+                            field = MedicineErrorField.SLOT_FOOD_RULE,
+                            message = "$slotBn: খাবারের নিয়ম বাছুন",
+                            slot = sched.slot
+                        )
+                    }
+                }
+            }
+
+            if (!med.isOngoing) {
+                val parsedDuration = med.durationDays.toIntOrNull()
+                if (parsedDuration == null || parsedDuration < 1) {
+                    addMedIssue(MedicineErrorField.DURATION, "মেয়াদ প্রদান করুন")
+                } else if (maxOf(1, med.intervalDays) > parsedDuration) {
+                    addMedIssue(MedicineErrorField.INTERVAL, "মেয়াদের চেয়ে বেশি বিরতি দেয়া যাবে না")
+                }
+            }
+        }
+    }
+
+    return issues
+}
+
+fun groupPrescriptionValidationIssues(
+    issues: List<PrescriptionValidationIssue>
+): List<PrescriptionValidationGroup> {
+    if (issues.isEmpty()) return emptyList()
+    return issues.groupBy { it.groupKey }.values.map { groupIssues ->
+        val first = groupIssues.first()
+        val firstMedTarget = first.target as? PrescriptionValidationTarget.MedicineField
+        PrescriptionValidationGroup(
+            groupType = first.groupType,
+            groupKey = first.groupKey,
+            groupLabel = first.groupLabel,
+            medicineIndex = firstMedTarget?.medicineIndex,
+            draftId = firstMedTarget?.draftId,
+            issues = groupIssues
+        )
+    }
+}
+
+fun validatePrescriptionDraftGrouped(draft: DraftPrescription): List<PrescriptionValidationGroup> {
+    return groupPrescriptionValidationIssues(validatePrescriptionDraft(draft))
+}
 
 fun computeTotalMedicineQuantity(
     duration: Int,
@@ -1480,6 +1699,20 @@ class PrescriptionCarouselViewModel(
                 current.copy(
                     schedules = current.schedules.mapIndexed { idx, sched ->
                         sched.copy(isExpanded = idx == firstInvalidIndex)
+                    }
+                )
+            }
+        }
+    }
+
+    fun expandSlotAt(index: Int, slot: DoseSlot) {
+        updateMedicineAt(index) { current ->
+            if (current.schedules.none { it.slot == slot }) {
+                current
+            } else {
+                current.copy(
+                    schedules = current.schedules.map { sched ->
+                        sched.copy(isExpanded = sched.slot == slot)
                     }
                 )
             }
