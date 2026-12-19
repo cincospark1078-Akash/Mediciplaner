@@ -1,8 +1,10 @@
 package com.mediciplanner.app
 
 import android.content.Context
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -474,19 +476,62 @@ class TrackFilterTest {
         }
         composeTestRule.waitForIdle()
 
-        // শুরুতে কোনো filter সক্রিয় নেই -> "সব মুছুন" নেই
+        // শুরুতে কোনো filter সক্রিয় নেই -> "সব মুছুন" নেই, ডুপ্লিকেট slot_filter_row নেই, ৩টি ড্রপডাউন একই সারিতে দেখাচ্ছে
+        composeTestRule.onNodeWithTag("slot_filter_row").assertDoesNotExist()
         composeTestRule.onNodeWithTag("track_clear_filters").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("track_dropdown_filter_bar").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("track_slot_filter_dropdown").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("track_type_filter_dropdown").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("track_food_rule_filter_dropdown").assertIsDisplayed()
 
-        // ধরন chip ("TABLET") ক্লিক -> শুধু নাপা দেখাবে, সেকলো লুকাবে, "সব মুছুন" দেখাবে
-        composeTestRule.onNodeWithTag("track_type_filter_row").performScrollTo()
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("track_type_filter_tablet").performScrollTo().performClick()
+        val slotBounds = composeTestRule.onNodeWithTag("track_slot_filter_dropdown").getUnclippedBoundsInRoot()
+        val typeBounds = composeTestRule.onNodeWithTag("track_type_filter_dropdown").getUnclippedBoundsInRoot()
+        val ruleBounds = composeTestRule.onNodeWithTag("track_food_rule_filter_dropdown").getUnclippedBoundsInRoot()
+        assertEquals(slotBounds.top, typeBounds.top)
+        assertEquals(slotBounds.top, ruleBounds.top)
+        assertEquals(slotBounds.bottom, typeBounds.bottom)
+        assertEquals(slotBounds.bottom, ruleBounds.bottom)
+        assertTrue(slotBounds.right <= typeBounds.left)
+        assertTrue(typeBounds.right <= ruleBounds.left)
+
+        // "সময়সূচী" ড্রপডাউন থেকে NIGHT সিলেক্ট -> শুধু সেকলো দেখাবে, তারপর "সব" দিয়ে রিসেট
+        composeTestRule.onNodeWithTag("track_slot_filter_dropdown").performScrollTo().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("track_slot_filter_option_night")
+        }
+        composeTestRule.onNodeWithTag("track_slot_filter_option_night").performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            !composeTestRule.hasNodeWithTag("history_dose_$napaSchedId") &&
+                composeTestRule.hasNodeWithTag("history_dose_$secloSchedId") &&
+                composeTestRule.hasNodeWithTag("track_clear_filters")
+        }
+        composeTestRule.onNodeWithTag("track_slot_filter_dropdown")
+            .assertContentDescriptionEquals("সময়সূচী: রাত")
+        composeTestRule.onNodeWithTag("track_slot_filter_dropdown").performScrollTo().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("track_slot_filter_option_all")
+        }
+        composeTestRule.onNodeWithTag("track_slot_filter_option_all").performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("history_dose_$napaSchedId") &&
+                composeTestRule.hasNodeWithTag("history_dose_$secloSchedId") &&
+                !composeTestRule.hasNodeWithTag("track_clear_filters")
+        }
+
+        // "ধরন" ড্রপডাউন থেকে TABLET সিলেক্ট -> শুধু নাপা দেখাবে, সেকলো লুকাবে, "সব মুছুন" দেখাবে
+        composeTestRule.onNodeWithTag("track_type_filter_dropdown").performScrollTo().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("track_type_filter_option_tablet")
+        }
+        composeTestRule.onNodeWithTag("track_type_filter_option_tablet").performClick()
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
             !composeTestRule.hasNodeWithTag("history_dose_$secloSchedId") &&
                 composeTestRule.hasNodeWithTag("track_clear_filters")
         }
         composeTestRule.waitForIdle()
 
+        composeTestRule.onNodeWithTag("track_type_filter_dropdown")
+            .assertContentDescriptionEquals("ধরন: ট্যাবলেট")
         composeTestRule.onNodeWithTag("history_dose_$napaSchedId").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("history_dose_$secloSchedId").assertDoesNotExist()
         composeTestRule.onNodeWithTag("track_clear_filters").performScrollTo().assertIsDisplayed()
@@ -552,7 +597,14 @@ class TrackFilterTest {
         }
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithTag("track_food_rule_filter_row").performScrollTo()
+        val initialRuleBounds = composeTestRule.onNodeWithTag("track_food_rule_filter_dropdown")
+            .getUnclippedBoundsInRoot()
+
+        // "নিয়ম" ড্রপডাউন খুলে সব খাবারের নিয়ম অপশন যাচাই
+        composeTestRule.onNodeWithTag("track_food_rule_filter_dropdown").performScrollTo().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("track_food_rule_filter_option_all")
+        }
         composeTestRule.waitForIdle()
 
         FoodRule.entries.forEach { rule ->
@@ -563,23 +615,54 @@ class TrackFilterTest {
                 FoodRule.EMPTY -> "খালি পেটে"
                 FoodRule.ANY -> "খাবারের আগে বা পরে যেকোনো সময়"
             }
-            composeTestRule.onNodeWithTag("track_food_rule_filter_${rule.name.lowercase()}")
-                .performScrollTo()
+            composeTestRule.onNodeWithTag("track_food_rule_filter_option_${rule.name.lowercase()}")
                 .assertIsDisplayed()
                 .assertTextEquals(expectedLabel)
         }
 
-        composeTestRule.onNodeWithTag("track_food_rule_filter_any")
-            .performScrollTo()
-            .performClick()
+        composeTestRule.onNodeWithTag("track_food_rule_filter_option_any").performClick()
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
             !composeTestRule.hasNodeWithTag("history_dose_$afterSchedId") &&
                 composeTestRule.hasNodeWithTag("history_dose_$anySchedId")
         }
         composeTestRule.waitForIdle()
 
+        val selectedRuleBounds = composeTestRule.onNodeWithTag("track_food_rule_filter_dropdown")
+            .getUnclippedBoundsInRoot()
+        val initialWidth = initialRuleBounds.right - initialRuleBounds.left
+        val selectedWidth = selectedRuleBounds.right - selectedRuleBounds.left
+        val initialHeight = initialRuleBounds.bottom - initialRuleBounds.top
+        val selectedHeight = selectedRuleBounds.bottom - selectedRuleBounds.top
+        // Fixed height prevents vertical jump; width stays within [96.dp, 200.dp] auto-size bounds
+        assertEquals(
+            "Expected fixed height (initial=$initialHeight, selected=$selectedHeight)",
+            initialHeight,
+            selectedHeight
+        )
+        assertTrue(
+            "Expected initial width ($initialWidth) in 96.dp..200.dp",
+            initialWidth >= androidx.compose.ui.unit.Dp(96f) &&
+                initialWidth <= androidx.compose.ui.unit.Dp(200f)
+        )
+        assertTrue(
+            "Expected selected width ($selectedWidth) in 96.dp..200.dp and >= initial ($initialWidth)",
+            selectedWidth >= initialWidth &&
+                selectedWidth <= androidx.compose.ui.unit.Dp(200f)
+        )
+
         composeTestRule.onNodeWithTag("history_dose_$anySchedId").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("history_dose_$afterSchedId").assertDoesNotExist()
+
+        // "সব" অপশন দিয়ে খাবারের নিয়ম ফিল্টার ক্লিয়ার
+        composeTestRule.onNodeWithTag("track_food_rule_filter_dropdown").performScrollTo().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("track_food_rule_filter_option_all")
+        }
+        composeTestRule.onNodeWithTag("track_food_rule_filter_option_all").performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("history_dose_$afterSchedId") &&
+                composeTestRule.hasNodeWithTag("history_dose_$anySchedId")
+        }
     }
 
     private fun ComposeContentTestRule.hasNodeWithTag(tag: String): Boolean {

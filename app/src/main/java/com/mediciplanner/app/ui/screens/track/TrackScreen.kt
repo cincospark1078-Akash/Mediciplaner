@@ -1,13 +1,24 @@
 package com.mediciplanner.app.ui.screens.track
 
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,6 +31,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -27,10 +39,13 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Medication
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
@@ -42,16 +57,15 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -67,17 +81,26 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mediciplanner.app.MediciApplication
@@ -90,7 +113,6 @@ import com.mediciplanner.app.data.local.entity.MedicineType
 import com.mediciplanner.app.data.local.entity.ReminderStatus
 import com.mediciplanner.app.ui.components.EmptyStateIllustrationStyle
 import com.mediciplanner.app.ui.components.EmptyStateView
-import com.mediciplanner.app.ui.components.SlotFilterRow
 import com.mediciplanner.app.ui.screens.home.toBengaliDigits
 import com.mediciplanner.app.ui.screens.patient.ActivePatientLabel
 import com.mediciplanner.app.ui.screens.prescription.getDoseSlotResId
@@ -120,7 +142,8 @@ private fun getSlotEnum(slotName: String): DoseSlot {
 @Composable
 fun TrackScreen(
     modifier: Modifier = Modifier,
-    trackViewModelOverride: TrackViewModel? = null
+    trackViewModelOverride: TrackViewModel? = null,
+    onNavigateToPrescription: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
@@ -169,8 +192,13 @@ fun TrackScreen(
 
     var showMissedSheet by remember { mutableStateOf(false) }
     var pendingUndoDose by remember { mutableStateOf<TrackDoseItem?>(null) }
+    var activeFilterMenu by remember { mutableStateOf<TrackFilterMenu?>(null) }
     val isSelectedDateToday = selectedDate == uiState.todayDate
     val isFutureDate = uiState.isFutureDate
+
+    BackHandler(enabled = activeFilterMenu != null) {
+        activeFilterMenu = null
+    }
 
     LaunchedEffect(trackViewModel) {
         while (true) {
@@ -187,384 +215,442 @@ fun TrackScreen(
         )
     )
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(backgroundGradient)
-            .statusBarsPadding()
-            .padding(horizontal = MediciTheme.spacing.medium)
-            .verticalScroll(rememberScrollState())
-            .pointerInput(Unit) {
-                detectTapGestures(onTap = { focusManager.clearFocus() })
-            }
-            .testTag("track_screen"),
-        verticalArrangement = Arrangement.spacedBy(MediciTheme.spacing.medium)
-    ) {
-        // Screen Header
+    val horizontalPadding = MediciTheme.spacing.medium
+
+    val accentColor = if (MediciTheme.colors.isDark) {
+        MediciTheme.colors.primary
+    } else {
+        lerp(MediciTheme.colors.primary, MediciTheme.colors.textPrimary, 0.42f)
+    }
+
+    var lastActiveMenu by remember { mutableStateOf<TrackFilterMenu?>(null) }
+    if (activeFilterMenu != null) {
+        lastActiveMenu = activeFilterMenu
+    }
+
+    Box(modifier = modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(backgroundGradient)
+                .statusBarsPadding()
+                .pointerInput(Unit) {
+                    detectTapGestures(onTap = {
+                        focusManager.clearFocus()
+                        activeFilterMenu = null
+                    })
+                }
+                .testTag("track_screen")
+        ) {
+        // Pinned compact header + date strip
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = MediciTheme.spacing.medium),
-            verticalArrangement = Arrangement.spacedBy(MediciTheme.spacing.extraSmall)
+                .zIndex(1f)
+                .padding(horizontal = horizontalPadding)
+                .padding(top = 10.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(
-                text = stringResource(R.string.track_title),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = MediciTheme.colors.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = stringResource(R.string.track_subtitle),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MediciTheme.colors.textSecondary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            ActivePatientLabel()
-        }
-
-        // 1. TOP SECTION: HORIZONTAL DATE STRIP (Past 7 days + Today + Next 6 days)
-        DateStrip(
-            dates = uiState.dateStripDates,
-            selectedDate = selectedDate,
-            today = uiState.todayDate,
-            onSelectDate = { trackViewModel.selectDate(it) },
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        // 2. PROGRESS RING (Same formula as Home: taken, missed, scheduled)
-        if (uiState.totalDosesForDate > 0) {
-            com.mediciplanner.app.ui.screens.home.components.ProgressRing(
-                progressTaken = uiState.completedDosesForDate,
-                progressMissed = uiState.missedCount,
-                progressScheduled = uiState.totalDosesForDate,
-                onNavigateToTrack = { /* already on track */ }
-            )
-        }
-
-        // 3. MISSED DOSE SUMMARY CARD
-        MissedDoseSummaryCard(
-            missedCount = uiState.missedCount,
-            onClick = {
-                if (uiState.missedCount > 0) {
-                    showMissedSheet = true
-                }
-            },
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        // 4. TAKEN HISTORY LIST Header
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = stringResource(R.string.track_history_header),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MediciTheme.colors.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (uiState.totalDosesForDate > 0) {
-                Box(
-                    modifier = Modifier
-                        .background(
-                            color = MediciTheme.colors.primaryContainer.copy(alpha = 0.6f),
-                            shape = CircleShape
-                        )
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                ) {
-                    Text(
-                        text = "${toBengaliDigits(uiState.completedDosesForDate.toString())}/${toBengaliDigits(uiState.totalDosesForDate.toString())} ${stringResource(R.string.status_taken_label)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MediciTheme.colors.primary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.track_title),
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MediciTheme.colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = stringResource(R.string.track_subtitle),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MediciTheme.colors.textSecondary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                ActivePatientLabel()
             }
+
+            // 1. TOP SECTION: HORIZONTAL DATE STRIP (Past 7 days + Today + Next 6 days)
+            DateStrip(
+                dates = uiState.dateStripDates,
+                selectedDate = selectedDate,
+                today = uiState.todayDate,
+                onSelectDate = { trackViewModel.selectDate(it) },
+                modifier = Modifier.fillMaxWidth()
+            )
         }
 
-        // Slot Filter Row above the medicine history list
-        SlotFilterRow(
-            selectedSlot = uiState.selectedSlot,
-            onSlotSelected = { trackViewModel.selectSlot(it) },
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        // Independent multi-filters (Name search, MedicineType, FoodRule)
+        // Scrollable summary, filters, and history/empty region strictly clipped below pinned header
         Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(MediciTheme.spacing.small)
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .zIndex(0f)
+                .clipToBounds()
+                .verticalScroll(rememberScrollState())
+                .padding(top = 2.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            OutlinedTextField(
-                value = uiState.nameQuery,
-                onValueChange = { trackViewModel.updateNameQuery(it) },
-                singleLine = true,
-                maxLines = 1,
-                shape = RoundedCornerShape(20.dp),
-                placeholder = {
-                    Text(
-                        text = stringResource(R.string.track_name_filter_placeholder),
-                        color = MediciTheme.colors.textSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Default.Search,
-                        contentDescription = null,
-                        tint = MediciTheme.colors.textSecondary
-                    )
-                },
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = MediciTheme.colors.primary,
-                    unfocusedBorderColor = MediciTheme.colors.outline,
-                    focusedTextColor = MediciTheme.colors.textPrimary,
-                    unfocusedTextColor = MediciTheme.colors.textPrimary,
-                    cursorColor = MediciTheme.colors.primary,
-                    focusedContainerColor = MediciTheme.colors.card,
-                    unfocusedContainerColor = MediciTheme.colors.card
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .defaultMinSize(minHeight = 48.dp)
-                    .testTag("track_name_filter_input")
-            )
-
-            Text(
-                text = stringResource(R.string.track_filter_type_label),
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MediciTheme.colors.textSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            LazyRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("track_type_filter_row"),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                items(
-                    items = MedicineType.entries,
-                    key = { it.name }
-                ) { type ->
-                    val isSelected = type in uiState.selectedTypes
-                    FilterChip(
-                        selected = isSelected,
-                        onClick = { trackViewModel.toggleTypeFilter(type) },
-                        label = {
-                            Text(
-                                text = stringResource(getMedicineTypeResId(type)),
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        leadingIcon = if (isSelected) {
-                            {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(FilterChipDefaults.IconSize)
-                                )
-                            }
-                        } else {
-                            null
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MediciTheme.colors.primary,
-                            selectedLabelColor = MediciTheme.colors.onPrimary,
-                            selectedLeadingIconColor = MediciTheme.colors.onPrimary,
-                            containerColor = MediciTheme.colors.surface,
-                            labelColor = MediciTheme.colors.textPrimary
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(
-                            enabled = true,
-                            selected = isSelected,
-                            borderColor = MediciTheme.colors.outlineVariant,
-                            selectedBorderColor = MediciTheme.colors.primary
-                        ),
-                        shape = RoundedCornerShape(20.dp),
-                        modifier = Modifier
-                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                            .testTag("track_type_filter_${type.name.lowercase()}")
+            // 2. PROGRESS RING (Same formula as Home: taken, missed, scheduled)
+            if (uiState.totalDosesForDate > 0) {
+                Box(modifier = Modifier.padding(horizontal = horizontalPadding)) {
+                    com.mediciplanner.app.ui.screens.home.components.ProgressRing(
+                        progressTaken = uiState.completedDosesForDate,
+                        progressMissed = uiState.missedCount,
+                        progressScheduled = uiState.totalDosesForDate,
+                        onNavigateToTrack = { /* already on track */ }
                     )
                 }
             }
 
-            Text(
-                text = stringResource(R.string.track_filter_food_rule_label),
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MediciTheme.colors.textSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            LazyRow(
+            // 3. MISSED DOSE SUMMARY CARD
+            MissedDoseSummaryCard(
+                missedCount = uiState.missedCount,
+                onClick = {
+                    if (uiState.missedCount > 0) {
+                        showMissedSheet = true
+                    }
+                },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testTag("track_food_rule_filter_row"),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    .padding(horizontal = horizontalPadding)
+            )
+
+            // 4. TAKEN HISTORY LIST Header
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = horizontalPadding)
+                    .padding(top = 2.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                items(
-                    items = FoodRule.entries,
-                    key = { it.name }
-                ) { rule ->
-                    val isSelected = rule in uiState.selectedFoodRules
-                    FilterChip(
-                        selected = isSelected,
-                        onClick = { trackViewModel.toggleFoodRuleFilter(rule) },
-                        label = {
-                            Text(
-                                text = stringResource(getFoodRuleResId(rule)),
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        leadingIcon = if (isSelected) {
-                            {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(FilterChipDefaults.IconSize)
-                                )
-                            }
-                        } else {
-                            null
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MediciTheme.colors.primary,
-                            selectedLabelColor = MediciTheme.colors.onPrimary,
-                            selectedLeadingIconColor = MediciTheme.colors.onPrimary,
-                            containerColor = MediciTheme.colors.surface,
-                            labelColor = MediciTheme.colors.textPrimary
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(
-                            enabled = true,
-                            selected = isSelected,
-                            borderColor = MediciTheme.colors.outlineVariant,
-                            selectedBorderColor = MediciTheme.colors.primary
-                        ),
-                        shape = RoundedCornerShape(20.dp),
+                Text(
+                    text = stringResource(R.string.track_history_header),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MediciTheme.colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (uiState.totalDosesForDate > 0) {
+                    Box(
                         modifier = Modifier
-                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                            .testTag("track_food_rule_filter_${rule.name.lowercase()}")
-                    )
+                            .background(
+                                color = MediciTheme.colors.primaryContainer.copy(alpha = 0.6f),
+                                shape = CircleShape
+                            )
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = "${toBengaliDigits(uiState.completedDosesForDate.toString())}/${toBengaliDigits(uiState.totalDosesForDate.toString())} ${stringResource(R.string.status_taken_label)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (MediciTheme.colors.isDark) {
+                                MediciTheme.colors.primary
+                            } else {
+                                lerp(MediciTheme.colors.primary, MediciTheme.colors.textPrimary, 0.42f)
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
 
-            if (uiState.hasActiveFilters) {
-                OutlinedButton(
-                    onClick = { trackViewModel.clearAllFilters() },
-                    shape = RoundedCornerShape(20.dp),
-                    border = BorderStroke(1.dp, MediciTheme.colors.primary),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = MediciTheme.colors.primary
-                    ),
+            // Compact search field + full-bleed single-row 3-dropdown filter bar ("সময়সূচী", "ধরন", "নিয়ম")
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CompactSearchField(
+                    query = uiState.nameQuery,
+                    onQueryChange = { trackViewModel.updateNameQuery(it) },
+                    placeholder = stringResource(R.string.track_name_filter_placeholder),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .testTag("track_clear_filters")
-                ) {
-                    Text(
-                        text = stringResource(R.string.track_clear_filters),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-        }
+                        .padding(horizontal = horizontalPadding)
+                )
 
-        // History Content
-        if (uiState.isLoading) {
+                FilterDropdownBar(
+                    selectedSlot = uiState.selectedSlot,
+                    selectedTypes = uiState.selectedTypes,
+                    selectedFoodRules = uiState.selectedFoodRules,
+                    hasAnyActiveFilters = uiState.hasActiveFilters,
+                    activeMenu = activeFilterMenu,
+                    onActiveMenuChange = { activeFilterMenu = it },
+                    onSelectSlot = { trackViewModel.selectSlot(it) },
+                    onToggleType = { trackViewModel.toggleTypeFilter(it) },
+                    onClearTypes = {
+                        uiState.selectedTypes.toList().forEach { trackViewModel.toggleTypeFilter(it) }
+                    },
+                    onToggleFoodRule = { trackViewModel.toggleFoodRuleFilter(it) },
+                    onClearFoodRules = {
+                        uiState.selectedFoodRules.toList().forEach { trackViewModel.toggleFoodRuleFilter(it) }
+                    },
+                    onClearAllFilters = {
+                        activeFilterMenu = null
+                        trackViewModel.clearAllFilters()
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            // History / Empty Content
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(MediciTheme.spacing.large),
-                contentAlignment = Alignment.Center
+                    .padding(horizontal = horizontalPadding)
             ) {
-                CircularProgressIndicator(
-                    color = MediciTheme.colors.primary,
-                    strokeWidth = 3.dp
-                )
-            }
-        } else if (uiState.trackedDoses.isEmpty()) {
-            Box(modifier = Modifier.padding(top = MediciTheme.spacing.small, bottom = MediciTheme.spacing.large)) {
-                EmptyStateView(
-                    icon = Icons.Outlined.CheckCircle,
-                    title = stringResource(R.string.empty_track_title),
-                    subtitle = stringResource(R.string.empty_track_desc),
-                    illustrationStyle = EmptyStateIllustrationStyle.PLANT_WELLNESS,
-                    testTag = "track_empty_state"
-                )
-            }
-        } else if (uiState.filteredGroupedHistory.isEmpty()) {
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = MediciTheme.spacing.large),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MediciTheme.colors.card
-                ),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 24.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = stringResource(R.string.filter_slot_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MediciTheme.colors.textSecondary,
-                        textAlign = TextAlign.Center,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.testTag("track_filtered_empty_text")
-                    )
+                when {
+                    uiState.isLoading -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(MediciTheme.spacing.large),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(
+                                color = MediciTheme.colors.primary,
+                                strokeWidth = 3.dp
+                            )
+                        }
+                    }
+
+                    uiState.trackedDoses.isEmpty() -> {
+                        val emptyActionLabel: String?
+                        val emptyActionClick: (() -> Unit)?
+                        when {
+                            selectedDate != uiState.todayDate -> {
+                                emptyActionLabel = stringResource(R.string.track_empty_action_today)
+                                emptyActionClick = { trackViewModel.selectDate(uiState.todayDate) }
+                            }
+                            uiState.hasActiveFilters -> {
+                                emptyActionLabel = stringResource(R.string.track_clear_filters)
+                                emptyActionClick = { trackViewModel.clearAllFilters() }
+                            }
+                            onNavigateToPrescription != null -> {
+                                emptyActionLabel = stringResource(R.string.track_empty_action_add_prescription)
+                                emptyActionClick = onNavigateToPrescription
+                            }
+                            else -> {
+                                emptyActionLabel = null
+                                emptyActionClick = null
+                            }
+                        }
+
+                        EmptyStateView(
+                            icon = Icons.Outlined.CheckCircle,
+                            title = stringResource(R.string.empty_track_title),
+                            subtitle = stringResource(R.string.empty_track_desc),
+                            illustrationStyle = EmptyStateIllustrationStyle.PLANT_WELLNESS,
+                            actionLabel = emptyActionLabel,
+                            onActionClick = emptyActionClick,
+                            testTag = "track_empty_state",
+                            modifier = Modifier.padding(top = 2.dp, bottom = 8.dp)
+                        )
+                    }
+
+                    uiState.filteredGroupedHistory.isEmpty() -> {
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 8.dp),
+                            shape = RoundedCornerShape(20.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MediciTheme.colors.card
+                            ),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 20.dp, vertical = 20.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.filter_slot_empty),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MediciTheme.colors.textPrimary,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.testTag("track_filtered_empty_text")
+                                )
+                                Text(
+                                    text = stringResource(R.string.track_filtered_empty_desc),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MediciTheme.colors.textSecondary,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (uiState.hasActiveFilters) {
+                                    TextButton(
+                                        onClick = { trackViewModel.clearAllFilters() },
+                                        modifier = Modifier
+                                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                            .testTag("track_filtered_empty_clear_button")
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.track_clear_filters),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (MediciTheme.colors.isDark) {
+                                                MediciTheme.colors.primary
+                                            } else {
+                                                lerp(MediciTheme.colors.primary, MediciTheme.colors.textPrimary, 0.42f)
+                                            },
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    else -> {
+                        // Grouped History by Schedule Slot
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            uiState.filteredGroupedHistory.forEach { (slot, dosesInSlot) ->
+                                SlotGroupSection(
+                                    slot = slot,
+                                    doses = dosesInSlot,
+                                    is24Hour = uiState.is24Hour,
+                                    canUndo = isSelectedDateToday,
+                                    isFutureDate = isFutureDate,
+                                    onMarkTaken = { trackViewModel.markAsTaken(it) },
+                                    onUndoTaken = { pendingUndoDose = it }
+                                )
+                            }
+                        }
+                    }
                 }
             }
-        } else {
-            // Grouped History by Schedule Slot
-            Column(
+
+            // Modest trailing margin; Scaffold innerPadding already clears the bottom nav bar and insets
+            Spacer(modifier = Modifier.height(MediciTheme.spacing.large))
+        }
+        }
+
+        // In-window floating filter picker avoids native PopupWindow/BLASTBufferQueue teardown logs
+        // and keeps all options fully visible regardless of trigger scroll position.
+        AnimatedVisibility(
+            visible = activeFilterMenu != null,
+            enter = fadeIn(animationSpec = tween(150)),
+            exit = fadeOut(animationSpec = tween(120)),
+            modifier = Modifier
+                .fillMaxSize()
+                .zIndex(10f)
+        ) {
+            val allLabel = stringResource(R.string.filter_slot_all)
+            val displayedMenu = activeFilterMenu ?: lastActiveMenu
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = MediciTheme.spacing.large),
-                verticalArrangement = Arrangement.spacedBy(MediciTheme.spacing.medium)
-            ) {
-                uiState.filteredGroupedHistory.forEach { (slot, dosesInSlot) ->
-                    SlotGroupSection(
-                        slot = slot,
-                        doses = dosesInSlot,
-                        is24Hour = uiState.is24Hour,
-                        canUndo = isSelectedDateToday,
-                        isFutureDate = isFutureDate,
-                        onMarkTaken = { trackViewModel.markAsTaken(it) },
-                        onUndoTaken = { pendingUndoDose = it }
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { activeFilterMenu = null }
                     )
+                    .padding(horizontal = 24.dp, vertical = 32.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                when (displayedMenu) {
+                    TrackFilterMenu.SLOT -> FilterMenuCard(
+                        title = stringResource(R.string.track_filter_schedule_label),
+                        allLabel = allLabel,
+                        isCleared = uiState.selectedSlot == null,
+                        options = DoseSlot.entries.map { slot ->
+                            FilterDropdownOption(
+                                value = slot,
+                                label = stringResource(getDoseSlotResId(slot)),
+                                testTag = "track_slot_filter_option_${slot.name.lowercase()}",
+                                isSelected = uiState.selectedSlot == slot
+                            )
+                        },
+                        onClear = {
+                            activeFilterMenu = null
+                            trackViewModel.selectSlot(null)
+                        },
+                        onOptionSelected = {
+                            activeFilterMenu = null
+                            trackViewModel.selectSlot(it)
+                        },
+                        onDismiss = { activeFilterMenu = null },
+                        allOptionTestTag = "track_slot_filter_option_all",
+                        menuTestTag = "track_slot_filter_menu",
+                        accentColor = accentColor
+                    )
+
+                    TrackFilterMenu.TYPE -> FilterMenuCard(
+                        title = stringResource(R.string.track_filter_type_label),
+                        allLabel = allLabel,
+                        isCleared = uiState.selectedTypes.isEmpty(),
+                        options = MedicineType.entries.map { type ->
+                            FilterDropdownOption(
+                                value = type,
+                                label = stringResource(getMedicineTypeResId(type)),
+                                testTag = "track_type_filter_option_${type.name.lowercase()}",
+                                isSelected = type in uiState.selectedTypes
+                            )
+                        },
+                        onClear = {
+                            activeFilterMenu = null
+                            uiState.selectedTypes.toList().forEach { trackViewModel.toggleTypeFilter(it) }
+                        },
+                        onOptionSelected = {
+                            activeFilterMenu = null
+                            trackViewModel.toggleTypeFilter(it)
+                        },
+                        onDismiss = { activeFilterMenu = null },
+                        allOptionTestTag = "track_type_filter_option_all",
+                        menuTestTag = "track_type_filter_menu",
+                        accentColor = accentColor
+                    )
+
+                    TrackFilterMenu.FOOD_RULE -> FilterMenuCard(
+                        title = stringResource(R.string.track_filter_rule_label),
+                        allLabel = allLabel,
+                        isCleared = uiState.selectedFoodRules.isEmpty(),
+                        options = FoodRule.entries.map { rule ->
+                            FilterDropdownOption(
+                                value = rule,
+                                label = stringResource(getFoodRuleResId(rule)),
+                                testTag = "track_food_rule_filter_option_${rule.name.lowercase()}",
+                                isSelected = rule in uiState.selectedFoodRules
+                            )
+                        },
+                        onClear = {
+                            activeFilterMenu = null
+                            uiState.selectedFoodRules.toList().forEach { trackViewModel.toggleFoodRuleFilter(it) }
+                        },
+                        onOptionSelected = {
+                            activeFilterMenu = null
+                            trackViewModel.toggleFoodRuleFilter(it)
+                        },
+                        onDismiss = { activeFilterMenu = null },
+                        allOptionTestTag = "track_food_rule_filter_option_all",
+                        menuTestTag = "track_food_rule_filter_menu",
+                        accentColor = accentColor
+                    )
+
+                    null -> Unit
                 }
             }
         }
-
-        // Bottom padding to clear floating bottom navigation bar
-        Spacer(modifier = Modifier.height(100.dp))
     }
 
     // 3. MODAL BOTTOM SHEET (Missed Details)
@@ -645,6 +731,524 @@ fun TrackScreen(
     }
 }
 
+@Composable
+private fun CompactSearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier
+) {
+    val accentColor = if (MediciTheme.colors.isDark) {
+        MediciTheme.colors.primary
+    } else {
+        lerp(MediciTheme.colors.primary, MediciTheme.colors.textPrimary, 0.42f)
+    }
+
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp),
+        shape = RoundedCornerShape(16.dp),
+        color = MediciTheme.colors.card,
+        border = BorderStroke(1.dp, MediciTheme.colors.outline),
+        tonalElevation = 0.dp
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 12.dp, end = if (query.isNotEmpty()) 0.dp else 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Search,
+                contentDescription = null,
+                tint = MediciTheme.colors.textSecondary,
+                modifier = Modifier.size(18.dp)
+            )
+
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                if (query.isEmpty()) {
+                    Text(
+                        text = placeholder,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MediciTheme.colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                BasicTextField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(
+                        color = MediciTheme.colors.textPrimary
+                    ),
+                    cursorBrush = SolidColor(accentColor),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("track_name_filter_input")
+                )
+            }
+
+            if (query.isNotEmpty()) {
+                IconButton(
+                    onClick = { onQueryChange("") },
+                    modifier = Modifier.testTag("track_clear_search_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = stringResource(R.string.track_clear_search_desc),
+                        tint = MediciTheme.colors.textSecondary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+private enum class TrackFilterMenu {
+    SLOT,
+    TYPE,
+    FOOD_RULE
+}
+
+private data class FilterDropdownOption<T>(
+    val value: T,
+    val label: String,
+    val testTag: String,
+    val isSelected: Boolean
+)
+
+@Composable
+private fun FilterDropdownBar(
+    selectedSlot: DoseSlot?,
+    selectedTypes: Set<MedicineType>,
+    selectedFoodRules: Set<FoodRule>,
+    hasAnyActiveFilters: Boolean,
+    activeMenu: TrackFilterMenu?,
+    onActiveMenuChange: (TrackFilterMenu?) -> Unit,
+    onSelectSlot: (DoseSlot?) -> Unit,
+    onToggleType: (MedicineType) -> Unit,
+    onClearTypes: () -> Unit,
+    onToggleFoodRule: (FoodRule) -> Unit,
+    onClearFoodRules: () -> Unit,
+    onClearAllFilters: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val accentColor = if (MediciTheme.colors.isDark) {
+        MediciTheme.colors.primary
+    } else {
+        lerp(MediciTheme.colors.primary, MediciTheme.colors.textPrimary, 0.42f)
+    }
+
+    val allLabel = stringResource(R.string.filter_slot_all)
+    val slotSelectedText = selectedSlot?.let { stringResource(getDoseSlotResId(it)) }
+    val typeSelectedText = if (selectedTypes.isEmpty()) {
+        null
+    } else {
+        selectedTypes.map { stringResource(getMedicineTypeResId(it)) }.joinToString(", ")
+    }
+    val ruleSelectedText = if (selectedFoodRules.isEmpty()) {
+        null
+    } else {
+        selectedFoodRules.map { stringResource(getFoodRuleResId(it)) }.joinToString(", ")
+    }
+
+    val slotOptions = DoseSlot.entries.map { slot ->
+        FilterDropdownOption(
+            value = slot,
+            label = stringResource(getDoseSlotResId(slot)),
+            testTag = "track_slot_filter_option_${slot.name.lowercase()}",
+            isSelected = selectedSlot == slot
+        )
+    }
+    val typeOptions = MedicineType.entries.map { type ->
+        FilterDropdownOption(
+            value = type,
+            label = stringResource(getMedicineTypeResId(type)),
+            testTag = "track_type_filter_option_${type.name.lowercase()}",
+            isSelected = type in selectedTypes
+        )
+    }
+    val foodRuleOptions = FoodRule.entries.map { rule ->
+        FilterDropdownOption(
+            value = rule,
+            label = stringResource(getFoodRuleResId(rule)),
+            testTag = "track_food_rule_filter_option_${rule.name.lowercase()}",
+            isSelected = rule in selectedFoodRules
+        )
+    }
+
+    var lastActiveMenu by remember { mutableStateOf<TrackFilterMenu?>(null) }
+    if (activeMenu != null) {
+        lastActiveMenu = activeMenu
+    }
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = MediciTheme.spacing.medium)
+                .testTag("track_dropdown_filter_bar"),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            FloatingLabelFilterTrigger(
+                label = stringResource(R.string.track_filter_schedule_label),
+                selectedText = slotSelectedText,
+                expanded = activeMenu == TrackFilterMenu.SLOT,
+                onClick = {
+                    onActiveMenuChange(
+                        if (activeMenu == TrackFilterMenu.SLOT) null else TrackFilterMenu.SLOT
+                    )
+                },
+                dropdownTestTag = "track_slot_filter_dropdown",
+                accentColor = accentColor
+            )
+
+            FloatingLabelFilterTrigger(
+                label = stringResource(R.string.track_filter_type_label),
+                selectedText = typeSelectedText,
+                expanded = activeMenu == TrackFilterMenu.TYPE,
+                onClick = {
+                    onActiveMenuChange(
+                        if (activeMenu == TrackFilterMenu.TYPE) null else TrackFilterMenu.TYPE
+                    )
+                },
+                dropdownTestTag = "track_type_filter_dropdown",
+                accentColor = accentColor
+            )
+
+            FloatingLabelFilterTrigger(
+                label = stringResource(R.string.track_filter_rule_label),
+                selectedText = ruleSelectedText,
+                expanded = activeMenu == TrackFilterMenu.FOOD_RULE,
+                onClick = {
+                    onActiveMenuChange(
+                        if (activeMenu == TrackFilterMenu.FOOD_RULE) null else TrackFilterMenu.FOOD_RULE
+                    )
+                },
+                dropdownTestTag = "track_food_rule_filter_dropdown",
+                accentColor = accentColor
+            )
+        }
+
+        if (hasAnyActiveFilters) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(
+                    onClick = onClearAllFilters,
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .testTag("track_clear_filters")
+                ) {
+                    Text(
+                        text = stringResource(R.string.track_clear_filters),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = accentColor,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FloatingLabelFilterTrigger(
+    label: String,
+    selectedText: String?,
+    expanded: Boolean,
+    onClick: () -> Unit,
+    dropdownTestTag: String,
+    accentColor: Color,
+    modifier: Modifier = Modifier
+) {
+    val isFloating = expanded || selectedText != null
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = tween(durationMillis = 160),
+        label = "${dropdownTestTag}_chevron"
+    )
+    val labelTopOffset by animateDpAsState(
+        targetValue = if (isFloating) 0.dp else 22.dp,
+        animationSpec = tween(durationMillis = 160),
+        label = "${dropdownTestTag}_label_offset"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = when {
+            expanded -> accentColor
+            selectedText != null -> if (MediciTheme.colors.isDark) {
+                accentColor.copy(alpha = 0.65f)
+            } else {
+                accentColor.copy(alpha = 0.85f)
+            }
+            MediciTheme.colors.isDark -> MediciTheme.colors.outlineVariant
+            else -> MediciTheme.colors.textSecondary.copy(alpha = 0.45f)
+        },
+        animationSpec = tween(durationMillis = 160),
+        label = "${dropdownTestTag}_border"
+    )
+    val borderWidth = when {
+        expanded -> 1.5.dp
+        selectedText != null && !MediciTheme.colors.isDark -> 1.25.dp
+        else -> 1.dp
+    }
+    val labelColor by animateColorAsState(
+        targetValue = when {
+            expanded || selectedText != null -> accentColor
+            else -> MediciTheme.colors.textSecondary
+        },
+        animationSpec = tween(durationMillis = 160),
+        label = "${dropdownTestTag}_label_color"
+    )
+    val containerColor = if (selectedText != null) {
+        accentColor.copy(alpha = if (MediciTheme.colors.isDark) 0.14f else 0.06f)
+    } else {
+        MediciTheme.colors.card
+    }
+
+    // Fixed 56.dp height (8.dp floating-label headroom + 48.dp field) prevents layout jump;
+    // intrinsic width bounded by min/max caps lets each dropdown fit its own single-line label/value.
+    Box(
+        modifier = modifier
+            .widthIn(min = 96.dp, max = 200.dp)
+            .width(IntrinsicSize.Max)
+            .height(56.dp)
+            .clickable(onClick = onClick)
+            .semantics {
+                role = Role.DropdownList
+                contentDescription = if (selectedText != null) "$label: $selectedText" else label
+            }
+            .testTag(dropdownTestTag)
+    ) {
+        Surface(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .height(48.dp),
+            shape = RoundedCornerShape(14.dp),
+            color = containerColor,
+            border = BorderStroke(borderWidth, borderColor),
+            tonalElevation = 0.dp
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(start = 12.dp, end = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                if (selectedText != null) {
+                    Text(
+                        text = selectedText,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MediciTheme.colors.textPrimary,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(top = 2.dp)
+                    )
+                } else {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+                Icon(
+                    imageVector = Icons.Default.ExpandMore,
+                    contentDescription = null,
+                    tint = if (expanded || selectedText != null) accentColor else MediciTheme.colors.textSecondary,
+                    modifier = Modifier
+                        .size(18.dp)
+                        .graphicsLayer { rotationZ = chevronRotation }
+                )
+            }
+        }
+
+        // Label sits inside when unselected; floats smoothly onto top border when selected or expanded
+        Text(
+            text = label,
+            style = if (isFloating) {
+                MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold)
+            } else {
+                MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium)
+            },
+            color = labelColor,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(
+                    start = if (isFloating) 8.dp else 10.dp,
+                    end = if (isFloating) 8.dp else 28.dp,
+                    top = labelTopOffset
+                )
+                .then(
+                    if (isFloating) {
+                        Modifier
+                            .background(
+                                color = MediciTheme.colors.surface,
+                                shape = RoundedCornerShape(4.dp)
+                            )
+                            .padding(horizontal = 5.dp)
+                    } else {
+                        Modifier.padding(horizontal = 2.dp)
+                    }
+                )
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun <T> FilterMenuCard(
+    title: String,
+    allLabel: String,
+    isCleared: Boolean,
+    options: List<FilterDropdownOption<T>>,
+    onClear: () -> Unit,
+    onOptionSelected: (T) -> Unit,
+    onDismiss: () -> Unit,
+    allOptionTestTag: String,
+    menuTestTag: String,
+    accentColor: Color
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .widthIn(max = 360.dp)
+            .pointerInput(Unit) { detectTapGestures { } }
+            .testTag(menuTestTag),
+        shape = RoundedCornerShape(20.dp),
+        color = MediciTheme.colors.card,
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (MediciTheme.colors.isDark) {
+                MediciTheme.colors.outlineVariant
+            } else {
+                MediciTheme.colors.textSecondary.copy(alpha = 0.28f)
+            }
+        ),
+        shadowElevation = 12.dp,
+        tonalElevation = 0.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MediciTheme.colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                IconButton(onClick = onDismiss) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = stringResource(R.string.prescription_cancel),
+                        tint = MediciTheme.colors.textSecondary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+
+            HorizontalDivider(color = MediciTheme.colors.outlineVariant)
+
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        text = allLabel,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = if (isCleared) FontWeight.Bold else FontWeight.Normal,
+                        color = if (isCleared) accentColor else MediciTheme.colors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                trailingIcon = if (isCleared) {
+                    {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = null,
+                            tint = accentColor,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                } else {
+                    null
+                },
+                onClick = onClear,
+                contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+                modifier = Modifier.testTag(allOptionTestTag)
+            )
+
+            HorizontalDivider(color = MediciTheme.colors.outlineVariant)
+
+            options.forEach { option ->
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = option.label,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = if (option.isSelected) FontWeight.Bold else FontWeight.Normal,
+                            color = if (option.isSelected) accentColor else MediciTheme.colors.textPrimary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    trailingIcon = if (option.isSelected) {
+                        {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = null,
+                                tint = accentColor,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    } else {
+                        null
+                    },
+                    onClick = { onOptionSelected(option.value) },
+                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+                    modifier = Modifier.testTag(option.testTag)
+                )
+            }
+        }
+    }
+}
+
 /**
  * 1. Horizontal Scrollable Date Strip:
  * - Past 7 days + Today + Next 6 days (from TrackUiState.dateStripDates)
@@ -669,6 +1273,17 @@ private fun DateStrip(
         if (todayIndex >= 0) {
             listState.scrollToItem(index = (todayIndex - 2).coerceAtLeast(0))
         }
+    }
+
+    val selectedPillBg = if (MediciTheme.colors.isDark) {
+        MediciTheme.colors.primary
+    } else {
+        lerp(MediciTheme.colors.primary, MediciTheme.colors.textPrimary, 0.45f)
+    }
+    val selectedPillFg = if (MediciTheme.colors.isDark) {
+        MediciTheme.colors.surface
+    } else {
+        MediciTheme.colors.onPrimary
     }
 
     Card(
@@ -710,6 +1325,24 @@ private fun DateStrip(
                     modifier = Modifier
                         .width(48.dp)
                         .clip(RoundedCornerShape(16.dp))
+                        .then(
+                            if (isSelected) {
+                                Modifier
+                                    .background(
+                                        color = selectedPillBg.copy(
+                                            alpha = if (MediciTheme.colors.isDark) 0.18f else 0.12f
+                                        ),
+                                        shape = RoundedCornerShape(16.dp)
+                                    )
+                                    .border(
+                                        width = 1.dp,
+                                        color = selectedPillBg.copy(alpha = 0.4f),
+                                        shape = RoundedCornerShape(16.dp)
+                                    )
+                            } else {
+                                Modifier
+                            }
+                        )
                         .clickable { onSelectDate(date) }
                         .padding(vertical = 6.dp)
                         .testTag("date_item_${date}"),
@@ -721,7 +1354,7 @@ private fun DateStrip(
                         text = dayOfWeekBengali,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Medium,
-                        color = if (isSelected || isToday) MediciTheme.colors.primary else MediciTheme.colors.textSecondary,
+                        color = if (isSelected || isToday) selectedPillBg else MediciTheme.colors.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -731,14 +1364,14 @@ private fun DateStrip(
                         modifier = Modifier
                             .size(38.dp)
                             .background(
-                                color = if (isSelected) MediciTheme.colors.primary else Color.Transparent,
+                                color = if (isSelected) selectedPillBg else Color.Transparent,
                                 shape = CircleShape
                             )
                             .then(
                                 if (isToday && !isSelected) {
                                     Modifier.border(
                                         width = 1.5.dp,
-                                        color = MediciTheme.colors.primary,
+                                        color = selectedPillBg.copy(alpha = 0.75f),
                                         shape = CircleShape
                                     )
                                 } else {
@@ -752,8 +1385,8 @@ private fun DateStrip(
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.SemiBold,
                             color = when {
-                                isSelected -> MediciTheme.colors.onPrimary
-                                isToday -> MediciTheme.colors.primary
+                                isSelected -> selectedPillFg
+                                isToday -> selectedPillBg
                                 else -> MediciTheme.colors.textSecondary
                             },
                             maxLines = 1,
@@ -767,7 +1400,7 @@ private fun DateStrip(
                             modifier = Modifier
                                 .size(4.dp)
                                 .background(
-                                    color = MediciTheme.colors.primary,
+                                    color = selectedPillBg,
                                     shape = CircleShape
                                 )
                         )
@@ -804,9 +1437,14 @@ private fun MissedDoseSummaryCard(
     val mintGreenColor = MediciTheme.colors.success
     val hasMissed = missedCount > 0
 
-    val containerColor = if (hasMissed) amberColor.copy(alpha = 0.08f) else mintGreenColor.copy(alpha = 0.15f)
+    val containerColor = if (hasMissed) amberColor.copy(alpha = 0.08f) else mintGreenColor.copy(alpha = 0.14f)
     val accentColor = if (hasMissed) amberColor else mintGreenColor
-    val borderColor = if (hasMissed) amberColor.copy(alpha = 0.3f) else mintGreenColor
+    val allGoodTextColor = if (MediciTheme.colors.isDark) {
+        mintGreenColor
+    } else {
+        lerp(mintGreenColor, MediciTheme.colors.textPrimary, 0.38f)
+    }
+    val borderColor = if (hasMissed) amberColor.copy(alpha = 0.4f) else mintGreenColor.copy(alpha = 0.45f)
 
     Card(
         modifier = modifier
@@ -823,9 +1461,9 @@ private fun MissedDoseSummaryCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(MediciTheme.spacing.medium),
+                .padding(horizontal = 20.dp, vertical = 18.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(MediciTheme.spacing.medium)
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // Icon Container
             Box(
@@ -848,7 +1486,7 @@ private fun MissedDoseSummaryCard(
             // Text Content
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Text(
                     text = if (hasMissed) {
@@ -858,7 +1496,7 @@ private fun MissedDoseSummaryCard(
                     },
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = if (hasMissed) MediciTheme.colors.textPrimary else mintGreenColor,
+                    color = if (hasMissed) MediciTheme.colors.textPrimary else allGoodTextColor,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )

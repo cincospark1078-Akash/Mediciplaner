@@ -263,7 +263,17 @@ fun AppNavigation(
             }
 
             composable(AppRoutes.TRACK) {
-                TrackScreen()
+                TrackScreen(
+                    onNavigateToPrescription = {
+                        navController.navigate(AppRoutes.PRESCRIPTION) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    }
+                )
             }
 
             composable(AppRoutes.FOLLOWUP) {

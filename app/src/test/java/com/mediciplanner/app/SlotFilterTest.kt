@@ -1,6 +1,7 @@
 package com.mediciplanner.app
 
 import android.content.Context
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -369,25 +370,37 @@ class SlotFilterTest {
                 composeTestRule.onAllNodesWithTagCompat("slot_section_morning")
             }
 
-            // Scroll SlotFilterRow into viewport
-            composeTestRule.onNodeWithTag("slot_filter_row").performScrollTo()
+            // Scroll dropdown filter bar into viewport; redundant SlotFilterRow is removed
+            composeTestRule.onNodeWithTag("slot_filter_row").assertDoesNotExist()
+            composeTestRule.onNodeWithTag("track_dropdown_filter_bar").performScrollTo()
             composeTestRule.waitForIdle()
 
-            // Default "সব" selected and both MORNING and NIGHT sections exist
-            composeTestRule.onNodeWithTag("slot_filter_chip_all").assertIsSelected()
+            // Default "সময়সূচী" unselected and both MORNING and NIGHT sections exist
+            composeTestRule.onNodeWithTag("track_slot_filter_dropdown")
+                .assertContentDescriptionEquals("সময়সূচী")
             composeTestRule.onNodeWithTag("slot_section_morning").assertExists()
             composeTestRule.onNodeWithTag("slot_section_night").assertExists()
 
-            // Tap রাত -> only NIGHT section visible
-            composeTestRule.onNodeWithTag("slot_filter_chip_night").performScrollTo().performClick()
+            // Select রাত -> only NIGHT section visible
+            composeTestRule.onNodeWithTag("track_slot_filter_dropdown").performScrollTo().performClick()
+            composeTestRule.waitUntil(timeoutMillis = 3_000) {
+                composeTestRule.onAllNodesWithTagCompat("track_slot_filter_option_night")
+            }
+            composeTestRule.onNodeWithTag("track_slot_filter_option_night").performClick()
             composeTestRule.waitUntil(timeoutMillis = 3_000) {
                 !composeTestRule.onAllNodesWithTagCompat("slot_section_morning")
             }
+            composeTestRule.onNodeWithTag("track_slot_filter_dropdown")
+                .assertContentDescriptionEquals("সময়সূচী: রাত")
             composeTestRule.onNodeWithTag("slot_section_night").assertExists()
             composeTestRule.onNodeWithTag("slot_section_morning").assertDoesNotExist()
 
-            // Tap সব -> both sections visible again
-            composeTestRule.onNodeWithTag("slot_filter_chip_all").performScrollTo().performClick()
+            // Select সব -> both sections visible again
+            composeTestRule.onNodeWithTag("track_slot_filter_dropdown").performScrollTo().performClick()
+            composeTestRule.waitUntil(timeoutMillis = 3_000) {
+                composeTestRule.onAllNodesWithTagCompat("track_slot_filter_option_all")
+            }
+            composeTestRule.onNodeWithTag("track_slot_filter_option_all").performClick()
             composeTestRule.waitUntil(timeoutMillis = 3_000) {
                 composeTestRule.onAllNodesWithTagCompat("slot_section_morning")
             }
@@ -480,16 +493,20 @@ class SlotFilterTest {
                     composeTestRule.onAllNodesWithTagCompat("slot_section_custom")
                 }
 
-                composeTestRule.onNodeWithTag("slot_filter_row").performScrollTo()
+                composeTestRule.onNodeWithTag("slot_filter_row").assertDoesNotExist()
+                composeTestRule.onNodeWithTag("track_dropdown_filter_bar").performScrollTo()
                 composeTestRule.waitForIdle()
-                composeTestRule.onNodeWithTag("slot_filter_chip_custom").performScrollTo()
-                composeTestRule.waitForIdle()
-                composeTestRule.onNodeWithTag("slot_filter_chip_custom").assertIsDisplayed().performClick()
+                composeTestRule.onNodeWithTag("track_slot_filter_dropdown").performScrollTo().performClick()
+                composeTestRule.waitUntil(timeoutMillis = 3_000) {
+                    composeTestRule.onAllNodesWithTagCompat("track_slot_filter_option_custom")
+                }
+                composeTestRule.onNodeWithTag("track_slot_filter_option_custom").performClick()
 
                 composeTestRule.waitUntil(timeoutMillis = 3_000) {
                     !composeTestRule.onAllNodesWithTagCompat("slot_section_morning")
                 }
-                composeTestRule.onNodeWithTag("slot_filter_chip_custom").assertIsSelected()
+                composeTestRule.onNodeWithTag("track_slot_filter_dropdown")
+                    .assertContentDescriptionEquals("সময়সূচী: কাস্টম")
                 composeTestRule.onNodeWithTag("slot_section_custom").assertExists()
                 composeTestRule.onNodeWithTag("slot_section_morning").assertDoesNotExist()
                 composeTestRule.onNodeWithTag("history_dose_custom-test-custom-1").assertExists()
