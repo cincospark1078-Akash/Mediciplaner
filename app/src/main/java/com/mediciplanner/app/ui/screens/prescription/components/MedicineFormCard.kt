@@ -29,6 +29,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -75,14 +77,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -111,6 +117,7 @@ import com.mediciplanner.app.data.local.entity.MedicineType
 import com.mediciplanner.app.ui.components.AccessibleTimeInputDialog
 import com.mediciplanner.app.ui.screens.home.toBengaliDigits
 import com.mediciplanner.app.ui.screens.prescription.DraftMedicine
+import com.mediciplanner.app.ui.screens.prescription.MedicineErrorField
 import com.mediciplanner.app.ui.screens.prescription.computeTotalMedicineQuantity
 import com.mediciplanner.app.ui.screens.prescription.computeTotalMedicineSummary
 import com.mediciplanner.app.ui.screens.prescription.getAsNeededHelperResId
@@ -128,6 +135,23 @@ import java.math.RoundingMode
 import java.util.Locale
 import java.util.UUID
 import kotlin.math.ceil
+
+data class ValidationFieldJumpRequest(
+    val token: Long,
+    val field: MedicineErrorField,
+    val slot: DoseSlot? = null,
+    val waitForCardExpand: Boolean = false,
+    val waitForSlotExpand: Boolean = false
+)
+
+internal suspend fun awaitFrameDelay(durationMs: Long) {
+    val startNanos = withFrameNanos { it }
+    val targetNanos = startNanos + durationMs * 1_000_000L
+    var now = startNanos
+    while (now < targetNanos) {
+        now = withFrameNanos { it }
+    }
+}
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -158,6 +182,8 @@ fun MedicineFormCard(
     showErrors: Boolean = false,
     onRequestTimePicker: ((DoseSlot) -> Unit)? = null,
     onRequestCustomInterval: (() -> Unit)? = null,
+    jumpRequest: ValidationFieldJumpRequest? = null,
+    onJumpRequestConsumed: (Long) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -190,6 +216,15 @@ fun MedicineFormCard(
     var activeTimePickerSlot by remember { mutableStateOf<DoseSlot?>(null) }
     var showCustomIntervalDialog by remember { mutableStateOf(false) }
     var customIntervalInitial by remember { mutableStateOf("") }
+
+    val nameBringIntoView = remember { BringIntoViewRequester() }
+    val typeBringIntoView = remember { BringIntoViewRequester() }
+    val slotsBringIntoView = remember { BringIntoViewRequester() }
+    val intervalBringIntoView = remember { BringIntoViewRequester() }
+    val durationBringIntoView = remember { BringIntoViewRequester() }
+    val nameFocusRequester = remember { FocusRequester() }
+    val durationFocusRequester = remember { FocusRequester() }
+    var lastHandledJumpToken by remember { mutableLongStateOf(-1L) }
 
     val isNameMissing = showErrors && medicine.name.isBlank()
     val isTypeMissing = showErrors && medicine.type == null
@@ -237,6 +272,49 @@ fun MedicineFormCard(
                 enter = expandVertically() + fadeIn(),
                 exit = shrinkVertically() + fadeOut()
             ) {
+                LaunchedEffect(jumpRequest?.token, isExpanded) {
+                    val req = jumpRequest ?: return@LaunchedEffect
+                    if (!isExpanded || req.token == lastHandledJumpToken) return@LaunchedEffect
+                    val isSlotTarget = req.field in setOf(
+                        MedicineErrorField.SLOT_TIME,
+                        MedicineErrorField.SLOT_DOSE_AMOUNT,
+                        MedicineErrorField.SLOT_DOSE_UNIT,
+                        MedicineErrorField.SLOT_FOOD_RULE
+                    )
+                    if (isSlotTarget && req.slot != null) {
+                        return@LaunchedEffect
+                    }
+                    lastHandledJumpToken = req.token
+                    if (req.waitForCardExpand) {
+                        awaitFrameDelay(360L)
+                    }
+                    withFrameNanos { }
+                    when (req.field) {
+                        MedicineErrorField.NAME -> {
+                            nameBringIntoView.bringIntoView()
+                            runCatching { nameFocusRequester.requestFocus() }
+                        }
+                        MedicineErrorField.STRENGTH_UNIT -> {
+                            nameBringIntoView.bringIntoView()
+                        }
+                        MedicineErrorField.TYPE -> {
+                            typeBringIntoView.bringIntoView()
+                        }
+                        MedicineErrorField.SLOTS -> {
+                            slotsBringIntoView.bringIntoView()
+                        }
+                        MedicineErrorField.INTERVAL -> {
+                            intervalBringIntoView.bringIntoView()
+                        }
+                        MedicineErrorField.DURATION -> {
+                            durationBringIntoView.bringIntoView()
+                            runCatching { durationFocusRequester.requestFocus() }
+                        }
+                        else -> Unit
+                    }
+                    onJumpRequestConsumed(req.token)
+                }
+
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -248,6 +326,11 @@ fun MedicineFormCard(
                     Spacer(modifier = Modifier.height(14.dp))
 
                     // 1. ওষুধের নাম ও মাত্রা (Required, maxLines = 3 for full visibility of long names)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .bringIntoViewRequester(nameBringIntoView)
+                    ) {
                     OutlinedTextField(
                         value = medicine.name,
                         onValueChange = onNameChanged,
@@ -280,6 +363,7 @@ fun MedicineFormCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 56.dp, max = 120.dp)
+                            .focusRequester(nameFocusRequester)
                             .testTag("medicine_form_${index}_name_input")
                     )
 
@@ -293,6 +377,7 @@ fun MedicineFormCard(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.testTag("medicine_form_${index}_error_name")
                         )
+                    }
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
@@ -308,6 +393,11 @@ fun MedicineFormCard(
                         stringResource(getMedicineTypeResId(it))
                     } ?: ""
 
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .bringIntoViewRequester(typeBringIntoView)
+                    ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -414,6 +504,7 @@ fun MedicineFormCard(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.testTag("medicine_form_${index}_error_type")
                         )
+                    }
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
@@ -601,6 +692,11 @@ fun MedicineFormCard(
                         }
                     } else {
                         // 4. সময়সূচি ও ডোজ (Slot FilterChips + Time + Dose Amount + Dose Unit + Food Rule Chips)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .bringIntoViewRequester(slotsBringIntoView)
+                        ) {
                         FormSectionHeader(
                             text = stringResource(R.string.section_header_schedule_dose),
                             modifier = Modifier.testTag("medicine_form_${index}_header_schedule_dose")
@@ -645,6 +741,7 @@ fun MedicineFormCard(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.testTag("medicine_form_${index}_error_slots")
                         )
+                    }
                     }
 
                     if (medicine.schedules.isNotEmpty()) {
@@ -691,7 +788,9 @@ fun MedicineFormCard(
                                         },
                                         onDoseAmountChanged = { amt -> onSlotDoseAmountChanged(schedule.slot, amt) },
                                         onDoseUnitChanged = { unit -> onSlotDoseUnitChanged(schedule.slot, unit) },
-                                        onFoodRuleChanged = { rule -> onSlotFoodRuleChanged(schedule.slot, rule) }
+                                        onFoodRuleChanged = { rule -> onSlotFoodRuleChanged(schedule.slot, rule) },
+                                        jumpRequest = jumpRequest?.takeIf { it.slot == schedule.slot },
+                                        onJumpRequestConsumed = onJumpRequestConsumed
                                     )
                                 }
                             }
@@ -701,6 +800,11 @@ fun MedicineFormCard(
                     Spacer(modifier = Modifier.height(16.dp))
 
                     // 5. Interval FilterChips (প্রতিদিন, প্রতি ২ দিন, প্রতি ৩ দিন, সাপ্তাহিক, কাস্টম)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .bringIntoViewRequester(intervalBringIntoView)
+                    ) {
                     Text(
                         text = stringResource(getIntervalLabelResId(medicine.type)),
                         style = MaterialTheme.typography.labelLarge,
@@ -863,6 +967,7 @@ fun MedicineFormCard(
                             modifier = Modifier.testTag("medicine_form_${index}_error_interval")
                         )
                     }
+                    }
 
                     Spacer(modifier = Modifier.height(16.dp))
 
@@ -912,6 +1017,11 @@ fun MedicineFormCard(
                         }
                     } else {
                         // মেয়াদ (দিন) stepper
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .bringIntoViewRequester(durationBringIntoView)
+                        ) {
                         val durationLabelText = stringResource(getDurationLabelResId(medicine.type))
                         Text(
                             text = durationLabelText,
@@ -976,6 +1086,7 @@ fun MedicineFormCard(
                                 colors = medicineOutlinedFieldColors(isError = isDurationInvalid),
                                 modifier = Modifier
                                     .weight(1f)
+                                    .focusRequester(durationFocusRequester)
                                     .testTag("medicine_form_${index}_duration_input")
                             )
 
@@ -1010,6 +1121,7 @@ fun MedicineFormCard(
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.testTag("medicine_form_${index}_error_duration")
                             )
+                        }
                         }
                     }
 

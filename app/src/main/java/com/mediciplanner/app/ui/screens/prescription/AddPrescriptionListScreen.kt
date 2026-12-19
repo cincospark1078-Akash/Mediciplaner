@@ -4,10 +4,16 @@ import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -33,13 +39,20 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -56,17 +69,21 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -103,6 +120,7 @@ import com.mediciplanner.app.ui.screens.prescription.components.CustomIntervalDi
 import com.mediciplanner.app.ui.screens.prescription.components.MedicineFormCard
 import com.mediciplanner.app.ui.screens.prescription.components.MedicineFormCardHeader
 import com.mediciplanner.app.ui.screens.prescription.components.PrescriptionDetailsSummaryCard
+import com.mediciplanner.app.ui.screens.prescription.components.ValidationFieldJumpRequest
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -113,7 +131,8 @@ fun AddPrescriptionListScreen(
     onDismiss: () -> Unit,
     medicineId: String? = null,
     prescriptionId: String? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onValidationIssueJump: ((PrescriptionValidationIssue) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
@@ -158,10 +177,138 @@ fun AddPrescriptionListScreen(
 
     var showDateError by remember { mutableStateOf(false) }
     var showFormErrors by remember { mutableStateOf(false) }
+    var isChecklistExpanded by rememberSaveable { mutableStateOf(false) }
+    var lastJumpedIssueId by rememberSaveable { mutableStateOf<String?>(null) }
     var timePickerTarget by remember { mutableStateOf<Pair<Int, DoseSlot>?>(null) }
     var customIntervalTargetIndex by remember { mutableStateOf<Int?>(null) }
     var expandedMedicineDraftId by rememberSaveable { mutableStateOf<String?>(null) }
     var lastAutoSelectedDraftId by rememberSaveable { mutableStateOf<String?>(null) }
+    var jumpCounter by remember { mutableLongStateOf(0L) }
+    var activeCardJump by remember { mutableStateOf<Pair<String, ValidationFieldJumpRequest>?>(null) }
+    var activeScreenJump by remember { mutableStateOf<Pair<Long, PrescriptionValidationTarget>?>(null) }
+    val baseInfoDateRequester = remember { BringIntoViewRequester() }
+    val emptyMedicinesRequester = remember { BringIntoViewRequester() }
+
+    val validationGroups by remember {
+        derivedStateOf {
+            if (showFormErrors) {
+                validatePrescriptionDraftGrouped(draftPrescription)
+            } else {
+                emptyList()
+            }
+        }
+    }
+    val validationIssues by remember {
+        derivedStateOf {
+            validationGroups.flatMap { it.issues }
+        }
+    }
+
+    LaunchedEffect(draftPrescription.date) {
+        if (!draftPrescription.date.isNullOrBlank()) {
+            showDateError = false
+        }
+    }
+
+    LaunchedEffect(showFormErrors, validationIssues.size) {
+        if (showFormErrors && validationIssues.isEmpty()) {
+            showFormErrors = false
+            showDateError = false
+            isChecklistExpanded = false
+            lastJumpedIssueId = null
+            activeCardJump = null
+            activeScreenJump = null
+        }
+    }
+
+    LaunchedEffect(activeScreenJump) {
+        val (token, target) = activeScreenJump ?: return@LaunchedEffect
+        when (target) {
+            is PrescriptionValidationTarget.PrescriptionDate -> {
+                listState.animateScrollToItem(0)
+                withFrameNanos { }
+                baseInfoDateRequester.bringIntoView()
+                if (activeScreenJump?.first == token) {
+                    activeScreenJump = null
+                }
+            }
+            is PrescriptionValidationTarget.EmptyMedicines -> {
+                listState.animateScrollToItem(2)
+                withFrameNanos { }
+                emptyMedicinesRequester.bringIntoView()
+                if (activeScreenJump?.first == token) {
+                    activeScreenJump = null
+                }
+            }
+            is PrescriptionValidationTarget.MedicineField -> {
+                val lazyIndex = target.medicineIndex + 2
+                val isItemVisible = listState.layoutInfo.visibleItemsInfo.any { it.index == lazyIndex }
+                if (!isItemVisible) {
+                    listState.scrollToItem(lazyIndex)
+                }
+                if (activeScreenJump?.first == token) {
+                    activeScreenJump = null
+                }
+            }
+        }
+    }
+
+    val handleChecklistIssueJump: (PrescriptionValidationIssue) -> Unit = { issue ->
+        lastJumpedIssueId = issue.id
+        val nextToken = ++jumpCounter
+        // Clear any stale focus before switching card/slot or scrolling to a non-text target;
+        // text field targets (NAME, SLOT_DOSE_AMOUNT, DURATION) safely re-request focus after BringIntoView.
+        focusManager.clearFocus()
+        when (val target = issue.target) {
+            is PrescriptionValidationTarget.PrescriptionDate -> {
+                activeCardJump = null
+                activeScreenJump = nextToken to target
+            }
+            is PrescriptionValidationTarget.EmptyMedicines -> {
+                activeCardJump = null
+                activeScreenJump = nextToken to target
+            }
+            is PrescriptionValidationTarget.MedicineField -> {
+                val medicines = viewModel.draftPrescription.value.medicines
+                val resolvedIndex = medicines.indexOfFirst { it.draftId == target.draftId }
+                    .takeIf { it >= 0 }
+                    ?: target.medicineIndex.takeIf { it in medicines.indices }
+                    ?: -1
+                val targetMed = medicines.getOrNull(resolvedIndex)
+                if (targetMed != null && resolvedIndex >= 0) {
+                    val waitForCardExpand = expandedMedicineDraftId != targetMed.draftId
+                    val waitForSlotExpand = target.slot != null &&
+                        targetMed.schedules.firstOrNull { it.slot == target.slot }?.isExpanded != true
+                    expandedMedicineDraftId = targetMed.draftId
+                    lastAutoSelectedDraftId = targetMed.draftId
+                    if (target.slot != null) {
+                        viewModel.expandSlotAt(resolvedIndex, target.slot)
+                    }
+                    activeScreenJump = nextToken to target.copy(
+                        draftId = targetMed.draftId,
+                        medicineIndex = resolvedIndex
+                    )
+                    activeCardJump = targetMed.draftId to ValidationFieldJumpRequest(
+                        token = nextToken,
+                        field = target.field,
+                        slot = target.slot,
+                        waitForCardExpand = waitForCardExpand,
+                        waitForSlotExpand = waitForSlotExpand
+                    )
+                }
+            }
+        }
+        onValidationIssueJump?.invoke(issue)
+    }
+    val handleNextValidationIssue: () -> Unit = {
+        if (validationIssues.isNotEmpty()) {
+            val currentIdx = lastJumpedIssueId?.let { lastId ->
+                validationIssues.indexOfFirst { it.id == lastId }
+            } ?: -1
+            val nextIdx = if (currentIdx >= 0) (currentIdx + 1) % validationIssues.size else 0
+            handleChecklistIssueJump(validationIssues[nextIdx])
+        }
+    }
 
     BackHandler(enabled = !showOcrReview) {
         if (!isEditMode && createStep == CreatePrescriptionStep.MEDICINES) {
@@ -507,6 +654,17 @@ fun AddPrescriptionListScreen(
             }
         }
 
+        if (showFormErrors && validationIssues.isNotEmpty()) {
+            ValidationErrorChecklistBanner(
+                groups = validationGroups,
+                issues = validationIssues,
+                isExpanded = isChecklistExpanded,
+                onToggleExpand = { isChecklistExpanded = !isChecklistExpanded },
+                onNextClick = handleNextValidationIssue,
+                onIssueClick = handleChecklistIssueJump
+            )
+        }
+
         val activeError = errorMessage ?: saveError
         if (activeError != null) {
             Surface(
@@ -625,6 +783,7 @@ fun AddPrescriptionListScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(baseCardHeight)
+                                .bringIntoViewRequester(baseInfoDateRequester)
                                 .testTag("add_prescription_base_info_card")
                         ) {
                             Card1BaseInfo(
@@ -690,8 +849,9 @@ fun AddPrescriptionListScreen(
                     } else {
                         PrescriptionDetailsSummaryCard(
                             draftPrescription = draftPrescription,
-                            showDateError = showDateError,
-                            onEditDetailsClick = { showManualDetailsPopup = true }
+                            showDateError = showDateError || (showFormErrors && draftPrescription.date.isNullOrBlank()),
+                            onEditDetailsClick = { showManualDetailsPopup = true },
+                            modifier = Modifier.bringIntoViewRequester(baseInfoDateRequester)
                         )
                     }
                 }
@@ -740,7 +900,9 @@ fun AddPrescriptionListScreen(
             if (draftPrescription.medicines.isEmpty()) {
                 item(key = "empty_medicines_hint") {
                     Column(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .bringIntoViewRequester(emptyMedicinesRequester),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Card(
@@ -841,6 +1003,14 @@ fun AddPrescriptionListScreen(
                         onRequestCustomInterval = {
                             focusManager.clearFocus()
                             customIntervalTargetIndex = index
+                        },
+                        jumpRequest = activeCardJump
+                            ?.takeIf { it.first == medicine.draftId }
+                            ?.second,
+                        onJumpRequestConsumed = { consumedToken ->
+                            if (activeCardJump?.second?.token == consumedToken) {
+                                activeCardJump = null
+                            }
                         }
                     )
                 }
@@ -945,44 +1115,46 @@ fun AddPrescriptionListScreen(
                     onClick = {
                         focusManager.clearFocus()
                         showFormErrors = true
-                        val isDateBlank = draftPrescription.date.isNullOrBlank()
+                        val issues = validatePrescriptionDraft(draftPrescription)
+                        val isDateBlank = issues.any {
+                            it.target is PrescriptionValidationTarget.PrescriptionDate
+                        }
                         showDateError = isDateBlank
 
-                        val isMedicinesEmpty = draftPrescription.medicines.isEmpty()
-                        var firstInvalidMedIndex: Int? = null
-                        draftPrescription.medicines.forEachIndexed { idx, med ->
-                            val parsedDuration = med.durationDays.toIntOrNull()
-                            val hasStrengthUnitError = med.strength.isNotBlank() &&
-                                UnitHelper.getStrengthUnitsForType(med.type).isNotEmpty() &&
-                                med.strengthUnit.isBlank()
-                            val hasSlotError = !med.isAsNeeded && (
-                                med.schedules.isEmpty() ||
-                                    med.schedules.any { sched -> isDraftScheduleIncomplete(sched, med.type) }
-                            )
-                            val hasDurationError = !med.isAsNeeded && !med.isOngoing && (parsedDuration == null || parsedDuration < 1)
-                            val hasIntervalError = !med.isAsNeeded && !med.isOngoing && parsedDuration != null &&
-                                maxOf(1, med.intervalDays) > parsedDuration
-                            val hasAnyMedError = med.name.isBlank() ||
-                                med.type == null ||
-                                hasStrengthUnitError ||
-                                hasSlotError ||
-                                hasDurationError ||
-                                hasIntervalError
-                            if (hasAnyMedError && firstInvalidMedIndex == null) {
-                                firstInvalidMedIndex = idx
+                        val isMedicinesEmpty = issues.any {
+                            it.target is PrescriptionValidationTarget.EmptyMedicines
+                        }
+                        val firstMedIssue = issues.mapNotNull {
+                            it.target as? PrescriptionValidationTarget.MedicineField
+                        }.firstOrNull()
+                        if (firstMedIssue != null) {
+                            val med = draftPrescription.medicines.getOrNull(firstMedIssue.medicineIndex)
+                            if (med != null) {
                                 expandedMedicineDraftId = med.draftId
                                 lastAutoSelectedDraftId = med.draftId
-                                if (hasSlotError) {
-                                    viewModel.expandFirstInvalidSlotAt(idx)
+                            }
+                            val isSlotIssue = firstMedIssue.field in setOf(
+                                MedicineErrorField.SLOTS,
+                                MedicineErrorField.SLOT_TIME,
+                                MedicineErrorField.SLOT_DOSE_AMOUNT,
+                                MedicineErrorField.SLOT_DOSE_UNIT,
+                                MedicineErrorField.SLOT_FOOD_RULE
+                            )
+                            if (isSlotIssue) {
+                                if (firstMedIssue.slot != null) {
+                                    viewModel.expandSlotAt(firstMedIssue.medicineIndex, firstMedIssue.slot)
+                                } else {
+                                    viewModel.expandFirstInvalidSlotAt(firstMedIssue.medicineIndex)
                                 }
                             }
                         }
 
-                        if (isDateBlank || isMedicinesEmpty || firstInvalidMedIndex != null) {
+                        if (issues.isNotEmpty()) {
                             val scrollTarget = when {
                                 isDateBlank -> 0
                                 isMedicinesEmpty -> 2
-                                else -> (firstInvalidMedIndex ?: 0) + 2
+                                firstMedIssue != null -> firstMedIssue.medicineIndex + 2
+                                else -> 0
                             }
                             scope.launch {
                                 listState.animateScrollToItem(scrollTarget)
@@ -1065,3 +1237,173 @@ fun AddPrescriptionListScreen(
         }
     }
 }
+
+private fun formatChecklistIssueMessage(issue: PrescriptionValidationIssue): String {
+    val medTarget = issue.target as? PrescriptionValidationTarget.MedicineField
+    return if (medTarget?.field == MedicineErrorField.STRENGTH_UNIT && !issue.message.contains("মাত্রা")) {
+        "মাত্রার একক: ${issue.message} (ওষুধের নামে যেমন 500 mg লিখুন)"
+    } else {
+        issue.message
+    }
+}
+
+@Composable
+private fun ValidationErrorChecklistBanner(
+    groups: List<PrescriptionValidationGroup>,
+    issues: List<PrescriptionValidationIssue>,
+    isExpanded: Boolean,
+    onToggleExpand: () -> Unit,
+    onNextClick: () -> Unit,
+    onIssueClick: (PrescriptionValidationIssue) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MediciTheme.colors.warning.copy(alpha = 0.12f),
+        border = BorderStroke(1.dp, MediciTheme.colors.warning.copy(alpha = 0.55f)),
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .testTag("validation_checklist_banner")
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 12.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Warning,
+                    contentDescription = null,
+                    tint = MediciTheme.colors.warning,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = "${toBengaliDigits(issues.size.toString())}টি ত্রুটি সংশোধন বাকি",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MediciTheme.colors.warning,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("validation_checklist_summary_text")
+                )
+                TextButton(
+                    onClick = onNextClick,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    modifier = Modifier.testTag("validation_checklist_next_button")
+                ) {
+                    Text(
+                        text = "পরবর্তী",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MediciTheme.colors.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                IconButton(
+                    onClick = onToggleExpand,
+                    modifier = Modifier.testTag("validation_checklist_toggle_button")
+                ) {
+                    Icon(
+                        imageVector = if (isExpanded) {
+                            Icons.Default.KeyboardArrowUp
+                        } else {
+                            Icons.Default.KeyboardArrowDown
+                        },
+                        contentDescription = if (isExpanded) "ত্রুটির তালিকা লুকান" else "ত্রুটির তালিকা দেখুন",
+                        tint = MediciTheme.colors.textPrimary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+
+            AnimatedVisibility(
+                visible = isExpanded,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    HorizontalDivider(color = MediciTheme.colors.warning.copy(alpha = 0.25f))
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 180.dp)
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                            .testTag("validation_checklist_items_container"),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        groups.forEach { group ->
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("validation_checklist_group_${group.groupKey}"),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = group.groupLabel,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MediciTheme.colors.textPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("validation_checklist_group_label_${group.groupKey}")
+                                    )
+                                    Text(
+                                        text = "${toBengaliDigits(group.issues.size.toString())}টি",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MediciTheme.colors.warning,
+                                        maxLines = 1
+                                    )
+                                }
+
+                                group.issues.forEach { issue ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .minimumInteractiveComponentSize()
+                                            .clickable { onIssueClick(issue) }
+                                            .padding(horizontal = 6.dp, vertical = 6.dp)
+                                            .testTag("validation_checklist_item_${issue.id}"),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(6.dp)
+                                                .background(MediciTheme.colors.warning, CircleShape)
+                                        )
+                                        Text(
+                                            text = formatChecklistIssueMessage(issue),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MediciTheme.colors.textPrimary,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .testTag("validation_checklist_item_text_${issue.id}")
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+

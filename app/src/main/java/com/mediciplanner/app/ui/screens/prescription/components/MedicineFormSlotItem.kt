@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -44,12 +46,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -64,6 +70,7 @@ import com.mediciplanner.app.core.util.formatTime
 import com.mediciplanner.app.data.local.entity.FoodRule
 import com.mediciplanner.app.data.local.entity.MedicineType
 import com.mediciplanner.app.ui.screens.prescription.DraftSchedule
+import com.mediciplanner.app.ui.screens.prescription.MedicineErrorField
 import com.mediciplanner.app.ui.screens.prescription.buildSlotCollapsedSummary
 import com.mediciplanner.app.ui.screens.prescription.getDoseAmountHelperResId
 import com.mediciplanner.app.ui.screens.prescription.getDoseAmountLabelResId
@@ -91,10 +98,17 @@ fun MedicineFormSlotItem(
     onFoodRuleChanged: (FoodRule) -> Unit,
     isExpanded: Boolean = schedule.isExpanded,
     onToggleExpanded: () -> Unit = {},
+    jumpRequest: ValidationFieldJumpRequest? = null,
+    onJumpRequestConsumed: (Long) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val slotTag = schedule.slot.name.lowercase()
     val slotTitle = stringResource(getDoseSlotResId(schedule.slot))
+    val timeBringIntoView = remember { BringIntoViewRequester() }
+    val doseBringIntoView = remember { BringIntoViewRequester() }
+    val foodRuleBringIntoView = remember { BringIntoViewRequester() }
+    val doseFocusRequester = remember { FocusRequester() }
+    var lastHandledJumpToken by remember { mutableLongStateOf(-1L) }
 
     val isTimeMissing = showError && schedule.time.isBlank()
     val isAmountEmpty = schedule.doseAmount.isBlank()
@@ -216,6 +230,35 @@ fun MedicineFormSlotItem(
                 enter = fadeIn() + expandVertically(),
                 exit = fadeOut() + shrinkVertically()
             ) {
+                LaunchedEffect(jumpRequest?.token, isExpanded) {
+                    val req = jumpRequest ?: return@LaunchedEffect
+                    if (!isExpanded || req.slot != schedule.slot || req.token == lastHandledJumpToken) {
+                        return@LaunchedEffect
+                    }
+                    lastHandledJumpToken = req.token
+                    if (req.waitForCardExpand || req.waitForSlotExpand) {
+                        awaitFrameDelay(360L)
+                    }
+                    withFrameNanos { }
+                    when (req.field) {
+                        MedicineErrorField.SLOT_TIME -> {
+                            timeBringIntoView.bringIntoView()
+                        }
+                        MedicineErrorField.SLOT_DOSE_AMOUNT -> {
+                            doseBringIntoView.bringIntoView()
+                            runCatching { doseFocusRequester.requestFocus() }
+                        }
+                        MedicineErrorField.SLOT_DOSE_UNIT -> {
+                            doseBringIntoView.bringIntoView()
+                        }
+                        MedicineErrorField.SLOT_FOOD_RULE -> {
+                            foodRuleBringIntoView.bringIntoView()
+                        }
+                        else -> Unit
+                    }
+                    onJumpRequestConsumed(req.token)
+                }
+
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -223,6 +266,11 @@ fun MedicineFormSlotItem(
                 ) {
                     // Time Picker Row
                     val formattedTime = formatTime(schedule.time, is24Hour)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .bringIntoViewRequester(timeBringIntoView)
+                    ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -288,6 +336,7 @@ fun MedicineFormSlotItem(
                                 .testTag("medicine_form_${medicineIndex}_error_time_$slotTag")
                         )
                     }
+                    }
 
                     Spacer(modifier = Modifier.height(10.dp))
 
@@ -299,6 +348,11 @@ fun MedicineFormSlotItem(
                     val isUnitDropdownEnabled = unitChoices.size > 1
                     var unitMenuExpanded by remember(medicineType, schedule.slot) { mutableStateOf(false) }
 
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .bringIntoViewRequester(doseBringIntoView)
+                    ) {
                     OutlinedTextField(
                         value = schedule.doseAmount,
                         onValueChange = onDoseAmountChanged,
@@ -428,6 +482,7 @@ fun MedicineFormSlotItem(
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .focusRequester(doseFocusRequester)
                             .testTag("medicine_form_${medicineIndex}_dose_amount_$slotTag")
                     )
 
@@ -494,6 +549,7 @@ fun MedicineFormSlotItem(
                             modifier = Modifier.testTag("medicine_form_${medicineIndex}_error_dose_unit_$slotTag")
                         )
                     }
+                    }
 
                     Spacer(modifier = Modifier.height(10.dp))
 
@@ -508,6 +564,11 @@ fun MedicineFormSlotItem(
                         stringResource(getFoodRuleResId(it))
                     } ?: ""
 
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .bringIntoViewRequester(foodRuleBringIntoView)
+                    ) {
                     ExposedDropdownMenuBox(
                         expanded = foodRuleDropdownExpanded,
                         onExpandedChange = { foodRuleDropdownExpanded = it },
@@ -634,6 +695,7 @@ fun MedicineFormSlotItem(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.testTag("medicine_form_${medicineIndex}_error_food_rule_$slotTag")
                         )
+                    }
                     }
                 }
             }
