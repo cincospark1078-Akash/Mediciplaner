@@ -551,7 +551,7 @@ class ValidationErrorChecklistBannerTest {
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Error))
         composeTestRule.onNodeWithTag("medicine_form_0_error_strength_unit")
             .assertIsDisplayed()
-            .assertTextEquals("একক নির্বাচন করুন")
+            .assertTextEquals("মাত্রার একক নামের সাথে লিখুন (যেমন: 500 mg)")
 
         // Switch to Med 1 (type mismatch STRENGTH_UNIT) via checklist jump
         composeTestRule.onNodeWithTag("validation_checklist_toggle_button").performClick()
@@ -565,7 +565,7 @@ class ValidationErrorChecklistBannerTest {
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Error))
         composeTestRule.onNodeWithTag("medicine_form_1_error_strength_unit")
             .assertIsDisplayed()
-            .assertTextEquals("ওষুধের ধরন অনুযায়ী সঠিক মাত্রার একক নির্বাচন করুন")
+            .assertTextEquals("ওষুধের ধরনের সাথে মেলে এমন একক লিখুন (যেমন: 500 mg)")
 
         // Fixing the name's strength+unit text clears the STRENGTH_UNIT issue from validatePrescriptionDraft
         viewModel.updateMedicineNameAt(idx1, "Histacin 100 mg/5mL")

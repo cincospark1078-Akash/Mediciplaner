@@ -388,9 +388,9 @@ fun MedicineFormCard(
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = if (isStrengthUnitMissing) {
-                                "একক নির্বাচন করুন"
+                                "মাত্রার একক নামের সাথে লিখুন (যেমন: 500 mg)"
                             } else {
-                                "ওষুধের ধরন অনুযায়ী সঠিক মাত্রার একক নির্বাচন করুন"
+                                "ওষুধের ধরনের সাথে মেলে এমন একক লিখুন (যেমন: 500 mg)"
                             },
                             style = MaterialTheme.typography.labelMedium,
                             color = MediciTheme.colors.warning,

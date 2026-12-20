@@ -2010,6 +2010,15 @@ class PrescriptionCarouselViewModel(
                         _isSaving.value = false
                         return@launch
                     }
+                    if (med.strengthUnit.isNotBlank() &&
+                        !UnitValidator.isStrengthUnitValid(med.type, med.strengthUnit)
+                    ) {
+                        val msg = "ওষুধের ধরন অনুযায়ী সঠিক মাত্রার একক নির্বাচন করুন"
+                        _errorMessage.value = msg
+                        _saveError.value = msg
+                        _isSaving.value = false
+                        return@launch
+                    }
                     if (!med.isAsNeeded) {
                         if (med.schedules.isEmpty()) {
                             val msg = "অনুগ্রহ করে সেবনের সময় সিলেক্ট করুন"
