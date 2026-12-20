@@ -110,7 +110,7 @@ class DoseAmountFieldTest {
         composeTestRule.waitForIdle()
 
         // Label uses "সেবনের পরিমাণ *" and helper matches SYRUP
-        composeTestRule.onNodeWithText("সেবনের পরিমাণ *", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("সেবনের পরিমাণ *", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_helper_morning")
             .performScrollTo()
             .assertTextEquals(context.getString(R.string.dose_helper_syrup))
@@ -141,7 +141,7 @@ class DoseAmountFieldTest {
         composeTestRule.waitForIdle()
 
         assertEquals("টি", viewModel.draftPrescription.value.medicines[0].schedules[0].doseUnit)
-        composeTestRule.onNodeWithText("সেবনের পরিমাণ *", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("সেবনের পরিমাণ *", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("medicine_form_0_dose_unit_badge_morning", useUnmergedTree = true)
             .performScrollTo()
             .assertTextEquals("টি")
@@ -181,7 +181,7 @@ class DoseAmountFieldTest {
         composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_morning").performScrollTo().performClick()
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText("গ্রহণের পরিমাণ *", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("গ্রহণের পরিমাণ *", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_helper_morning")
             .performScrollTo()
             .assertTextEquals(context.getString(R.string.dose_helper_injection))
@@ -226,7 +226,7 @@ class DoseAmountFieldTest {
         composeTestRule.waitForIdle()
 
         // SYRUP: ingested label + dropdown (mL, tsp)
-        composeTestRule.onNodeWithText("সেবনের পরিমাণ *", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("সেবনের পরিমাণ *", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("dose_amount_helper_morning")
             .assertTextEquals(context.getString(R.string.dose_helper_syrup))
         composeTestRule.onNodeWithTag("dose_unit_dropdown_morning", useUnmergedTree = true).performClick()
@@ -242,7 +242,7 @@ class DoseAmountFieldTest {
         currentSchedule = currentSchedule.copy(doseUnit = UnitHelper.getDoseUnitsForType(MedicineType.INJECTION).first())
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText("গ্রহণের পরিমাণ *", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("গ্রহণের পরিমাণ *", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("dose_amount_helper_morning")
             .assertTextEquals(context.getString(R.string.dose_helper_injection))
         composeTestRule.onNodeWithTag("dose_unit_dropdown_morning", useUnmergedTree = true).performClick()
@@ -258,7 +258,7 @@ class DoseAmountFieldTest {
         currentSchedule = currentSchedule.copy(doseUnit = UnitHelper.getDoseUnitsForType(MedicineType.TABLET).first())
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText("সেবনের পরিমাণ *", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("সেবনের পরিমাণ *", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("dose_amount_helper_morning")
             .assertTextEquals(context.getString(R.string.dose_helper_tablet_capsule))
         composeTestRule.onNodeWithTag("dose_unit_badge_morning", useUnmergedTree = true)
@@ -294,7 +294,7 @@ class DoseAmountFieldTest {
         composeTestRule.waitForIdle()
 
         // DROPS: administered label + dropdown (drop -> ফোঁটা, mL -> mL)
-        composeTestRule.onNodeWithText("গ্রহণের পরিমাণ *", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("গ্রহণের পরিমাণ *", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("dose_amount_helper_morning")
             .assertTextEquals(context.getString(R.string.dose_helper_drops))
         composeTestRule.onNodeWithTag("dose_unit_badge_morning", useUnmergedTree = true).assertTextEquals("ফোঁটা")
@@ -320,7 +320,7 @@ class DoseAmountFieldTest {
             )
             composeTestRule.waitForIdle()
 
-            composeTestRule.onNodeWithText(expectedLabel, useUnmergedTree = true).assertIsDisplayed()
+            composeTestRule.onNodeWithText(expectedLabel, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
             composeTestRule.onNodeWithTag("dose_amount_helper_morning")
                 .assertTextEquals(context.getString(getDoseAmountHelperResId(type)))
             composeTestRule.onNodeWithTag("dose_unit_badge_morning", useUnmergedTree = true)

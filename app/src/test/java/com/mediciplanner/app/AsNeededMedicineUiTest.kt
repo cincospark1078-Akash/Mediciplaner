@@ -326,6 +326,11 @@ class AsNeededMedicineUiTest {
         // Regular card (index 1 -> LazyColumn item 3): slot and duration errors shown
         composeTestRule.onNodeWithTag("add_prescription_lazy_column").performScrollToIndex(3)
         composeTestRule.waitForIdle()
+        // Only one card is expanded at a time; card 0 was expanded above, so expand card 1 first
+        if (composeTestRule.onAllNodesWithTag("medicine_form_1_error_slots").fetchSemanticsNodes().isEmpty()) {
+            composeTestRule.onNodeWithTag("medicine_form_card_toggle_1").performClick()
+            composeTestRule.waitForIdle()
+        }
         composeTestRule.onNodeWithTag("medicine_form_1_error_slots").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("medicine_form_1_error_duration").performScrollTo().assertIsDisplayed()
     }

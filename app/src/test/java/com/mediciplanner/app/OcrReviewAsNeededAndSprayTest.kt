@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -185,6 +186,10 @@ class OcrReviewAsNeededAndSprayTest {
             composeTestRule.onNodeWithTag("add_prescription_lazy_column")
                 .performScrollToIndex(3)
             composeTestRule.waitForIdle()
+            if (composeTestRule.onAllNodesWithTag("medicine_form_1_duration_input").fetchSemanticsNodes().isEmpty()) {
+                composeTestRule.onNodeWithTag("medicine_form_card_toggle_1").performClick()
+                composeTestRule.waitForIdle()
+            }
             composeTestRule.onNodeWithTag("medicine_form_1_duration_input")
                 .performScrollTo()
                 .performTextReplacement("7")
