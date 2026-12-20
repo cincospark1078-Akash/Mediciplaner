@@ -789,6 +789,9 @@ class AddPrescriptionListScreenTest {
         composeTestRule.waitForIdle()
 
         // Card 0 is auto-expanded on edit load; add NIGHT slot & change duration to 3
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.onAllNodesWithTag("medicine_form_card_content_0").fetchSemanticsNodes().isNotEmpty()
+        }
         composeTestRule.onNodeWithTag("medicine_form_card_content_0").assertIsDisplayed()
         composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_night").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_night").performScrollTo().performTextInput("1")
