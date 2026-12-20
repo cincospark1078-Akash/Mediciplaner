@@ -21,8 +21,13 @@ concurrency:
 
 jobs:
   test:
+    name: test (shard ${{ matrix.shard }})
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
 
     steps:
       - name: Checkout repository
@@ -43,22 +48,46 @@ jobs:
             keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           fi
 
+      - name: Gradle init script (live test logging, 2 parallel forks)
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/test-logging.gradle <<'GRADLE'
+          allprojects {
+            tasks.withType(Test).configureEach {
+              maxParallelForks = 2
+              testLogging {
+                events "passed", "failed", "skipped"
+                exceptionFormat "short"
+              }
+            }
+          }
+          GRADLE
+
+      - name: Select test classes for this shard
+        run: |
+          FILTER="${{ github.event.inputs.test_filter }}"
+          : > shard-args.txt
+          if [ -n "$FILTER" ]; then
+            if [ "${{ matrix.shard }}" = "0" ]; then echo "--tests $FILTER" > shard-args.txt; fi
+          else
+            find app/src/test -name '*Test.kt' | sed 's#.*/##; s#\.kt$##' | sort \
+              | awk -v s=${{ matrix.shard }} 'NR % 4 == s' \
+              | while read -r c; do printf -- '--tests *.%s ' "$c"; done > shard-args.txt
+          fi
+          echo "Shard ${{ matrix.shard }} classes:"; tr ' ' '\n' < shard-args.txt | grep -v '^--tests$' | grep -v '^$' | wc -l
+
       - name: Run unit tests
         run: |
           sed -i 's/\r$//' gradlew
           chmod +x gradlew
+          if [ ! -s shard-args.txt ]; then echo "Nothing to run in this shard."; exit 0; fi
           set -o pipefail
-          FILTER="${{ github.event.inputs.test_filter }}"
-          if [ -n "$FILTER" ]; then
-            ./gradlew :app:testDebugUnitTest --tests "$FILTER" --continue --no-daemon 2>&1 | tee gradle.log
-          else
-            ./gradlew :app:testDebugUnitTest --continue --no-daemon 2>&1 | tee gradle.log
-          fi
+          ./gradlew :app:testDebugUnitTest $(cat shard-args.txt) --continue --no-daemon 2>&1 | tee gradle.log
 
       - name: Per-class test summary
         if: always()
         run: |
-          python3 - <<'EOF'
+          python3 - <<'PY'
           import glob, os
           import xml.etree.ElementTree as ET
           rows, failed = [], []
@@ -74,7 +103,7 @@ jobs:
                       msg = (bad.get('message') or '').strip().splitlines()
                       failed.append(f"{r.get('name')}.{tc.get('name')}: {msg[0] if msg else ''}")
           total = sum(r[1] for r in rows); bad_total = sum(r[2] for r in rows); skipped = sum(r[3] for r in rows)
-          out = [f"## Unit test summary", f"**{total} tests, {bad_total} failed, {skipped} skipped, {len(rows)} classes**", "",
+          out = ["## Unit test summary (shard ${{ matrix.shard }})", f"**{total} tests, {bad_total} failed, {skipped} skipped, {len(rows)} classes**", "",
                  "| Class | Tests | Failed | Skipped |", "|---|---|---|---|"]
           out += [f"| {n} | {t} | {f} | {s} |" for n, t, f, s in rows]
           if failed:
@@ -85,7 +114,7 @@ jobs:
           p = os.environ.get('GITHUB_STEP_SUMMARY')
           if p:
               open(p, 'a', encoding='utf-8').write(text + "\n")
-          EOF
+          PY
 
       - name: Comment results on PR
         if: always() && github.event_name == 'pull_request'
@@ -93,14 +122,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           {
-            echo "### Unit test run (${{ job.status }})"
+            echo "### Unit test run, shard ${{ matrix.shard }} (${{ job.status }})"
             echo
-            if [ -f summary.md ]; then cat summary.md; else echo "_No test result files were produced (build likely failed before tests ran)._"; fi
+            if [ -f summary.md ]; then cat summary.md; else echo "_No test result files were produced._"; fi
             echo
-            echo "<details><summary>Gradle output, last 150 lines</summary>"
+            echo "<details><summary>Gradle output, last 120 lines</summary>"
             echo
             echo '```'
-            tail -n 150 gradle.log 2>/dev/null | cut -c1-300
+            tail -n 120 gradle.log 2>/dev/null | cut -c1-300
             echo '```'
             echo "</details>"
           } > comment.md
@@ -110,7 +139,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: unit-test-reports
+          name: unit-test-reports-shard-${{ matrix.shard }}
           path: |
             app/build/reports/tests/testDebugUnitTest
             app/build/test-results/testDebugUnitTest
