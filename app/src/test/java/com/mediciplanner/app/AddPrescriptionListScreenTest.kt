@@ -19,6 +19,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -327,6 +328,9 @@ class AddPrescriptionListScreenTest {
             }
         }
         composeTestRule.waitForIdle()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.onAllNodesWithTag("medicine_form_card_content_1").fetchSemanticsNodes().isNotEmpty()
+        }
 
         composeTestRule.onNodeWithTag("add_prescription_edit_badge").assertIsDisplayed()
         composeTestRule.onNodeWithTag("doctor_name_input").assertTextContains("ডা. হাসান")
@@ -785,6 +789,9 @@ class AddPrescriptionListScreenTest {
         composeTestRule.waitForIdle()
 
         // Card 0 is auto-expanded on edit load; add NIGHT slot & change duration to 3
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.onAllNodesWithTag("medicine_form_card_content_0").fetchSemanticsNodes().isNotEmpty()
+        }
         composeTestRule.onNodeWithTag("medicine_form_card_content_0").assertIsDisplayed()
         composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_night").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_night").performScrollTo().performTextInput("1")
@@ -971,6 +978,9 @@ class AddPrescriptionListScreenTest {
         }
         composeTestRule.waitForIdle()
 
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.onAllNodesWithTag("medicine_form_card_content_0").fetchSemanticsNodes().isNotEmpty()
+        }
         // Expanded card with existing imagePath keeps additional info collapsed initially with presence summary
         composeTestRule.onNodeWithTag("medicine_form_card_content_0").assertIsDisplayed()
         composeTestRule.onNodeWithTag("medicine_form_0_additional_info_summary", useUnmergedTree = true)

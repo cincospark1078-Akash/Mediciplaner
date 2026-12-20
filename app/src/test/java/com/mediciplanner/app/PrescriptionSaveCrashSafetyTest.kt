@@ -84,28 +84,41 @@ class PrescriptionSaveCrashSafetyTest {
 
     @Test
     fun reviewAndSave_whenRepositoryThrowsUnitValidationIllegalArgument_logsAndShowsTranslatedBengaliAndPreservesDraft() = runTest {
+        // The ViewModel now normalizes dose units itself, so an invalid unit can no longer be entered
+        // through its API. Simulate the repository-level UnitValidator failure with a fake DAO instead.
+        val fakeDao = object : com.mediciplanner.app.data.local.dao.PrescriptionDao by prescriptionDao {
+            override suspend fun insertFullPrescription(
+                prescription: PrescriptionEntity,
+                medicines: List<com.mediciplanner.app.data.local.entity.MedicineEntity>,
+                schedules: List<com.mediciplanner.app.data.local.entity.DoseScheduleEntity>
+            ) {
+                com.mediciplanner.app.data.util.UnitValidator.validateUnits(MedicineType.TABLET, null, "mL")
+            }
+        }
+        val vmWithFakeRepo = PrescriptionCarouselViewModel(
+            prescriptionRepository = PrescriptionRepository(fakeDao)
+        )
         val today = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
-        viewModel.updateDate(today)
-        viewModel.updateDoctorName("ডা. রহিম")
+        vmWithFakeRepo.updateDate(today)
+        vmWithFakeRepo.updateDoctorName("ডা. রহিম")
 
-        val medIdx = viewModel.addEmptyDraftMedicine()
-        viewModel.updateMedicineNameAt(medIdx, "নাপা")
-        viewModel.updateMedicineTypeAt(medIdx, MedicineType.TABLET)
-        viewModel.toggleSlotAt(medIdx, DoseSlot.MORNING)
-        viewModel.updateScheduleDoseAmountAt(medIdx, DoseSlot.MORNING, "1")
-        viewModel.updateSlotFoodRuleAt(medIdx, DoseSlot.MORNING, FoodRule.AFTER)
-        viewModel.updateDurationDaysAt(medIdx, "7")
-        // TABLET + "mL" passes ViewModel's non-blank validation and triggers UnitValidator IllegalArgumentException inside saveFullPrescription
-        viewModel.updateScheduleDoseUnitAt(medIdx, DoseSlot.MORNING, "mL")
+        val medIdx = vmWithFakeRepo.addEmptyDraftMedicine()
+        vmWithFakeRepo.updateMedicineNameAt(medIdx, "নাপা")
+        vmWithFakeRepo.updateMedicineTypeAt(medIdx, MedicineType.TABLET)
+        vmWithFakeRepo.toggleSlotAt(medIdx, DoseSlot.MORNING)
+        vmWithFakeRepo.updateScheduleDoseAmountAt(medIdx, DoseSlot.MORNING, "1")
+        vmWithFakeRepo.updateSlotFoodRuleAt(medIdx, DoseSlot.MORNING, FoodRule.AFTER)
+        vmWithFakeRepo.updateDurationDaysAt(medIdx, "7")
+        vmWithFakeRepo.updateScheduleDoseUnitAt(medIdx, DoseSlot.MORNING, "pcs")
 
         ShadowLog.clear()
         var successCalled = false
-        viewModel.reviewAndSave(onSuccess = { successCalled = true }).join()
+        vmWithFakeRepo.reviewAndSave(onSuccess = { successCalled = true }).join()
 
         assertFalse(successCalled)
-        assertFalse(viewModel.isSaving.value)
-        val errorMsg = viewModel.errorMessage.value
-        val saveErr = viewModel.saveError.value
+        assertFalse(vmWithFakeRepo.isSaving.value)
+        val errorMsg = vmWithFakeRepo.errorMessage.value
+        val saveErr = vmWithFakeRepo.saveError.value
         assertNotNull(errorMsg)
         assertEquals(errorMsg, saveErr)
         assertTrue(errorMsg!!.contains("ডোজের একক 'mL'"))
@@ -125,11 +138,11 @@ class PrescriptionSaveCrashSafetyTest {
         )
 
         // Verify draft state remains completely intact
-        assertEquals(today, viewModel.draftPrescription.value.date)
-        assertEquals("ডা. রহিম", viewModel.draftPrescription.value.doctorName)
-        assertEquals(1, viewModel.draftPrescription.value.medicines.size)
-        assertEquals("নাপা", viewModel.draftPrescription.value.medicines[0].name)
-        assertEquals("1", viewModel.draftPrescription.value.medicines[0].schedules[0].doseAmount)
+        assertEquals(today, vmWithFakeRepo.draftPrescription.value.date)
+        assertEquals("ডা. রহিম", vmWithFakeRepo.draftPrescription.value.doctorName)
+        assertEquals(1, vmWithFakeRepo.draftPrescription.value.medicines.size)
+        assertEquals("নাপা", vmWithFakeRepo.draftPrescription.value.medicines[0].name)
+        assertEquals("1", vmWithFakeRepo.draftPrescription.value.medicines[0].schedules[0].doseAmount)
     }
 
     @Test

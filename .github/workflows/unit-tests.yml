@@ -55,6 +55,7 @@ jobs:
           allprojects {
             tasks.withType(Test).configureEach {
               maxParallelForks = 2
+              maxHeapSize = "3g"
               testLogging {
                 events "passed", "failed", "skipped"
                 exceptionFormat "short"
@@ -101,7 +102,9 @@ jobs:
                       bad = tc.find('error')
                   if bad is not None:
                       msg = (bad.get('message') or '').strip().splitlines()
-                      failed.append(f"{r.get('name')}.{tc.get('name')}: {msg[0] if msg else ''}")
+                      detail = [l.strip() for l in (bad.text or '').strip().splitlines()][:14]
+                      extra = "\n".join("    " + d[:240] for d in (msg[1:6] + detail))
+                      failed.append(f"{r.get('name')}.{tc.get('name')}: {msg[0] if msg else ''}\n```\n{extra}\n```")
           total = sum(r[1] for r in rows); bad_total = sum(r[2] for r in rows); skipped = sum(r[3] for r in rows)
           out = ["## Unit test summary (shard ${{ matrix.shard }})", f"**{total} tests, {bad_total} failed, {skipped} skipped, {len(rows)} classes**", "",
                  "| Class | Tests | Failed | Skipped |", "|---|---|---|---|"]

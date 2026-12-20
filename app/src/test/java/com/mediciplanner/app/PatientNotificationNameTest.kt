@@ -409,7 +409,7 @@ class PatientNotificationNameTest {
         val singleNotifications = awaitPostedNotifications(1)
         assertEquals(1, singleNotifications.size)
         val singleLowStockBody = singleNotifications.first().extras.getString(Notification.EXTRA_TEXT)
-        val expectedSingleLowStockBody = context.getString(R.string.notification_low_stock_body, "নাপা")
+        val expectedSingleLowStockBody = context.getString(R.string.notification_low_stock_days_body, "নাপা", "৫")
         assertEquals(expectedSingleLowStockBody, singleLowStockBody)
 
         // Reset notifications and add second patient
@@ -444,7 +444,7 @@ class PatientNotificationNameTest {
         val postedTwo = twoPatientNotifications.first()
         assertNotNull(postedTwo)
         val twoPatientLowStockBody = postedTwo.extras.getString(Notification.EXTRA_TEXT) ?: ""
-        val expectedBaseTwo = context.getString(R.string.notification_low_stock_body, "সেকলো")
+        val expectedBaseTwo = context.getString(R.string.notification_low_stock_days_body, "সেকলো", "৫")
         assertEquals(
             context.getString(R.string.notification_body_with_patient, secondPatientName, expectedBaseTwo),
             twoPatientLowStockBody
