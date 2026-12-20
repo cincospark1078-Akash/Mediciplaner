@@ -147,4 +147,34 @@ class ReviewAndSaveMergeFlagTest {
         assertFalse("Legacy mergeDraftMedicineState = true should still validate _draftMedicine", saved)
         assertEquals("অনুগ্রহ করে ওষুধ সেবনের মেয়াদ (কত দিন) লিখুন", viewModel.saveError.value)
     }
+
+    @Test
+    fun reviewAndSave_strengthUnitTypeMismatch_blocksSaveForBothMergeModes() = runTest {
+        for (merge in listOf(true, false)) {
+            viewModel.updateDate("2026-12-20")
+            val idx = viewModel.addEmptyDraftMedicine()
+            viewModel.updateMedicineNameAt(idx, "Napa")
+            viewModel.updateMedicineTypeAt(idx, MedicineType.TABLET)
+            viewModel.updateStrengthAt(idx, "500")
+            viewModel.updateStrengthUnitAt(idx, "ml") // invalid unit for TABLET
+            viewModel.toggleSlotAt(idx, DoseSlot.MORNING)
+            viewModel.updateScheduleDoseAmountAt(idx, DoseSlot.MORNING, "1")
+            viewModel.updateSlotFoodRuleAt(idx, DoseSlot.MORNING, FoodRule.AFTER)
+            viewModel.updateDurationDaysAt(idx, "5")
+
+            var saved = false
+            viewModel.reviewAndSave(
+                onSuccess = { saved = true },
+                mergeDraftMedicineState = merge
+            ).join()
+
+            assertFalse("mismatched strength unit must block save (merge=$merge)", saved)
+            assertEquals(
+                "ওষুধের ধরন অনুযায়ী সঠিক মাত্রার একক নির্বাচন করুন",
+                viewModel.saveError.value
+            )
+            assertTrue(prescriptionRepository.allPrescriptionsWithMedicines.first().isEmpty())
+            viewModel.removeDraftMedicineAt(idx)
+        }
+    }
 }
