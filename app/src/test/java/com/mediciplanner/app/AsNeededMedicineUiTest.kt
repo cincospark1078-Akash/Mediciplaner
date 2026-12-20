@@ -339,6 +339,9 @@ class AsNeededMedicineUiTest {
     @Test
     fun prescriptionListAndDetailSheet_rendersAsNeededMedicineWithBadgeAndNoCrash() {
         val patientId = ensureSmallestPatientId()
+        // The list only shows the active patient's prescriptions; make that explicit so the test
+        // does not depend on active-patient state left over from other tests in the same JVM.
+        runBlocking { app.activePatientRepository.setActivePatient(patientId) }
         val presId = "pres-as-needed-ui-1"
         val asNeededMedId = "med-as-needed-ui-1"
         val regularMedId = "med-regular-ui-1"
