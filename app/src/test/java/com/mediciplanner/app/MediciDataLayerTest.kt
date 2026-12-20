@@ -1016,7 +1016,10 @@ class MediciDataLayerTest {
                     foodRule = FoodRule.AFTER,
                     createdAt = "2026-11-24T08:00:00",
                     stockCount = 7,
-                    initialStock = 7
+                    initialStock = 7,
+                    // Fixed-course medicine: the count-based low-stock threshold applies.
+                    // Without durationDays it is treated as "ongoing" and uses days-based stock logic.
+                    durationDays = 30
                 )
             ),
             schedules = listOf(
