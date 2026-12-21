@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -74,28 +75,29 @@ data class TrackUiState(
     val completedDosesForDate: Int = 0,
     val isLoading: Boolean = false,
     val timeFormat: String = ThemePreferences.TIME_FORMAT_12H,
-    val selectedSlot: DoseSlot? = null,
+    val selectedSlots: Set<DoseSlot> = emptySet(),
     val selectedTypes: Set<MedicineType> = emptySet(),
     val selectedFoodRules: Set<FoodRule> = emptySet(),
     val nameQuery: String = ""
 ) {
+    val selectedSlot: DoseSlot? get() = selectedSlots.singleOrNull()
     val isFutureDate: Boolean get() = selectedDate.isAfter(todayDate)
     val is24Hour: Boolean get() = timeFormat == ThemePreferences.TIME_FORMAT_24H
     val hasActiveFilters: Boolean
-        get() = selectedSlot != null ||
+        get() = selectedSlots.isNotEmpty() ||
             selectedTypes.isNotEmpty() ||
             selectedFoodRules.isNotEmpty() ||
-            nameQuery.isNotEmpty()
+            nameQuery.isNotBlank()
 
     val filteredGroupedHistory: Map<DoseSlot, List<TrackDoseItem>>
         get() {
-            val slot = selectedSlot
             val trimmedQuery = nameQuery.trim()
+            val hasSlotFilter = selectedSlots.isNotEmpty()
             val hasTypeFilter = selectedTypes.isNotEmpty()
             val hasFoodRuleFilter = selectedFoodRules.isNotEmpty()
             val hasNameFilter = trimmedQuery.isNotEmpty()
 
-            val slotFiltered = if (slot == null) groupedHistory else groupedHistory.filterKeys { it == slot }
+            val slotFiltered = if (!hasSlotFilter) groupedHistory else groupedHistory.filterKeys { it in selectedSlots }
             if (!hasTypeFilter && !hasFoodRuleFilter && !hasNameFilter) {
                 return slotFiltered
             }
@@ -118,7 +120,7 @@ data class TrackUiState(
 }
 
 private data class TrackFilterState(
-    val selectedSlot: DoseSlot?,
+    val selectedSlots: Set<DoseSlot>,
     val selectedTypes: Set<MedicineType>,
     val selectedFoodRules: Set<FoodRule>,
     val nameQuery: String
@@ -147,8 +149,16 @@ class TrackViewModel(
         _clockTick.update { it + 1 }
     }
 
-    private val _selectedSlot = MutableStateFlow<DoseSlot?>(null)
-    val selectedSlot: StateFlow<DoseSlot?> = _selectedSlot
+    private val _selectedSlots = MutableStateFlow<Set<DoseSlot>>(emptySet())
+    val selectedSlots: StateFlow<Set<DoseSlot>> = _selectedSlots.asStateFlow()
+
+    val selectedSlot: StateFlow<DoseSlot?> = _selectedSlots
+        .map { it.singleOrNull() }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.Eagerly,
+            initialValue = null
+        )
 
     private val _selectedTypes = MutableStateFlow<Set<MedicineType>>(emptySet())
     val selectedTypes: StateFlow<Set<MedicineType>> = _selectedTypes.asStateFlow()
@@ -173,13 +183,13 @@ class TrackViewModel(
         } ?: prescriptionRepository.allPrescriptionsWithMedicines
 
     private val filterStateFlow: Flow<TrackFilterState> = combine(
-        _selectedSlot,
+        _selectedSlots,
         _selectedTypes,
         _selectedFoodRules,
         _nameQuery
-    ) { selectedSlot, selectedTypes, selectedFoodRules, nameQuery ->
+    ) { selectedSlots, selectedTypes, selectedFoodRules, nameQuery ->
         TrackFilterState(
-            selectedSlot = selectedSlot,
+            selectedSlots = selectedSlots,
             selectedTypes = selectedTypes,
             selectedFoodRules = selectedFoodRules,
             nameQuery = nameQuery
@@ -323,7 +333,7 @@ class TrackViewModel(
             completedDosesForDate = completed,
             isLoading = false,
             timeFormat = timeFormat,
-            selectedSlot = filterState.selectedSlot,
+            selectedSlots = filterState.selectedSlots,
             selectedTypes = filterState.selectedTypes,
             selectedFoodRules = filterState.selectedFoodRules,
             nameQuery = filterState.nameQuery
@@ -339,7 +349,13 @@ class TrackViewModel(
     }
 
     fun selectSlot(slot: DoseSlot?) {
-        _selectedSlot.value = slot
+        _selectedSlots.value = if (slot == null) emptySet() else setOf(slot)
+    }
+
+    fun toggleSlotFilter(slot: DoseSlot) {
+        _selectedSlots.update { current ->
+            if (slot in current) current - slot else current + slot
+        }
     }
 
     fun toggleTypeFilter(type: MedicineType) {
@@ -354,12 +370,20 @@ class TrackViewModel(
         }
     }
 
+    fun setSingleTypeFilter(type: MedicineType?) {
+        _selectedTypes.value = if (type == null) emptySet() else setOf(type)
+    }
+
+    fun setSingleFoodRuleFilter(rule: FoodRule?) {
+        _selectedFoodRules.value = if (rule == null) emptySet() else setOf(rule)
+    }
+
     fun updateNameQuery(query: String) {
         _nameQuery.value = query
     }
 
     fun clearAllFilters() {
-        _selectedSlot.value = null
+        _selectedSlots.value = emptySet()
         _selectedTypes.value = emptySet()
         _selectedFoodRules.value = emptySet()
         _nameQuery.value = ""

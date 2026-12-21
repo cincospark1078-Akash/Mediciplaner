@@ -208,7 +208,7 @@ class MedicineCardFixesTest {
         }
         composeTestRule.waitForIdle()
 
-        // Food rule starts unselected in ExposedDropdownMenuBox with helper text (no chips)
+        // Food rule starts unselected in common ExposedDropdownMenuBox (no chips, no duplicated per-slot dropdown)
         FoodRule.entries.forEach { rule ->
             composeTestRule
                 .onNodeWithTag("medicine_form_0_food_rule_night_${rule.name.lowercase()}")
@@ -218,14 +218,17 @@ class MedicineCardFixesTest {
                 .assertDoesNotExist()
         }
         composeTestRule
-            .onNodeWithTag("medicine_form_0_food_rule_dropdown_night")
+            .onNodeWithTag("medicine_form_0_common_food_rule_dropdown")
             .performScrollTo()
             .assertIsDisplayed()
+            .assertTextContains(context.getString(R.string.field_food_rule_ingested))
         composeTestRule
-            .onNodeWithTag("medicine_form_0_food_rule_helper_night")
+            .onNodeWithTag("medicine_form_0_food_rule_dropdown_night")
+            .assertDoesNotExist()
+        composeTestRule
+            .onNodeWithTag("medicine_form_0_slot_override_button_night")
             .performScrollTo()
             .assertIsDisplayed()
-            .assertTextEquals(context.getString(R.string.food_rule_helper_unselected))
         // Dose unit and dose amount do not pre-fill "pcs" or "1"
         composeTestRule.onNodeWithText("pcs").assertDoesNotExist()
     }

@@ -424,24 +424,32 @@ class AddPrescriptionListScreenTest {
         composeTestRule.onNodeWithTag("medicine_form_0_slot_section_morning").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("medicine_form_0_slot_time_morning").performScrollTo().assertIsDisplayed()
 
-        // Fractional / decimal dose amount
-        composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_morning").performScrollTo().performTextClearance()
-        composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_morning").performTextInput("1/2")
+        // Fractional / decimal common dose amount
+        composeTestRule.onNodeWithTag("medicine_form_0_common_dose_amount").performScrollTo().performTextClearance()
+        composeTestRule.onNodeWithTag("medicine_form_0_common_dose_amount").performTextInput("1/2")
         composeTestRule.waitForIdle()
+        assertEquals("1/2", viewModel.draftPrescription.value.medicines[0].commonDoseAmount)
         assertEquals("1/2", viewModel.draftPrescription.value.medicines[0].schedules[0].doseAmount)
         assertEquals(0.5, viewModel.draftPrescription.value.medicines[0].schedules[0].parsedDoseAmount!!, 1e-6)
 
         // Dose Unit is auto-synced from TABLET
+        assertEquals("টি", viewModel.draftPrescription.value.medicines[0].commonDoseUnit)
         assertEquals("টি", viewModel.draftPrescription.value.medicines[0].schedules[0].doseUnit)
 
-        // Food Rule ExposedDropdownMenuBox
-        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_dropdown_morning").performScrollTo().performClick()
+        // Common Food Rule ExposedDropdownMenuBox
+        composeTestRule.onNodeWithTag("medicine_form_0_common_food_rule_dropdown").performScrollTo().performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_option_morning_empty").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("medicine_form_0_common_food_rule_option_empty").performScrollTo().performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_dropdown_morning")
+        composeTestRule.onNodeWithTag("medicine_form_0_common_food_rule_dropdown")
             .assertTextContains(context.getString(R.string.food_empty))
+        assertEquals(FoodRule.EMPTY, viewModel.draftPrescription.value.medicines[0].commonFoodRule)
         assertEquals(FoodRule.EMPTY, viewModel.draftPrescription.value.medicines[0].schedules[0].foodRule)
+
+        // Inherited expanded slot shows override button instead of duplicated dose/food inputs
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_override_button_morning").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_morning").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_dropdown_morning").assertDoesNotExist()
 
         // 5. Interval Chips + Custom Interval Dialog
         composeTestRule.onNodeWithTag("medicine_form_0_interval_chip_2").performScrollTo().performClick()
@@ -515,11 +523,11 @@ class AddPrescriptionListScreenTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_morning").performScrollTo().performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_morning").performScrollTo().performTextClearance()
-        composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_morning").performTextInput("0.5")
-        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_dropdown_morning").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("medicine_form_0_common_dose_amount").performScrollTo().performTextClearance()
+        composeTestRule.onNodeWithTag("medicine_form_0_common_dose_amount").performTextInput("0.5")
+        composeTestRule.onNodeWithTag("medicine_form_0_common_food_rule_dropdown").performScrollTo().performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_option_morning_before").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("medicine_form_0_common_food_rule_option_before").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_interval_chip_1").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("medicine_form_0_duration_input").performScrollTo().performTextInput("14")
@@ -619,17 +627,17 @@ class AddPrescriptionListScreenTest {
         composeTestRule.onNodeWithTag("medicine_form_0_error_slots").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("medicine_form_0_error_duration").performScrollTo().assertIsDisplayed()
 
-        // 3. Select Morning slot without Type (so doseUnit is blank) & clear doseAmount -> shows BOTH doseAmount and doseUnit errors
+        // 3. Select Morning slot without Type (so doseUnit is blank) & clear common doseAmount -> shows BOTH common doseAmount and doseUnit errors
         composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_morning").performScrollTo().performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_morning").performScrollTo().performTextClearance()
+        composeTestRule.onNodeWithTag("medicine_form_0_common_dose_amount").performScrollTo().performTextClearance()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("add_prescription_save_button").performClick()
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithTag("medicine_form_0_error_dose_amount_morning").performScrollTo().assertIsDisplayed()
-        composeTestRule.onNodeWithTag("medicine_form_0_error_dose_unit_morning").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("medicine_form_0_error_common_dose_amount").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("medicine_form_0_error_common_dose_unit").performScrollTo().assertIsDisplayed()
         assertTrue(prescriptionDao.getAllPrescriptionsWithMedicines().first().isEmpty())
     }
 
@@ -665,16 +673,12 @@ class AddPrescriptionListScreenTest {
         composeTestRule.onNodeWithTag("medicine_form_0_type_option_tablet").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_morning").performScrollTo().performClick()
-        composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_morning").performScrollTo().performTextInput("1")
-        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_dropdown_morning").performScrollTo().performClick()
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_option_morning_after").performScrollTo().performClick()
-        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_night").performScrollTo().performClick()
-        composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_night").performScrollTo().performTextInput("1")
-        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_dropdown_night").performScrollTo().performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_option_night_after").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("medicine_form_0_common_dose_amount").performScrollTo().performTextInput("1")
+        composeTestRule.onNodeWithTag("medicine_form_0_common_food_rule_dropdown").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_common_food_rule_option_after").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_duration_input").performScrollTo().performTextInput("3")
         composeTestRule.waitForIdle()
@@ -794,11 +798,13 @@ class AddPrescriptionListScreenTest {
         }
         composeTestRule.onNodeWithTag("medicine_form_card_content_0").assertIsDisplayed()
         composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_night").performScrollTo().performClick()
-        composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_night").performScrollTo().performTextInput("1")
-        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_dropdown_night").performScrollTo().performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_option_night_after").performScrollTo().performClick()
-        composeTestRule.waitForIdle()
+        // Newly added NIGHT slot inherits v1 common dose (1 টি) & food rule (BEFORE)
+        val nightDraft = viewModel.draftPrescription.value.medicines[0].schedules.first { it.slot == DoseSlot.NIGHT }
+        assertEquals("1", nightDraft.doseAmount)
+        assertEquals("টি", nightDraft.doseUnit)
+        assertEquals(FoodRule.BEFORE, nightDraft.foodRule)
+        assertFalse(nightDraft.isCustomOverride)
         composeTestRule.onNodeWithTag("medicine_form_0_duration_input").performScrollTo().performTextClearance()
         composeTestRule.onNodeWithTag("medicine_form_0_duration_input").performTextInput("3")
         composeTestRule.waitForIdle()

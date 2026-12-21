@@ -278,21 +278,28 @@ fun AddPrescriptionListScreen(
                 val targetMed = medicines.getOrNull(resolvedIndex)
                 if (targetMed != null && resolvedIndex >= 0) {
                     val waitForCardExpand = expandedMedicineDraftId != targetMed.draftId
-                    val waitForSlotExpand = target.slot != null &&
-                        targetMed.schedules.firstOrNull { it.slot == target.slot }?.isExpanded != true
+                    val isCommonField = target.field in setOf(
+                        MedicineErrorField.COMMON_DOSE_AMOUNT,
+                        MedicineErrorField.COMMON_DOSE_UNIT,
+                        MedicineErrorField.COMMON_FOOD_RULE
+                    )
+                    val resolvedSlot = if (isCommonField) null else target.slot
+                    val waitForSlotExpand = resolvedSlot != null &&
+                        targetMed.schedules.firstOrNull { it.slot == resolvedSlot }?.isExpanded != true
                     expandedMedicineDraftId = targetMed.draftId
                     lastAutoSelectedDraftId = targetMed.draftId
-                    if (target.slot != null) {
-                        viewModel.expandSlotAt(resolvedIndex, target.slot)
+                    if (resolvedSlot != null) {
+                        viewModel.expandSlotAt(resolvedIndex, resolvedSlot)
                     }
                     activeScreenJump = nextToken to target.copy(
                         draftId = targetMed.draftId,
-                        medicineIndex = resolvedIndex
+                        medicineIndex = resolvedIndex,
+                        slot = resolvedSlot
                     )
                     activeCardJump = targetMed.draftId to ValidationFieldJumpRequest(
                         token = nextToken,
                         field = target.field,
-                        slot = target.slot,
+                        slot = resolvedSlot,
                         waitForCardExpand = waitForCardExpand,
                         waitForSlotExpand = waitForSlotExpand
                     )
@@ -994,8 +1001,21 @@ fun AddPrescriptionListScreen(
                         onOngoingChanged = { viewModel.updateMedicineOngoingAt(index, it) },
                         onStrengthChanged = { viewModel.updateStrengthAt(index, it) },
                         onStrengthUnitChanged = { viewModel.updateStrengthUnitAt(index, it) },
-                        onToggleSlot = { viewModel.toggleSlotAt(index, it) },
-                        onToggleSlotExpanded = { viewModel.toggleScheduleExpandedAt(index, it) },
+                        onToggleSlot = {
+                            focusManager.clearFocus()
+                            viewModel.toggleSlotAt(index, it)
+                        },
+                        onToggleSlotExpanded = {
+                            focusManager.clearFocus()
+                            viewModel.toggleScheduleExpandedAt(index, it)
+                        },
+                        onCommonDoseAmountChanged = { viewModel.updateCommonDoseAmountAt(index, it) },
+                        onCommonDoseUnitChanged = { viewModel.updateCommonDoseUnitAt(index, it) },
+                        onCommonFoodRuleChanged = { viewModel.updateCommonFoodRuleAt(index, it) },
+                        onSlotOverrideChanged = { slot, isOverride ->
+                            focusManager.clearFocus()
+                            viewModel.setSlotOverrideAt(index, slot, isOverride)
+                        },
                         onSlotTimeChanged = { slot, time -> viewModel.updateScheduleTimeAt(index, slot, time) },
                         onSlotDoseAmountChanged = { slot, amt -> viewModel.updateScheduleDoseAmountAt(index, slot, amt) },
                         onSlotDoseUnitChanged = { slot, unit -> viewModel.updateScheduleDoseUnitAt(index, slot, unit) },
@@ -1146,6 +1166,9 @@ fun AddPrescriptionListScreen(
                             }
                             val isSlotIssue = firstMedIssue.field in setOf(
                                 MedicineErrorField.SLOTS,
+                                MedicineErrorField.COMMON_DOSE_AMOUNT,
+                                MedicineErrorField.COMMON_DOSE_UNIT,
+                                MedicineErrorField.COMMON_FOOD_RULE,
                                 MedicineErrorField.SLOT_TIME,
                                 MedicineErrorField.SLOT_DOSE_AMOUNT,
                                 MedicineErrorField.SLOT_DOSE_UNIT,

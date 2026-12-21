@@ -9,6 +9,8 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.CreationExtras
 import com.google.gson.Gson
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
 import com.google.gson.reflect.TypeToken
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.util.DoseAmountHelper
@@ -73,6 +75,7 @@ data class DraftSchedule(
     val doseUnit: String = "",
     val isExpanded: Boolean = true,
     val foodRule: FoodRule? = null,
+    val isCustomOverride: Boolean = false,
     val id: String = UUID.randomUUID().toString()
 ) {
     val parsedDoseAmount: Double?
@@ -85,6 +88,9 @@ data class DraftMedicine(
     val strength: String = "",
     val strengthUnit: String = "",
     val schedules: List<DraftSchedule> = emptyList(),
+    val commonDoseAmount: String = "",
+    val commonDoseUnit: String = "",
+    val commonFoodRule: FoodRule? = null,
     val foodRule: FoodRule = FoodRule.AFTER,
     val durationDays: String = "",
     val intervalDays: Int = 1,
@@ -112,6 +118,9 @@ enum class MedicineErrorField {
     TYPE,
     STRENGTH_UNIT,
     SLOTS,
+    COMMON_DOSE_AMOUNT,
+    COMMON_DOSE_UNIT,
+    COMMON_FOOD_RULE,
     SLOT_TIME,
     SLOT_DOSE_AMOUNT,
     SLOT_DOSE_UNIT,
@@ -249,6 +258,33 @@ fun validatePrescriptionDraft(draft: DraftPrescription): List<PrescriptionValida
             if (med.schedules.isEmpty()) {
                 addMedIssue(MedicineErrorField.SLOTS, "সেবনের সময় সিলেক্ট করুন")
             } else {
+                val hasInheritedSchedules = med.schedules.any { !it.isCustomOverride }
+                if (hasInheritedSchedules) {
+                    if (med.commonDoseAmount.isBlank()) {
+                        addMedIssue(
+                            field = MedicineErrorField.COMMON_DOSE_AMOUNT,
+                            message = "সব স্লটে একই: ডোজ পরিমাণ প্রদান করুন"
+                        )
+                    } else if (DoseAmountHelper.parseDoseAmount(med.commonDoseAmount) == null) {
+                        addMedIssue(
+                            field = MedicineErrorField.COMMON_DOSE_AMOUNT,
+                            message = "সব স্লটে একই: সঠিক ডোজ পরিমাণ লিখুন (যেমন: 1, 0.5, 1/2)"
+                        )
+                    }
+                    if (resolveScheduleDoseUnit(med.commonDoseUnit, med.type).isBlank()) {
+                        addMedIssue(
+                            field = MedicineErrorField.COMMON_DOSE_UNIT,
+                            message = "সব স্লটে একই: ডোজ একক নির্বাচন করুন"
+                        )
+                    }
+                    if (med.commonFoodRule == null) {
+                        addMedIssue(
+                            field = MedicineErrorField.COMMON_FOOD_RULE,
+                            message = "সব স্লটে একই: খাবারের নিয়ম বাছুন"
+                        )
+                    }
+                }
+
                 med.schedules.forEach { sched ->
                     val slotBn = doseSlotToBengaliLabel(sched.slot)
                     if (sched.time.isBlank()) {
@@ -258,32 +294,34 @@ fun validatePrescriptionDraft(draft: DraftPrescription): List<PrescriptionValida
                             slot = sched.slot
                         )
                     }
-                    if (sched.doseAmount.isBlank()) {
-                        addMedIssue(
-                            field = MedicineErrorField.SLOT_DOSE_AMOUNT,
-                            message = "$slotBn: ডোজ পরিমাণ প্রদান করুন",
-                            slot = sched.slot
-                        )
-                    } else if (DoseAmountHelper.parseDoseAmount(sched.doseAmount) == null) {
-                        addMedIssue(
-                            field = MedicineErrorField.SLOT_DOSE_AMOUNT,
-                            message = "$slotBn: সঠিক ডোজ পরিমাণ লিখুন (যেমন: 1, 0.5, 1/2)",
-                            slot = sched.slot
-                        )
-                    }
-                    if (resolveScheduleDoseUnit(sched.doseUnit, med.type).isBlank()) {
-                        addMedIssue(
-                            field = MedicineErrorField.SLOT_DOSE_UNIT,
-                            message = "$slotBn: ডোজ একক নির্বাচন করুন",
-                            slot = sched.slot
-                        )
-                    }
-                    if (sched.foodRule == null) {
-                        addMedIssue(
-                            field = MedicineErrorField.SLOT_FOOD_RULE,
-                            message = "$slotBn: খাবারের নিয়ম বাছুন",
-                            slot = sched.slot
-                        )
+                    if (sched.isCustomOverride) {
+                        if (sched.doseAmount.isBlank()) {
+                            addMedIssue(
+                                field = MedicineErrorField.SLOT_DOSE_AMOUNT,
+                                message = "$slotBn: ডোজ পরিমাণ প্রদান করুন",
+                                slot = sched.slot
+                            )
+                        } else if (DoseAmountHelper.parseDoseAmount(sched.doseAmount) == null) {
+                            addMedIssue(
+                                field = MedicineErrorField.SLOT_DOSE_AMOUNT,
+                                message = "$slotBn: সঠিক ডোজ পরিমাণ লিখুন (যেমন: 1, 0.5, 1/2)",
+                                slot = sched.slot
+                            )
+                        }
+                        if (resolveScheduleDoseUnit(sched.doseUnit, med.type).isBlank()) {
+                            addMedIssue(
+                                field = MedicineErrorField.SLOT_DOSE_UNIT,
+                                message = "$slotBn: ডোজ একক নির্বাচন করুন",
+                                slot = sched.slot
+                            )
+                        }
+                        if (sched.foodRule == null) {
+                            addMedIssue(
+                                field = MedicineErrorField.SLOT_FOOD_RULE,
+                                message = "$slotBn: খাবারের নিয়ম বাছুন",
+                                slot = sched.slot
+                            )
+                        }
                     }
                 }
             }
@@ -322,6 +360,91 @@ fun groupPrescriptionValidationIssues(
 
 fun validatePrescriptionDraftGrouped(draft: DraftPrescription): List<PrescriptionValidationGroup> {
     return groupPrescriptionValidationIssues(validatePrescriptionDraft(draft))
+}
+
+/**
+ * Pure helper mirroring common dosing fields onto every non-overridden schedule while
+ * keeping overridden schedules independent (only ensuring their doseUnit stays synced to med.type).
+ */
+fun syncCommonDosing(med: DraftMedicine): DraftMedicine {
+    if (med.isAsNeeded) return med
+    val effectiveCommonUnit = resolveScheduleDoseUnit(med.commonDoseUnit, med.type)
+    val updatedSchedules = med.schedules.map { sched ->
+        if (sched.isCustomOverride) {
+            val resolvedSlotUnit = resolveScheduleDoseUnit(sched.doseUnit, med.type)
+            if (resolvedSlotUnit == sched.doseUnit) sched else sched.copy(doseUnit = resolvedSlotUnit)
+        } else {
+            if (
+                sched.doseAmount == med.commonDoseAmount &&
+                sched.doseUnit == effectiveCommonUnit &&
+                sched.foodRule == med.commonFoodRule
+            ) {
+                sched
+            } else {
+                sched.copy(
+                    doseAmount = med.commonDoseAmount,
+                    doseUnit = effectiveCommonUnit,
+                    foodRule = med.commonFoodRule
+                )
+            }
+        }
+    }
+    return if (effectiveCommonUnit == med.commonDoseUnit && updatedSchedules == med.schedules) {
+        med
+    } else {
+        med.copy(
+            commonDoseUnit = effectiveCommonUnit,
+            schedules = updatedSchedules
+        )
+    }
+}
+
+/**
+ * Pure helper populating common dosing defaults from a medicine's schedules using majority
+ * voting (ties broken by first appearance). Schedules whose dosing differs from the winning
+ * tuple are marked with isCustomOverride = true. Preserves isExpanded flags and null foodRule.
+ */
+fun deriveCommonDosingFromSchedules(med: DraftMedicine): DraftMedicine {
+    if (med.isAsNeeded) {
+        return med.copy(
+            commonDoseAmount = "",
+            commonDoseUnit = "",
+            commonFoodRule = null
+        )
+    }
+    if (med.schedules.isEmpty()) {
+        val resolvedCommonUnit = resolveScheduleDoseUnit(med.commonDoseUnit, med.type)
+        return if (resolvedCommonUnit == med.commonDoseUnit) med else med.copy(commonDoseUnit = resolvedCommonUnit)
+    }
+
+    val tuples = med.schedules.map { sched ->
+        Triple(
+            sched.doseAmount.trim(),
+            resolveScheduleDoseUnit(sched.doseUnit, med.type),
+            sched.foodRule
+        )
+    }
+    val counts = LinkedHashMap<Triple<String, String, FoodRule?>, Int>()
+    for (tuple in tuples) {
+        counts[tuple] = (counts[tuple] ?: 0) + 1
+    }
+    val winningTuple = counts.entries.maxByOrNull { it.value }!!.key
+
+    val updatedSchedules = med.schedules.mapIndexed { idx, sched ->
+        val tuple = tuples[idx]
+        sched.copy(
+            doseAmount = tuple.first,
+            doseUnit = tuple.second,
+            isCustomOverride = tuple != winningTuple
+        )
+    }
+
+    return med.copy(
+        commonDoseAmount = winningTuple.first,
+        commonDoseUnit = winningTuple.second,
+        commonFoodRule = winningTuple.third,
+        schedules = updatedSchedules
+    )
 }
 
 fun computeTotalMedicineQuantity(
@@ -488,8 +611,12 @@ fun hasPrescriptionChanged(
         val draftStrengthUnit = draftMed.strengthUnit.trim()
         if (origStrengthUnit != draftStrengthUnit) return true
 
-        // Food Rule
-        if (origMed.foodRule != draftMed.foodRule) return true
+        // Food Rule: when schedules exist on non-as-needed medicines, per-schedule comparison
+        // below is the source of truth (MedicineEntity.foodRule is derived from schedules on save),
+        // preventing false-positive/false-negative dirty state on all-overridden or legacy edits.
+        if (draftMed.isAsNeeded || draftMed.schedules.isEmpty()) {
+            if (origMed.foodRule != draftMed.foodRule) return true
+        }
 
         // Duration Days
         val origDuration = origMed.durationDays
@@ -716,14 +843,24 @@ class PrescriptionCarouselViewModel(
     }
 
     private fun restoreDraftFromSavedStateHandle() {
-        val restoredPrescription = savedStateHandle.get<String>(KEY_DRAFT_PRESCRIPTION)
+        val rawPrescriptionJson = savedStateHandle.get<String>(KEY_DRAFT_PRESCRIPTION)
             ?.takeIf { it.isNotBlank() }
+        val rawPrescriptionObj = rawPrescriptionJson?.let { json ->
+            runCatching { JsonParser.parseString(json).takeIf { it.isJsonObject }?.asJsonObject }.getOrNull()
+        }
+        val restoredPrescription = rawPrescriptionJson
             ?.let { json -> runCatching { gson.fromJson(json, DraftPrescription::class.java) }.getOrNull() }
             ?: DraftPrescription()
-        val restoredMedicine = savedStateHandle.get<String>(KEY_DRAFT_MEDICINE)
+
+        val rawMedicineJson = savedStateHandle.get<String>(KEY_DRAFT_MEDICINE)
             ?.takeIf { it.isNotBlank() }
+        val rawMedicineObj = rawMedicineJson?.let { json ->
+            runCatching { JsonParser.parseString(json).takeIf { it.isJsonObject }?.asJsonObject }.getOrNull()
+        }
+        val restoredMedicine = rawMedicineJson
             ?.let { json -> runCatching { gson.fromJson(json, DraftMedicine::class.java) }.getOrNull() }
             ?: DraftMedicine()
+
         val restoredSelectedIndex = savedStateHandle.get<Int>(KEY_SELECTED_MEDICINE_INDEX)
         val restoredExtractedText = savedStateHandle.get<String>(KEY_EXTRACTED_TEXT) ?: ""
         val restoredParsedMedicines = savedStateHandle.get<String>(KEY_PARSED_MEDICINES)
@@ -743,10 +880,8 @@ class PrescriptionCarouselViewModel(
             ?.takeIf { it.isNotBlank() }
             ?.let { raw -> runCatching { Uri.parse(raw) }.getOrNull() }
 
-        val syncedPrescription = restoredPrescription.copy(
-            medicines = restoredPrescription.medicines.map(::syncMedicineScheduleUnits)
-        )
-        val syncedMedicine = syncMedicineScheduleUnits(restoredMedicine)
+        val syncedPrescription = normalizeRestoredPrescription(restoredPrescription, rawPrescriptionObj)
+        val syncedMedicine = normalizeRestoredMedicine(restoredMedicine, rawMedicineObj)
 
         _draftPrescription.restoreWithoutPersist(syncedPrescription)
         _draftMedicine.restoreWithoutPersist(syncedMedicine)
@@ -758,13 +893,119 @@ class PrescriptionCarouselViewModel(
         _pendingOcrImageUri.restoreWithoutPersist(restoredPendingUri)
     }
 
+    private fun JsonObject.isMissingOrNull(key: String): Boolean {
+        return !has(key) || get(key).isJsonNull
+    }
+
+    @Suppress("USELESS_CAST")
+    private fun normalizeRestoredPrescription(
+        pres: DraftPrescription,
+        rawJson: JsonObject?
+    ): DraftPrescription {
+        val rawMedicines = pres.medicines as List<DraftMedicine>? ?: emptyList()
+        val rawMedicinesArray = rawJson
+            ?.get("medicines")
+            ?.takeIf { it.isJsonArray }
+            ?.asJsonArray
+        return pres.copy(
+            doctorName = (pres.doctorName as String?).orEmpty(),
+            location = (pres.location as String?).orEmpty(),
+            note = (pres.note as String?).orEmpty(),
+            prescriptionImagePaths = pres.prescriptionImagePaths as List<String>? ?: emptyList(),
+            medicines = rawMedicines.mapIndexed { idx, med ->
+                val medJson = rawMedicinesArray
+                    ?.takeIf { idx < it.size() && it[idx].isJsonObject }
+                    ?.get(idx)
+                    ?.asJsonObject
+                normalizeRestoredMedicine(med, medJson)
+            }
+        )
+    }
+
+    @Suppress("USELESS_CAST")
+    private fun normalizeRestoredMedicine(
+        med: DraftMedicine,
+        rawJson: JsonObject?
+    ): DraftMedicine {
+        val rawCommonAmount = med.commonDoseAmount as String?
+        val rawCommonUnit = med.commonDoseUnit as String?
+        val rawSchedules = med.schedules as List<DraftSchedule>? ?: emptyList()
+
+        val normalizedSchedules = rawSchedules.map { sched ->
+            val rawTime = sched.time as String?
+            val rawDoseAmount = sched.doseAmount as String?
+            val rawDoseUnit = sched.doseUnit as String?
+            val rawId = sched.id as String?
+            sched.copy(
+                time = rawTime.orEmpty(),
+                doseAmount = rawDoseAmount.orEmpty(),
+                doseUnit = rawDoseUnit.orEmpty(),
+                id = rawId?.takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString()
+            )
+        }
+
+        val normalized = med.copy(
+            name = (med.name as String?).orEmpty(),
+            strength = (med.strength as String?).orEmpty(),
+            strengthUnit = (med.strengthUnit as String?).orEmpty(),
+            schedules = normalizedSchedules,
+            commonDoseAmount = rawCommonAmount.orEmpty(),
+            commonDoseUnit = rawCommonUnit.orEmpty(),
+            foodRule = (med.foodRule as FoodRule?) ?: FoodRule.AFTER,
+            durationDays = (med.durationDays as String?).orEmpty(),
+            note = (med.note as String?).orEmpty(),
+            draftId = (med.draftId as String?)?.takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString()
+        )
+
+        if (normalized.isAsNeeded) {
+            return normalized.copy(
+                schedules = emptyList(),
+                commonDoseAmount = "",
+                commonDoseUnit = "",
+                commonFoodRule = null
+            )
+        }
+
+        val hasMissingCommonKeys = if (rawJson != null) {
+            rawJson.isMissingOrNull("commonDoseAmount") || rawJson.isMissingOrNull("commonDoseUnit")
+        } else {
+            rawCommonAmount == null || rawCommonUnit == null
+        }
+        val hasLegacyBlankCommonWithScheduleData =
+            normalized.commonDoseAmount.isBlank() &&
+                normalized.commonDoseUnit.isBlank() &&
+                normalized.commonFoodRule == null &&
+                normalizedSchedules.any {
+                    !it.isCustomOverride && (it.doseAmount.isNotBlank() || it.doseUnit.isNotBlank() || it.foodRule != null)
+                }
+
+        return if ((hasMissingCommonKeys || hasLegacyBlankCommonWithScheduleData) && normalizedSchedules.isNotEmpty()) {
+            syncCommonDosing(deriveCommonDosingFromSchedules(normalized))
+        } else {
+            syncCommonDosing(syncMedicineScheduleUnits(normalized))
+        }
+    }
+
     private fun syncMedicineScheduleUnits(medicine: DraftMedicine): DraftMedicine {
-        val medType = medicine.type ?: return medicine
+        if (medicine.isAsNeeded) return medicine
+        val medType = medicine.type ?: return syncCommonDosing(medicine)
+        val resolvedCommonUnit = resolveScheduleDoseUnit(medicine.commonDoseUnit, medType)
         val updatedSchedules = medicine.schedules.map { sched ->
             val resolvedUnit = resolveScheduleDoseUnit(sched.doseUnit, medType)
             if (resolvedUnit == sched.doseUnit) sched else sched.copy(doseUnit = resolvedUnit)
         }
-        return if (updatedSchedules == medicine.schedules) medicine else medicine.copy(schedules = updatedSchedules)
+        val unitSynced = if (
+            resolvedCommonUnit == medicine.commonDoseUnit &&
+            updatedSchedules == medicine.schedules
+        ) {
+            medicine
+        } else {
+            medicine.copy(
+                commonDoseUnit = resolvedCommonUnit,
+                schedules = updatedSchedules
+            )
+        }
+        return syncCommonDosing(unitSynced)
     }
 
     internal var lastCleanupJob: kotlinx.coroutines.Job? = null
@@ -1295,6 +1536,11 @@ class PrescriptionCarouselViewModel(
                 current.type == newType -> current.strengthUnit
                 else -> ""
             }
+            val newCommonDoseUnit = when {
+                current.isAsNeeded -> ""
+                current.type == newType -> resolveScheduleDoseUnit(current.commonDoseUnit, newType)
+                else -> defaultDoseUnit
+            }
             val updatedSchedules = current.schedules.map { schedule ->
                 val syncedUnit = if (current.type == newType) {
                     resolveScheduleDoseUnit(schedule.doseUnit, newType)
@@ -1304,11 +1550,14 @@ class PrescriptionCarouselViewModel(
                 schedule.copy(doseUnit = syncedUnit)
             }
 
-            current.copy(
-                type = newType,
-                strength = newStrength,
-                strengthUnit = newStrengthUnit,
-                schedules = updatedSchedules
+            syncCommonDosing(
+                current.copy(
+                    type = newType,
+                    strength = newStrength,
+                    strengthUnit = newStrengthUnit,
+                    commonDoseUnit = newCommonDoseUnit,
+                    schedules = updatedSchedules
+                )
             )
         }
     }
@@ -1376,7 +1625,7 @@ class PrescriptionCarouselViewModel(
                     isExpanded = true
                 )
             }
-            current.copy(schedules = updatedSchedules)
+            syncCommonDosing(current.copy(schedules = updatedSchedules))
         }
     }
 
@@ -1400,9 +1649,9 @@ class PrescriptionCarouselViewModel(
         val filtered = DoseAmountHelper.sanitizeDoseInput(amount)
         _draftMedicine.update { current ->
             val updated = current.schedules.map {
-                if (it.slot == slot) it.copy(doseAmount = filtered) else it
+                if (it.slot == slot) it.copy(doseAmount = filtered, isCustomOverride = true) else it
             }
-            current.copy(schedules = updated)
+            syncCommonDosing(current.copy(schedules = updated))
         }
     }
 
@@ -1411,9 +1660,9 @@ class PrescriptionCarouselViewModel(
         _draftMedicine.update { current ->
             val resolvedUnit = resolveScheduleDoseUnit(unit, current.type)
             val updated = current.schedules.map {
-                if (it.slot == slot) it.copy(doseUnit = resolvedUnit) else it
+                if (it.slot == slot) it.copy(doseUnit = resolvedUnit, isCustomOverride = true) else it
             }
-            current.copy(schedules = updated)
+            syncCommonDosing(current.copy(schedules = updated))
         }
     }
 
@@ -1422,9 +1671,9 @@ class PrescriptionCarouselViewModel(
         _saveError.value = null
         _draftMedicine.update { current ->
             val updated = current.schedules.map {
-                if (it.id == slotId) it.copy(foodRule = rule) else it
+                if (it.id == slotId) it.copy(foodRule = rule, isCustomOverride = true) else it
             }
-            current.copy(schedules = updated)
+            syncCommonDosing(current.copy(schedules = updated))
         }
     }
 
@@ -1433,9 +1682,9 @@ class PrescriptionCarouselViewModel(
         _saveError.value = null
         _draftMedicine.update { current ->
             val updated = current.schedules.map {
-                if (it.slot == slot) it.copy(foodRule = rule) else it
+                if (it.slot == slot) it.copy(foodRule = rule, isCustomOverride = true) else it
             }
-            current.copy(schedules = updated)
+            syncCommonDosing(current.copy(schedules = updated))
         }
     }
 
@@ -1596,7 +1845,7 @@ class PrescriptionCarouselViewModel(
     private fun updateMedicineAt(index: Int, transform: (DraftMedicine) -> DraftMedicine) {
         val currentMeds = _draftPrescription.value.medicines
         if (index !in currentMeds.indices) return
-        val updatedMed = syncMedicineScheduleUnits(transform(currentMeds[index]))
+        val updatedMed = syncCommonDosing(syncMedicineScheduleUnits(transform(currentMeds[index])))
         val updatedList = currentMeds.toMutableList().apply { this[index] = updatedMed }
         _draftPrescription.update { it.copy(medicines = updatedList) }
         if (_selectedMedicineIndex.value == index) {
@@ -1627,6 +1876,11 @@ class PrescriptionCarouselViewModel(
                 current.type == newType -> current.strengthUnit
                 else -> ""
             }
+            val newCommonDoseUnit = when {
+                current.isAsNeeded -> ""
+                current.type == newType -> resolveScheduleDoseUnit(current.commonDoseUnit, newType)
+                else -> defaultDoseUnit
+            }
             val updatedSchedules = current.schedules.map { schedule ->
                 val syncedUnit = if (current.type == newType) {
                     resolveScheduleDoseUnit(schedule.doseUnit, newType)
@@ -1639,6 +1893,7 @@ class PrescriptionCarouselViewModel(
                 type = newType,
                 strength = newStrength,
                 strengthUnit = newStrengthUnit,
+                commonDoseUnit = newCommonDoseUnit,
                 schedules = updatedSchedules
             )
         }
@@ -1729,12 +1984,65 @@ class PrescriptionCarouselViewModel(
         }
     }
 
+    fun updateCommonDoseAmountAt(index: Int, amount: String) {
+        val filtered = DoseAmountHelper.sanitizeDoseInput(amount)
+        updateMedicineAt(index) { current ->
+            current.copy(commonDoseAmount = filtered)
+        }
+    }
+
+    fun updateCommonDoseUnitAt(index: Int, unit: String) {
+        updateMedicineAt(index) { current ->
+            val resolvedUnit = resolveScheduleDoseUnit(unit, current.type)
+            current.copy(commonDoseUnit = resolvedUnit)
+        }
+    }
+
+    fun updateCommonFoodRuleAt(index: Int, rule: FoodRule) {
+        updateMedicineAt(index) { current ->
+            val hasInherited = current.schedules.any { !it.isCustomOverride }
+            current.copy(
+                commonFoodRule = rule,
+                foodRule = if (hasInherited) rule else current.foodRule
+            )
+        }
+    }
+
+    fun setSlotOverrideAt(index: Int, slot: DoseSlot, isOverride: Boolean) {
+        updateMedicineAt(index) { current ->
+            if (current.schedules.none { it.slot == slot }) {
+                current
+            } else {
+                val updatedSchedules = current.schedules.map { sched ->
+                    when {
+                        sched.slot == slot && isOverride -> sched.copy(
+                            isCustomOverride = true,
+                            isExpanded = true
+                        )
+                        sched.slot == slot -> sched.copy(isCustomOverride = false)
+                        isOverride -> sched.copy(isExpanded = false)
+                        else -> sched
+                    }
+                }
+                val updatedFoodRule = if (!isOverride && current.commonFoodRule != null) {
+                    current.commonFoodRule
+                } else {
+                    current.foodRule
+                }
+                current.copy(
+                    schedules = updatedSchedules,
+                    foodRule = updatedFoodRule
+                )
+            }
+        }
+    }
+
     fun updateScheduleDoseAmountAt(index: Int, slot: DoseSlot, amount: String) {
         val filtered = DoseAmountHelper.sanitizeDoseInput(amount)
         updateMedicineAt(index) { current ->
             current.copy(
                 schedules = current.schedules.map {
-                    if (it.slot == slot) it.copy(doseAmount = filtered) else it
+                    if (it.slot == slot) it.copy(doseAmount = filtered, isCustomOverride = true) else it
                 }
             )
         }
@@ -1745,7 +2053,7 @@ class PrescriptionCarouselViewModel(
             val resolvedUnit = resolveScheduleDoseUnit(unit, current.type)
             current.copy(
                 schedules = current.schedules.map {
-                    if (it.slot == slot) it.copy(doseUnit = resolvedUnit) else it
+                    if (it.slot == slot) it.copy(doseUnit = resolvedUnit, isCustomOverride = true) else it
                 }
             )
         }
@@ -1755,7 +2063,7 @@ class PrescriptionCarouselViewModel(
         updateMedicineAt(index) { current ->
             current.copy(
                 schedules = current.schedules.map {
-                    if (it.slot == slot) it.copy(foodRule = rule) else it
+                    if (it.slot == slot) it.copy(foodRule = rule, isCustomOverride = true) else it
                 }
             )
         }
@@ -1798,6 +2106,9 @@ class PrescriptionCarouselViewModel(
                     isAsNeeded = true,
                     isOngoing = false,
                     schedules = emptyList(),
+                    commonDoseAmount = "",
+                    commonDoseUnit = "",
+                    commonFoodRule = null,
                     durationDays = "",
                     intervalDays = 1,
                     stockCount = 0
@@ -2509,21 +2820,23 @@ class PrescriptionCarouselViewModel(
             }
             val isAsNeeded = medWithSched.medicine.isAsNeeded
             val isOngoing = !isAsNeeded && medWithSched.medicine.durationDays == null
-            DraftMedicine(
-                name = medWithSched.medicine.name,
-                type = medWithSched.medicine.type,
-                strength = medWithSched.medicine.strength?.toString()?.removeSuffix(".0") ?: "",
-                strengthUnit = medWithSched.medicine.strengthUnit ?: "",
-                schedules = if (isAsNeeded) emptyList() else draftScheds,
-                foodRule = medWithSched.medicine.foodRule,
-                durationDays = if (isAsNeeded || isOngoing) "" else (medWithSched.medicine.durationDays?.toString() ?: "7"),
-                intervalDays = if (isAsNeeded) 1 else medWithSched.medicine.intervalDays,
-                note = medWithSched.medicine.note ?: "",
-                imagePath = medWithSched.medicine.imagePath,
-                lineageId = medWithSched.medicine.lineageId,
-                stockCount = if (isAsNeeded) 0 else medWithSched.medicine.stockCount,
-                isAsNeeded = isAsNeeded,
-                isOngoing = isOngoing
+            deriveCommonDosingFromSchedules(
+                DraftMedicine(
+                    name = medWithSched.medicine.name,
+                    type = medWithSched.medicine.type,
+                    strength = medWithSched.medicine.strength?.toString()?.removeSuffix(".0") ?: "",
+                    strengthUnit = medWithSched.medicine.strengthUnit ?: "",
+                    schedules = if (isAsNeeded) emptyList() else draftScheds,
+                    foodRule = medWithSched.medicine.foodRule,
+                    durationDays = if (isAsNeeded || isOngoing) "" else (medWithSched.medicine.durationDays?.toString() ?: "7"),
+                    intervalDays = if (isAsNeeded) 1 else medWithSched.medicine.intervalDays,
+                    note = medWithSched.medicine.note ?: "",
+                    imagePath = medWithSched.medicine.imagePath,
+                    lineageId = medWithSched.medicine.lineageId,
+                    stockCount = if (isAsNeeded) 0 else medWithSched.medicine.stockCount,
+                    isAsNeeded = isAsNeeded,
+                    isOngoing = isOngoing
+                )
             )
         }
 
@@ -2582,21 +2895,23 @@ class PrescriptionCarouselViewModel(
             }
             val isAsNeeded = medWithSched.medicine.isAsNeeded
             val isOngoing = !isAsNeeded && medWithSched.medicine.durationDays == null
-            DraftMedicine(
-                name = medWithSched.medicine.name,
-                type = medWithSched.medicine.type,
-                strength = medWithSched.medicine.strength?.toString()?.removeSuffix(".0") ?: "",
-                strengthUnit = medWithSched.medicine.strengthUnit ?: "",
-                schedules = if (isAsNeeded) emptyList() else draftScheds,
-                foodRule = medWithSched.medicine.foodRule,
-                durationDays = if (isAsNeeded || isOngoing) "" else (medWithSched.medicine.durationDays?.toString() ?: "7"),
-                intervalDays = if (isAsNeeded) 1 else medWithSched.medicine.intervalDays,
-                note = medWithSched.medicine.note ?: "",
-                imagePath = medWithSched.medicine.imagePath,
-                lineageId = medWithSched.medicine.lineageId,
-                stockCount = if (isAsNeeded) 0 else medWithSched.medicine.stockCount,
-                isAsNeeded = isAsNeeded,
-                isOngoing = isOngoing
+            deriveCommonDosingFromSchedules(
+                DraftMedicine(
+                    name = medWithSched.medicine.name,
+                    type = medWithSched.medicine.type,
+                    strength = medWithSched.medicine.strength?.toString()?.removeSuffix(".0") ?: "",
+                    strengthUnit = medWithSched.medicine.strengthUnit ?: "",
+                    schedules = if (isAsNeeded) emptyList() else draftScheds,
+                    foodRule = medWithSched.medicine.foodRule,
+                    durationDays = if (isAsNeeded || isOngoing) "" else (medWithSched.medicine.durationDays?.toString() ?: "7"),
+                    intervalDays = if (isAsNeeded) 1 else medWithSched.medicine.intervalDays,
+                    note = medWithSched.medicine.note ?: "",
+                    imagePath = medWithSched.medicine.imagePath,
+                    lineageId = medWithSched.medicine.lineageId,
+                    stockCount = if (isAsNeeded) 0 else medWithSched.medicine.stockCount,
+                    isAsNeeded = isAsNeeded,
+                    isOngoing = isOngoing
+                )
             )
         }
 
@@ -2643,21 +2958,23 @@ class PrescriptionCarouselViewModel(
             }
             val isAsNeeded = medWithSched.medicine.isAsNeeded
             val isOngoing = !isAsNeeded && medWithSched.medicine.durationDays == null
-            DraftMedicine(
-                name = medWithSched.medicine.name,
-                type = medWithSched.medicine.type,
-                strength = medWithSched.medicine.strength?.toString()?.removeSuffix(".0") ?: "",
-                strengthUnit = medWithSched.medicine.strengthUnit ?: "",
-                schedules = if (isAsNeeded) emptyList() else draftScheds,
-                foodRule = medWithSched.medicine.foodRule,
-                durationDays = if (isAsNeeded || isOngoing) "" else (medWithSched.medicine.durationDays?.toString() ?: "7"),
-                intervalDays = if (isAsNeeded) 1 else medWithSched.medicine.intervalDays,
-                note = medWithSched.medicine.note ?: "",
-                imagePath = medWithSched.medicine.imagePath,
-                lineageId = medWithSched.medicine.lineageId,
-                stockCount = if (isAsNeeded) 0 else medWithSched.medicine.stockCount,
-                isAsNeeded = isAsNeeded,
-                isOngoing = isOngoing
+            deriveCommonDosingFromSchedules(
+                DraftMedicine(
+                    name = medWithSched.medicine.name,
+                    type = medWithSched.medicine.type,
+                    strength = medWithSched.medicine.strength?.toString()?.removeSuffix(".0") ?: "",
+                    strengthUnit = medWithSched.medicine.strengthUnit ?: "",
+                    schedules = if (isAsNeeded) emptyList() else draftScheds,
+                    foodRule = medWithSched.medicine.foodRule,
+                    durationDays = if (isAsNeeded || isOngoing) "" else (medWithSched.medicine.durationDays?.toString() ?: "7"),
+                    intervalDays = if (isAsNeeded) 1 else medWithSched.medicine.intervalDays,
+                    note = medWithSched.medicine.note ?: "",
+                    imagePath = medWithSched.medicine.imagePath,
+                    lineageId = medWithSched.medicine.lineageId,
+                    stockCount = if (isAsNeeded) 0 else medWithSched.medicine.stockCount,
+                    isAsNeeded = isAsNeeded,
+                    isOngoing = isOngoing
+                )
             )
         }
 
@@ -2816,7 +3133,8 @@ class PrescriptionCarouselViewModel(
         }
         val defaultDoseUnit = getDoseUnitsForType(medicine.type).firstOrNull() ?: "টি"
             val isOngoing = !medicine.isAsNeeded && medicine.durationDays == null
-            _draftMedicine.value = DraftMedicine(
+        _draftMedicine.value = deriveCommonDosingFromSchedules(
+            DraftMedicine(
                 name = medicine.name,
                 type = medicine.type,
                 strength = medicine.strength?.toString()?.removeSuffix(".0") ?: "",
@@ -2847,6 +3165,7 @@ class PrescriptionCarouselViewModel(
                 isAsNeeded = medicine.isAsNeeded,
                 isOngoing = isOngoing
             )
+        )
         _errorMessage.value = null
         _saveError.value = null
     }

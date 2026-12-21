@@ -3,10 +3,15 @@ package com.mediciplanner.app
 import android.content.Context
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onChild
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -476,89 +481,129 @@ class TrackFilterTest {
         }
         composeTestRule.waitForIdle()
 
-        // শুরুতে কোনো filter সক্রিয় নেই -> "সব মুছুন" নেই, ডুপ্লিকেট slot_filter_row নেই, ৩টি ড্রপডাউন একই সারিতে দেখাচ্ছে
+        // শুরুতে কোনো filter সক্রিয় নেই -> ব্যাজ নেই, ডুপ্লিকেট slot_filter_row নেই, SearchBox ও Filters বোতাম একই সারিতে এবং ৩-ড্রপডাউন quick-filter row দৃশ্যমান
         composeTestRule.onNodeWithTag("slot_filter_row").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("track_filters_badge").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("track_clear_search_button").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("track_search_filter_row").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("track_search_box").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("track_search_submit_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("track_name_filter_input").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("track_quick_filter_row").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("track_quick_filter_slot").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("track_quick_filter_type").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("track_quick_filter_food_rule").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("track_filters_button")
+            .assertIsDisplayed()
+            .assertContentDescriptionEquals("ফিল্টার")
+
+        val searchBoxBoundsBefore = composeTestRule.onNodeWithTag("track_search_box").getUnclippedBoundsInRoot()
+        val filtersBtnBoundsBefore = composeTestRule.onNodeWithTag("track_filters_button").getUnclippedBoundsInRoot()
+        assertTrue(searchBoxBoundsBefore.right <= filtersBtnBoundsBefore.left)
+
+        // AdvanceFilterSheet খুলে: header-এ ডুপ্লিকেট "সব মুছুন" নেই, synced slot ও multi-select চিপ সরাসরি দেখা যায়
+        composeTestRule.onNodeWithTag("track_filters_button").performScrollTo().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("track_advance_filter_sheet")
+        }
+        composeTestRule.onNodeWithTag("track_filter_sheet_tabs").assertDoesNotExist()
         composeTestRule.onNodeWithTag("track_clear_filters").assertDoesNotExist()
-        composeTestRule.onNodeWithTag("track_dropdown_filter_bar").performScrollTo().assertIsDisplayed()
-        composeTestRule.onNodeWithTag("track_slot_filter_dropdown").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("track_type_filter_dropdown").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("track_food_rule_filter_dropdown").assertIsDisplayed()
-
-        val slotBounds = composeTestRule.onNodeWithTag("track_slot_filter_dropdown").getUnclippedBoundsInRoot()
-        val typeBounds = composeTestRule.onNodeWithTag("track_type_filter_dropdown").getUnclippedBoundsInRoot()
-        val ruleBounds = composeTestRule.onNodeWithTag("track_food_rule_filter_dropdown").getUnclippedBoundsInRoot()
-        assertEquals(slotBounds.top, typeBounds.top)
-        assertEquals(slotBounds.top, ruleBounds.top)
-        assertEquals(slotBounds.bottom, typeBounds.bottom)
-        assertEquals(slotBounds.bottom, ruleBounds.bottom)
-        assertTrue(slotBounds.right <= typeBounds.left)
-        assertTrue(typeBounds.right <= ruleBounds.left)
-
-        // "সময়সূচী" ড্রপডাউন থেকে NIGHT সিলেক্ট -> শুধু সেকলো দেখাবে, তারপর "সব" দিয়ে রিসেট
-        composeTestRule.onNodeWithTag("track_slot_filter_dropdown").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("track_type_filter_option_tablet").assertExists()
+        composeTestRule.onNodeWithTag("track_advance_filter_reset_button").assertIsNotEnabled()
+        composeTestRule.onNodeWithTag("track_slot_filter_option_night").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("track_advance_filter_apply_button").performClick()
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
-            composeTestRule.hasNodeWithTag("track_slot_filter_option_night")
-        }
-        composeTestRule.onNodeWithTag("track_slot_filter_option_night").performClick()
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
-            !composeTestRule.hasNodeWithTag("history_dose_$napaSchedId") &&
+            !composeTestRule.hasNodeWithTag("track_advance_filter_sheet") &&
+                !composeTestRule.hasNodeWithTag("history_dose_$napaSchedId") &&
                 composeTestRule.hasNodeWithTag("history_dose_$secloSchedId") &&
-                composeTestRule.hasNodeWithTag("track_clear_filters")
+                composeTestRule.hasNodeWithTag("track_filters_badge")
         }
-        composeTestRule.onNodeWithTag("track_slot_filter_dropdown")
-            .assertContentDescriptionEquals("সময়সূচী: রাত")
-        composeTestRule.onNodeWithTag("track_slot_filter_dropdown").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("track_filters_button")
+            .assertContentDescriptionEquals("ফিল্টার (১)")
+
+        // "সব" দিয়ে সময়সূচী রিসেট -> ব্যাজ সরে যাবে ও দুটি ডোজই ফিরবে
+        composeTestRule.onNodeWithTag("track_filters_button").performScrollTo().performClick()
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
             composeTestRule.hasNodeWithTag("track_slot_filter_option_all")
         }
-        composeTestRule.onNodeWithTag("track_slot_filter_option_all").performClick()
+        composeTestRule.onNodeWithTag("track_slot_filter_option_all").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("track_advance_filter_apply_button").performClick()
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
-            composeTestRule.hasNodeWithTag("history_dose_$napaSchedId") &&
+            !composeTestRule.hasNodeWithTag("track_advance_filter_sheet") &&
+                composeTestRule.hasNodeWithTag("history_dose_$napaSchedId") &&
                 composeTestRule.hasNodeWithTag("history_dose_$secloSchedId") &&
-                !composeTestRule.hasNodeWithTag("track_clear_filters")
+                !composeTestRule.hasNodeWithTag("track_filters_badge")
         }
 
-        // "ধরন" ড্রপডাউন থেকে TABLET সিলেক্ট -> শুধু নাপা দেখাবে, সেকলো লুকাবে, "সব মুছুন" দেখাবে
-        composeTestRule.onNodeWithTag("track_type_filter_dropdown").performScrollTo().performClick()
+        // Sheet খুলে "ধরন" থেকে TABLET সিলেক্ট -> ব্যাজ ১, footer-এর একক "সব মুছুন" সক্রিয় হবে
+        composeTestRule.onNodeWithTag("track_filters_button").performScrollTo().performClick()
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
             composeTestRule.hasNodeWithTag("track_type_filter_option_tablet")
         }
-        composeTestRule.onNodeWithTag("track_type_filter_option_tablet").performClick()
+        composeTestRule.onNodeWithTag("track_type_filter_option_tablet").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("track_clear_filters").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("track_advance_filter_reset_button").assertIsEnabled()
+        composeTestRule.onNodeWithTag("track_advance_filter_apply_button").performClick()
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
-            !composeTestRule.hasNodeWithTag("history_dose_$secloSchedId") &&
-                composeTestRule.hasNodeWithTag("track_clear_filters")
+            !composeTestRule.hasNodeWithTag("track_advance_filter_sheet") &&
+                !composeTestRule.hasNodeWithTag("history_dose_$secloSchedId") &&
+                composeTestRule.hasNodeWithTag("track_filters_badge")
         }
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithTag("track_type_filter_dropdown")
-            .assertContentDescriptionEquals("ধরন: ট্যাবলেট")
+        composeTestRule.onNodeWithTag("track_filters_button")
+            .assertContentDescriptionEquals("ফিল্টার (১)")
         composeTestRule.onNodeWithTag("history_dose_$napaSchedId").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("history_dose_$secloSchedId").assertDoesNotExist()
-        composeTestRule.onNodeWithTag("track_clear_filters").performScrollTo().assertIsDisplayed()
 
-        // নামের ঘরে না-মেলা লেখা দিলে track_filtered_empty_text দেখাবে
+        // নামের ঘরে টাইপ করলে clear button দেখাবে কিন্তু Filters বোতামের অবস্থান সরবে না
         composeTestRule.onNodeWithTag("track_name_filter_input")
             .performScrollTo()
             .performTextInput("অস্তিত্বহীন")
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
-            composeTestRule.hasNodeWithTag("track_filtered_empty_text")
+            composeTestRule.hasNodeWithTag("track_filtered_empty_text") &&
+                composeTestRule.hasNodeWithTag("track_clear_search_button")
         }
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithTag("track_filtered_empty_text").performScrollTo().assertIsDisplayed()
+        val filtersBtnBoundsAfterTyping = composeTestRule.onNodeWithTag("track_filters_button").getUnclippedBoundsInRoot()
+        val searchBoxBoundsAfterTyping = composeTestRule.onNodeWithTag("track_search_box").getUnclippedBoundsInRoot()
+        assertEquals(filtersBtnBoundsBefore.left, filtersBtnBoundsAfterTyping.left)
+        assertEquals(filtersBtnBoundsBefore.right, filtersBtnBoundsAfterTyping.right)
+        assertEquals(searchBoxBoundsAfterTyping.top, filtersBtnBoundsAfterTyping.top)
+        assertEquals(searchBoxBoundsAfterTyping.bottom, filtersBtnBoundsAfterTyping.bottom)
+
+        composeTestRule.onNodeWithTag("track_filtered_empty_text")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextEquals("নির্বাচিত ফিল্টারে কোনো ডোজ নেই")
+        composeTestRule.onNodeWithTag("track_filtered_empty_clear_button").assertIsDisplayed()
         composeTestRule.onNodeWithTag("history_dose_$napaSchedId").assertDoesNotExist()
 
-        // "সব মুছুন" চাপলে আবার সব ডোজ ফিরে আসবে ও বোতাম লুকাবে
-        composeTestRule.onNodeWithTag("track_clear_filters").performScrollTo().performClick()
+        // Search clear button চাপলে query মুছবে কিন্তু type filter (TABLET) সক্রিয় থাকবে
+        composeTestRule.onNodeWithTag("track_clear_search_button").performScrollTo().performClick()
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
-            composeTestRule.hasNodeWithTag("history_dose_$napaSchedId") &&
+            !composeTestRule.hasNodeWithTag("track_clear_search_button") &&
+                composeTestRule.hasNodeWithTag("history_dose_$napaSchedId")
+        }
+        composeTestRule.onNodeWithTag("history_dose_$secloSchedId").assertDoesNotExist()
+
+        // Sheet-এর sticky footer "সব মুছুন" চাপলে সব ফিল্টার রিসেট হয়ে দুটি ডোজই ফিরে আসবে ও ব্যাজ লুকাবে
+        composeTestRule.onNodeWithTag("track_filters_button").performScrollTo().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("track_advance_filter_reset_button")
+        }
+        composeTestRule.onNodeWithTag("track_advance_filter_reset_button").assertIsEnabled().performClick()
+        composeTestRule.onNodeWithTag("track_advance_filter_apply_button").performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            !composeTestRule.hasNodeWithTag("track_advance_filter_sheet") &&
+                composeTestRule.hasNodeWithTag("history_dose_$napaSchedId") &&
                 composeTestRule.hasNodeWithTag("history_dose_$secloSchedId") &&
-                !composeTestRule.hasNodeWithTag("track_clear_filters")
+                !composeTestRule.hasNodeWithTag("track_filters_badge")
         }
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("track_filtered_empty_text").assertDoesNotExist()
-        composeTestRule.onNodeWithTag("track_clear_filters").assertDoesNotExist()
         composeTestRule.onNodeWithTag("history_dose_$napaSchedId").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("history_dose_$secloSchedId").performScrollTo().assertIsDisplayed()
     }
@@ -597,11 +642,8 @@ class TrackFilterTest {
         }
         composeTestRule.waitForIdle()
 
-        val initialRuleBounds = composeTestRule.onNodeWithTag("track_food_rule_filter_dropdown")
-            .getUnclippedBoundsInRoot()
-
-        // "নিয়ম" ড্রপডাউন খুলে সব খাবারের নিয়ম অপশন যাচাই
-        composeTestRule.onNodeWithTag("track_food_rule_filter_dropdown").performScrollTo().performClick()
+        // AdvanceFilterSheet খুলে সব খাবারের নিয়ম চিপ যাচাই ও ANY সিলেক্ট করে ফিল্টারিং যাচাই
+        composeTestRule.onNodeWithTag("track_filters_button").performScrollTo().performClick()
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
             composeTestRule.hasNodeWithTag("track_food_rule_filter_option_all")
         }
@@ -616,53 +658,584 @@ class TrackFilterTest {
                 FoodRule.ANY -> "খাবারের আগে বা পরে যেকোনো সময়"
             }
             composeTestRule.onNodeWithTag("track_food_rule_filter_option_${rule.name.lowercase()}")
+                .performScrollTo()
                 .assertIsDisplayed()
                 .assertTextEquals(expectedLabel)
         }
 
-        composeTestRule.onNodeWithTag("track_food_rule_filter_option_any").performClick()
+        composeTestRule.onNodeWithTag("track_food_rule_filter_option_any").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("track_advance_filter_apply_button").performClick()
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
-            !composeTestRule.hasNodeWithTag("history_dose_$afterSchedId") &&
-                composeTestRule.hasNodeWithTag("history_dose_$anySchedId")
+            !composeTestRule.hasNodeWithTag("track_advance_filter_sheet") &&
+                !composeTestRule.hasNodeWithTag("history_dose_$afterSchedId") &&
+                composeTestRule.hasNodeWithTag("history_dose_$anySchedId") &&
+                composeTestRule.hasNodeWithTag("track_filters_badge")
         }
         composeTestRule.waitForIdle()
 
-        val selectedRuleBounds = composeTestRule.onNodeWithTag("track_food_rule_filter_dropdown")
-            .getUnclippedBoundsInRoot()
-        val initialWidth = initialRuleBounds.right - initialRuleBounds.left
-        val selectedWidth = selectedRuleBounds.right - selectedRuleBounds.left
-        val initialHeight = initialRuleBounds.bottom - initialRuleBounds.top
-        val selectedHeight = selectedRuleBounds.bottom - selectedRuleBounds.top
-        // Fixed height prevents vertical jump; width stays within [96.dp, 200.dp] auto-size bounds
-        assertEquals(
-            "Expected fixed height (initial=$initialHeight, selected=$selectedHeight)",
-            initialHeight,
-            selectedHeight
-        )
-        assertTrue(
-            "Expected initial width ($initialWidth) in 96.dp..200.dp",
-            initialWidth >= androidx.compose.ui.unit.Dp(96f) &&
-                initialWidth <= androidx.compose.ui.unit.Dp(200f)
-        )
-        assertTrue(
-            "Expected selected width ($selectedWidth) in 96.dp..200.dp and >= initial ($initialWidth)",
-            selectedWidth >= initialWidth &&
-                selectedWidth <= androidx.compose.ui.unit.Dp(200f)
-        )
-
+        composeTestRule.onNodeWithTag("track_filters_button")
+            .assertContentDescriptionEquals("ফিল্টার (১)")
         composeTestRule.onNodeWithTag("history_dose_$anySchedId").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("history_dose_$afterSchedId").assertDoesNotExist()
 
         // "সব" অপশন দিয়ে খাবারের নিয়ম ফিল্টার ক্লিয়ার
-        composeTestRule.onNodeWithTag("track_food_rule_filter_dropdown").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("track_filters_button").performScrollTo().performClick()
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
             composeTestRule.hasNodeWithTag("track_food_rule_filter_option_all")
         }
-        composeTestRule.onNodeWithTag("track_food_rule_filter_option_all").performClick()
+        composeTestRule.onNodeWithTag("track_food_rule_filter_option_all").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("track_advance_filter_apply_button").performClick()
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
-            composeTestRule.hasNodeWithTag("history_dose_$afterSchedId") &&
-                composeTestRule.hasNodeWithTag("history_dose_$anySchedId")
+            !composeTestRule.hasNodeWithTag("track_advance_filter_sheet") &&
+                composeTestRule.hasNodeWithTag("history_dose_$afterSchedId") &&
+                composeTestRule.hasNodeWithTag("history_dose_$anySchedId") &&
+                !composeTestRule.hasNodeWithTag("track_filters_badge")
         }
+    }
+
+    @Test
+    fun viewModel_singleSelectReplacesMultiSelectAndClearAllResetsEverything(): Unit = runBlocking {
+        seedDose("নাপা", MedicineType.TABLET, FoodRule.AFTER, DoseSlot.MORNING, "08:00", scheduleId = "s1")
+        seedDose("সেকলো", MedicineType.CAPSULE, FoodRule.BEFORE, DoseSlot.NIGHT, "21:00", scheduleId = "s2")
+        seedDose("সিরাপ", MedicineType.SYRUP, FoodRule.ANY, DoseSlot.NOON, "13:00", scheduleId = "s3")
+
+        viewModel.toggleTypeFilter(MedicineType.TABLET)
+        viewModel.toggleTypeFilter(MedicineType.CAPSULE)
+        viewModel.toggleFoodRuleFilter(FoodRule.AFTER)
+        viewModel.toggleFoodRuleFilter(FoodRule.BEFORE)
+        viewModel.selectSlot(DoseSlot.MORNING)
+        viewModel.updateNameQuery("না")
+
+        var state = viewModel.uiState.first {
+            it.selectedTypes == setOf(MedicineType.TABLET, MedicineType.CAPSULE) &&
+                it.selectedFoodRules == setOf(FoodRule.AFTER, FoodRule.BEFORE)
+        }
+        assertEquals(setOf(MedicineType.TABLET, MedicineType.CAPSULE), state.selectedTypes)
+        assertEquals(setOf(FoodRule.AFTER, FoodRule.BEFORE), state.selectedFoodRules)
+
+        // Single-select replaces existing multi-select sets with setOf(value)
+        viewModel.setSingleTypeFilter(MedicineType.SYRUP)
+        viewModel.setSingleFoodRuleFilter(FoodRule.ANY)
+        state = viewModel.uiState.first {
+            it.selectedTypes == setOf(MedicineType.SYRUP) &&
+                it.selectedFoodRules == setOf(FoodRule.ANY)
+        }
+        assertEquals(setOf(MedicineType.SYRUP), state.selectedTypes)
+        assertEquals(setOf(FoodRule.ANY), state.selectedFoodRules)
+        assertEquals(DoseSlot.MORNING, state.selectedSlot)
+        assertEquals("না", state.nameQuery)
+
+        // clearAllFilters clears slot, types, foodRules, and search query together
+        viewModel.clearAllFilters()
+        state = viewModel.uiState.first { !it.hasActiveFilters }
+        assertNull(state.selectedSlot)
+        assertTrue(state.selectedTypes.isEmpty())
+        assertTrue(state.selectedFoodRules.isEmpty())
+        assertEquals("", state.nameQuery)
+    }
+
+    @Test
+    fun advanceFilterSheet_conflictNoticeQuickFilterSyncMultiSummaryAndStickyFooterReset(): Unit = runBlocking {
+        seedDose("নাপা", MedicineType.TABLET, FoodRule.AFTER, DoseSlot.MORNING, "08:00", scheduleId = "sched-napa")
+        seedDose("সেকলো", MedicineType.CAPSULE, FoodRule.BEFORE, DoseSlot.NIGHT, "21:00", scheduleId = "sched-seclo")
+        seedDose("তুসকা", MedicineType.SYRUP, FoodRule.ANY, DoseSlot.NOON, "13:00", scheduleId = "sched-tusca")
+
+        // Pre-seed multi-select + slot + search before opening sheet
+        viewModel.selectSlot(DoseSlot.MORNING)
+        viewModel.toggleTypeFilter(MedicineType.TABLET)
+        viewModel.toggleTypeFilter(MedicineType.CAPSULE)
+        viewModel.updateNameQuery("না")
+
+        composeTestRule.setContent {
+            MediciTheme {
+                TrackScreen(trackViewModelOverride = viewModel)
+            }
+        }
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("track_quick_filter_row") &&
+                composeTestRule.hasNodeWithTag("track_filters_button")
+        }
+
+        // TrackScreen 3-dropdown floating-label quick-filter row reflects pre-seeded ViewModel state concisely ("একাধিক (২)")
+        composeTestRule.onNodeWithTag("track_active_filter_trail").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("track_quick_filter_row").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("track_quick_filter_slot_label", useUnmergedTree = true).assertTextEquals("সময়সূচী")
+        composeTestRule.onNodeWithTag("track_quick_filter_slot_value", useUnmergedTree = true).assertTextEquals("সকাল")
+        composeTestRule.onNodeWithTag("track_quick_filter_type_label", useUnmergedTree = true).assertTextEquals("ধরন")
+        composeTestRule.onNodeWithTag("track_quick_filter_type_value", useUnmergedTree = true).assertTextEquals("একাধিক (২)")
+        composeTestRule.onNodeWithTag("track_quick_filter_food_rule_label", useUnmergedTree = true).assertTextEquals("নিয়ম")
+        composeTestRule.onNodeWithTag("track_quick_filter_food_rule_value", useUnmergedTree = true).assertTextEquals("সব")
+
+        // Tap main-screen "ধরন" dropdown pill -> pick single value (SYRUP) -> replaces setOf(TABLET, CAPSULE) and auto-collapses
+        composeTestRule.onNodeWithTag("track_quick_filter_type").performScrollTo().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("track_quick_type_option_syrup")
+        }
+        composeTestRule.onNodeWithTag("track_quick_type_option_syrup").performScrollTo().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            !composeTestRule.hasNodeWithTag("track_quick_type_dropdown_list")
+        }
+        assertEquals(setOf(MedicineType.SYRUP), viewModel.selectedTypes.value)
+        composeTestRule.onNodeWithTag("track_quick_filter_type_value", useUnmergedTree = true).assertTextEquals("সিরাপ")
+
+        // Tap main-screen "নিয়ম" dropdown pill -> pick BEFORE -> updates immediately and auto-collapses
+        composeTestRule.onNodeWithTag("track_quick_filter_food_rule").performScrollTo().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("track_quick_food_rule_option_before")
+        }
+        composeTestRule.onNodeWithTag("track_quick_food_rule_option_before").performScrollTo().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            !composeTestRule.hasNodeWithTag("track_quick_food_rule_dropdown_list")
+        }
+        assertEquals(setOf(FoodRule.BEFORE), viewModel.selectedFoodRules.value)
+        composeTestRule.onNodeWithTag("track_quick_filter_food_rule_value", useUnmergedTree = true).assertTextEquals("খাবারের আগে")
+
+        // Open Filters sheet -> reflects quick-filter selections pre-checked & synced, conflict notice, single footer reset
+        composeTestRule.onNodeWithTag("track_filters_button").performScrollTo().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("track_advance_filter_sheet")
+        }
+        composeTestRule.onNodeWithTag("track_advance_filter_close_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("track_advance_filter_conflict_notice").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("track_clear_filters").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("track_filter_sheet_tabs").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("track_sheet_filter_slot_value").assertTextEquals("সকাল")
+        composeTestRule.onNodeWithTag("track_type_filter_option_tablet").performScrollTo().assertIsNotSelected()
+        composeTestRule.onNodeWithTag("track_type_filter_option_capsule").performScrollTo().assertIsNotSelected()
+        composeTestRule.onNodeWithTag("track_type_filter_option_syrup").performScrollTo().assertIsSelected()
+        composeTestRule.onNodeWithTag("track_food_rule_filter_option_before").performScrollTo().assertIsSelected()
+        composeTestRule.onNodeWithTag("track_advance_filter_reset_button").assertIsEnabled()
+
+        // Conflict notice quick-clear clears slot, types, foodRules, and search query together
+        composeTestRule.onNodeWithTag("track_advance_filter_conflict_clear").performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            !composeTestRule.hasNodeWithTag("track_advance_filter_conflict_notice")
+        }
+        assertNull(viewModel.selectedSlot.value)
+        assertTrue(viewModel.selectedTypes.value.isEmpty())
+        assertTrue(viewModel.selectedFoodRules.value.isEmpty())
+        assertEquals("", viewModel.nameQuery.value)
+        composeTestRule.onNodeWithTag("track_advance_filter_reset_button").assertIsNotEnabled()
+
+        // Select FoodRule via multi-select, verify summary, then clear via sticky footer Reset and close via header X
+        composeTestRule.onNodeWithTag("track_food_rule_filter_option_before").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("track_food_rule_filter_option_after").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("track_multi_filter_food_rule_value").assertTextEquals("একাধিক (২)")
+        composeTestRule.onNodeWithTag("track_advance_filter_reset_button").assertIsEnabled().performClick()
+        composeTestRule.waitForIdle()
+        assertTrue(viewModel.selectedFoodRules.value.isEmpty())
+        composeTestRule.onNodeWithTag("track_advance_filter_close_button").performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            !composeTestRule.hasNodeWithTag("track_advance_filter_sheet")
+        }
+    }
+
+    @Test
+    fun noDuplicateActiveFilterTrail_andFilteredEmptyStateClearsAll(): Unit = runBlocking {
+        val napaSchedId = seedDose(
+            medicineName = "নাপা",
+            type = MedicineType.TABLET,
+            foodRule = FoodRule.AFTER,
+            slot = DoseSlot.MORNING,
+            time = "08:00"
+        )
+        val secloSchedId = seedDose(
+            medicineName = "সেকলো",
+            type = MedicineType.CAPSULE,
+            foodRule = FoodRule.BEFORE,
+            slot = DoseSlot.NIGHT,
+            time = "21:00"
+        )
+
+        composeTestRule.setContent {
+            MediciTheme {
+                TrackScreen(trackViewModelOverride = viewModel)
+            }
+        }
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("history_dose_$napaSchedId") &&
+                composeTestRule.hasNodeWithTag("history_dose_$secloSchedId")
+        }
+
+        composeTestRule.onNodeWithTag("track_active_filter_trail").assertDoesNotExist()
+
+        // কনফ্লিক্টিং ফিল্টার (MORNING + CAPSULE + BEFORE) দিলে ডুপ্লিকেট trail দেখাবে না; floating-label dropdown-এ সক্রিয় মান ও খালি অবস্থায় সঠিক মেসেজ দেখাবে
+        viewModel.selectSlot(DoseSlot.MORNING)
+        viewModel.toggleTypeFilter(MedicineType.CAPSULE)
+        viewModel.toggleFoodRuleFilter(FoodRule.BEFORE)
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("track_filtered_empty_text")
+        }
+        composeTestRule.onNodeWithTag("track_active_filter_trail").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("track_quick_filter_slot_value", useUnmergedTree = true).assertTextEquals("সকাল")
+        composeTestRule.onNodeWithTag("track_quick_filter_type_value", useUnmergedTree = true).assertTextEquals("ক্যাপসুল")
+        composeTestRule.onNodeWithTag("track_quick_filter_food_rule_value", useUnmergedTree = true).assertTextEquals("খাবারের আগে")
+
+        // খালি অবস্থার মেসেজ ও সরাসরি "সব মুছুন" বোতাম যাচাই
+        composeTestRule.onNodeWithTag("track_filtered_empty_text")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextEquals("নির্বাচিত ফিল্টারে কোনো ডোজ নেই")
+        composeTestRule.onNodeWithTag("track_filtered_empty_clear_button")
+            .performScrollTo()
+            .assertIsDisplayed()
+
+        // সময়সূচী dropdown থেকে "সব" বাছলে শুধু slot ক্লিয়ার হবে, CAPSULE + BEFORE সক্রিয় থাকবে ও সেকলো ফিরবে
+        composeTestRule.onNodeWithTag("track_quick_filter_slot").performScrollTo().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("track_quick_slot_option_all")
+        }
+        composeTestRule.onNodeWithTag("track_quick_slot_option_all").performScrollTo().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            !composeTestRule.hasNodeWithTag("track_quick_slot_dropdown_list") &&
+                composeTestRule.hasNodeWithTag("history_dose_$secloSchedId")
+        }
+        assertNull(viewModel.selectedSlot.value)
+        assertEquals(setOf(MedicineType.CAPSULE), viewModel.selectedTypes.value)
+        assertEquals(setOf(FoodRule.BEFORE), viewModel.selectedFoodRules.value)
+
+        // কনফ্লিক্টিং ফিল্টার আবার দিয়ে খালি অবস্থার সরাসরি "সব মুছুন" বোতাম যাচাই
+        viewModel.clearAllFilters()
+        viewModel.selectSlot(DoseSlot.NIGHT)
+        viewModel.toggleTypeFilter(MedicineType.TABLET)
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("track_filtered_empty_clear_button")
+        }
+        composeTestRule.onNodeWithTag("track_filtered_empty_clear_button").performScrollTo().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            !composeTestRule.hasNodeWithTag("track_filters_badge") &&
+                composeTestRule.hasNodeWithTag("history_dose_$napaSchedId") &&
+                composeTestRule.hasNodeWithTag("history_dose_$secloSchedId")
+        }
+        assertNull(viewModel.selectedSlot.value)
+        assertTrue(viewModel.selectedTypes.value.isEmpty())
+        assertTrue(viewModel.selectedFoodRules.value.isEmpty())
+    }
+
+    @Test
+    fun emptyDay_showsFilterSpecificCopyWhenFilteredAndGeneralCopyAfterReset(): Unit = runBlocking {
+        composeTestRule.setContent {
+            MediciTheme {
+                TrackScreen(trackViewModelOverride = viewModel)
+            }
+        }
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("track_empty_state")
+        }
+        // No filters -> general empty-day copy
+        composeTestRule.onNodeWithTag("track_empty_state").assertExists()
+        composeTestRule.onNodeWithTag("track_empty_state_title")
+            .assertTextEquals("এই দিনের জন্য কোনো ডোজ নেই")
+
+        // With active filter -> filter-specific copy with clear action, no duplicate trail
+        viewModel.toggleTypeFilter(MedicineType.TABLET)
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("track_filters_badge")
+        }
+        composeTestRule.onNodeWithTag("track_active_filter_trail").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("track_empty_state_title")
+            .assertTextEquals("নির্বাচিত ফিল্টারে কোনো ডোজ নেই")
+        composeTestRule.onNodeWithTag("track_empty_state_action_button").performScrollTo().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            !composeTestRule.hasNodeWithTag("track_filters_badge")
+        }
+        composeTestRule.onNodeWithTag("track_empty_state_title")
+            .assertTextEquals("এই দিনের জন্য কোনো ডোজ নেই")
+    }
+
+    @Test
+    fun quickFilterDropdown_multiSelectionTrail_showsOnlyForMultiCapsAt3AndSyncsOnRemove(): Unit = runBlocking {
+        seedDose("নাপা", MedicineType.TABLET, FoodRule.AFTER, DoseSlot.MORNING, "08:00")
+        seedDose("সেকলো", MedicineType.CAPSULE, FoodRule.BEFORE, DoseSlot.NIGHT, "21:00")
+
+        composeTestRule.setContent {
+            MediciTheme {
+                TrackScreen(trackViewModelOverride = viewModel)
+            }
+        }
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("track_quick_filter_type")
+        }
+
+        // 0 selection -> trail absent
+        composeTestRule.onNodeWithTag("track_quick_filter_type").performScrollTo().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("track_quick_type_dropdown_list")
+        }
+        composeTestRule.onNodeWithTag("track_quick_type_dropdown_list_multi_trail").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("track_quick_filter_type").performScrollTo().performClick()
+
+        // 1 selection -> trail absent
+        viewModel.toggleTypeFilter(MedicineType.TABLET)
+        composeTestRule.onNodeWithTag("track_quick_filter_type").performScrollTo().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("track_quick_type_dropdown_list")
+        }
+        composeTestRule.onNodeWithTag("track_quick_type_dropdown_list_multi_trail").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("track_quick_filter_type").performScrollTo().performClick()
+
+        // 2 selections -> trail visible with both pills, no overflow badge
+        viewModel.toggleTypeFilter(MedicineType.CAPSULE)
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            viewModel.selectedTypes.value.size == 2
+        }
+        composeTestRule.onNodeWithTag("track_filters_button").assertContentDescriptionEquals("ফিল্টার (২)")
+        composeTestRule.onNodeWithTag("track_quick_filter_type").performScrollTo().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("track_quick_type_dropdown_list_multi_trail")
+        }
+        composeTestRule.onNodeWithTag("track_quick_type_option_tablet_remove_pill").assertExists()
+        composeTestRule.onNodeWithTag("track_quick_type_option_capsule_remove_pill").assertExists()
+        composeTestRule.onNodeWithTag("track_quick_type_dropdown_list_multi_trail_overflow").assertDoesNotExist()
+
+        // Remove 1 pill -> drops to 1 selection, trail hides, summary shows "ক্যাপসুল", badge drops to (১)
+        composeTestRule.onNodeWithTag("track_quick_type_option_tablet_remove_pill").performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            !composeTestRule.hasNodeWithTag("track_quick_type_dropdown_list_multi_trail")
+        }
+        assertEquals(setOf(MedicineType.CAPSULE), viewModel.selectedTypes.value)
+        composeTestRule.onNodeWithTag("track_quick_filter_type_value", useUnmergedTree = true).assertTextEquals("ক্যাপসুল")
+        composeTestRule.onNodeWithTag("track_filters_button").assertContentDescriptionEquals("ফিল্টার (১)")
+
+        // 5 selections -> capped at 3 visible pills + "+২" overflow badge
+        viewModel.toggleTypeFilter(MedicineType.TABLET)
+        viewModel.toggleTypeFilter(MedicineType.SYRUP)
+        viewModel.toggleTypeFilter(MedicineType.INJECTION)
+        viewModel.toggleTypeFilter(MedicineType.DROPS)
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("track_quick_type_dropdown_list_multi_trail_overflow")
+        }
+        composeTestRule.onNodeWithTag("track_quick_type_dropdown_list_multi_trail_overflow", useUnmergedTree = true)
+            .assertExists()
+            .onChild()
+            .assertTextEquals("+২")
+        composeTestRule.onNodeWithTag("track_filters_button").assertContentDescriptionEquals("ফিল্টার (৫)")
+        composeTestRule.onNodeWithTag("track_quick_filter_type_value", useUnmergedTree = true).assertTextEquals("একাধিক (৫)")
+    }
+
+    @Test
+    fun multiSlotFilter_dropdownTrailBadgeSheetSyncAndAndFiltering(): Unit = runBlocking {
+        val morningNapa = seedDose("নাপা সকাল", MedicineType.TABLET, FoodRule.AFTER, DoseSlot.MORNING, "08:00")
+        val noonNapa = seedDose("নাপা দুপুর", MedicineType.CAPSULE, FoodRule.AFTER, DoseSlot.NOON, "13:00")
+        val nightNapa = seedDose("নাপা রাত", MedicineType.TABLET, FoodRule.AFTER, DoseSlot.NIGHT, "21:00")
+        val customNapa = seedDose("নাপা কাস্টম", MedicineType.SYRUP, FoodRule.BEFORE, DoseSlot.CUSTOM, "17:00")
+
+        composeTestRule.setContent {
+            MediciTheme {
+                TrackScreen(trackViewModelOverride = viewModel)
+            }
+        }
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("history_dose_$morningNapa") &&
+                composeTestRule.hasNodeWithTag("history_dose_$nightNapa")
+        }
+
+        // Open Filters sheet and multi-select MORNING + NIGHT
+        composeTestRule.onNodeWithTag("track_filters_button").performScrollTo().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("track_slot_filter_option_morning")
+        }
+        composeTestRule.onNodeWithTag("track_slot_filter_option_morning").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("track_slot_filter_option_night").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(setOf(DoseSlot.MORNING, DoseSlot.NIGHT), viewModel.selectedSlots.value)
+        assertNull(viewModel.selectedSlot.value)
+        composeTestRule.onNodeWithTag("track_sheet_filter_slot_value").assertTextEquals("একাধিক (২)")
+        composeTestRule.onNodeWithTag("track_slot_filter_option_morning").performScrollTo().assertIsSelected()
+        composeTestRule.onNodeWithTag("track_slot_filter_option_night").performScrollTo().assertIsSelected()
+        composeTestRule.onNodeWithTag("track_slot_filter_option_noon").performScrollTo().assertIsNotSelected()
+
+        composeTestRule.onNodeWithTag("track_advance_filter_apply_button").performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            !composeTestRule.hasNodeWithTag("track_advance_filter_sheet") &&
+                !composeTestRule.hasNodeWithTag("history_dose_$noonNapa") &&
+                !composeTestRule.hasNodeWithTag("history_dose_$customNapa")
+        }
+        composeTestRule.onNodeWithTag("history_dose_$morningNapa").assertExists()
+        composeTestRule.onNodeWithTag("history_dose_$nightNapa").assertExists()
+        composeTestRule.onNodeWithTag("track_quick_filter_slot_value", useUnmergedTree = true).assertTextEquals("একাধিক (২)")
+        composeTestRule.onNodeWithTag("track_filters_button").assertContentDescriptionEquals("ফিল্টার (২)")
+
+        // Open সময়সূচী quick dropdown -> shows removable trail with সকাল × and রাত ×
+        composeTestRule.onNodeWithTag("track_quick_filter_slot").performScrollTo().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("track_quick_slot_dropdown_list_multi_trail")
+        }
+        composeTestRule.onNodeWithTag("track_quick_slot_option_morning_remove_pill").assertExists()
+        composeTestRule.onNodeWithTag("track_quick_slot_option_night_remove_pill").assertExists()
+        composeTestRule.onNodeWithTag("track_quick_slot_dropdown_list_multi_trail_overflow").assertDoesNotExist()
+
+        // Removing সকাল updates trail (hides), summary (রাত), Filters badge (১), and filtered items immediately
+        composeTestRule.onNodeWithTag("track_quick_slot_option_morning_remove_pill").performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            !composeTestRule.hasNodeWithTag("track_quick_slot_dropdown_list_multi_trail") &&
+                !composeTestRule.hasNodeWithTag("history_dose_$morningNapa")
+        }
+        assertEquals(setOf(DoseSlot.NIGHT), viewModel.selectedSlots.value)
+        assertEquals(DoseSlot.NIGHT, viewModel.selectedSlot.value)
+        composeTestRule.onNodeWithTag("track_quick_filter_slot_value", useUnmergedTree = true).assertTextEquals("রাত")
+        composeTestRule.onNodeWithTag("track_filters_button").assertContentDescriptionEquals("ফিল্টার (১)")
+
+        // Reopen AdvanceFilterSheet after removing pill via × and verify synced slot state
+        composeTestRule.onNodeWithTag("track_filters_button").performScrollTo().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("track_advance_filter_sheet")
+        }
+        composeTestRule.onNodeWithTag("track_sheet_filter_slot_value").assertTextEquals("রাত")
+        composeTestRule.onNodeWithTag("track_slot_filter_option_morning").performScrollTo().assertIsNotSelected()
+        composeTestRule.onNodeWithTag("track_slot_filter_option_night").performScrollTo().assertIsSelected()
+        composeTestRule.onNodeWithTag("track_advance_filter_close_button").performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            !composeTestRule.hasNodeWithTag("track_advance_filter_sheet")
+        }
+
+        // 4 slots -> capped at 3 pills + "+১" overflow badge
+        viewModel.toggleSlotFilter(DoseSlot.MORNING)
+        viewModel.toggleSlotFilter(DoseSlot.NOON)
+        viewModel.toggleSlotFilter(DoseSlot.CUSTOM)
+        composeTestRule.onNodeWithTag("track_quick_filter_slot").performScrollTo().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("track_quick_slot_dropdown_list_multi_trail_overflow")
+        }
+        composeTestRule.onNodeWithTag("track_quick_slot_dropdown_list_multi_trail_overflow", useUnmergedTree = true)
+            .assertExists()
+            .onChild()
+            .assertTextEquals("+১")
+        composeTestRule.onNodeWithTag("track_quick_filter_slot_value", useUnmergedTree = true).assertTextEquals("একাধিক (৪)")
+        composeTestRule.onNodeWithTag("track_filters_button").assertContentDescriptionEquals("ফিল্টার (৪)")
+
+        // clearAllFilters resets slots, types, foodRules, and search query together
+        viewModel.toggleTypeFilter(MedicineType.TABLET)
+        viewModel.toggleFoodRuleFilter(FoodRule.AFTER)
+        viewModel.updateNameQuery("নাপা")
+        viewModel.clearAllFilters()
+        val cleared = withTimeout(5_000) {
+            viewModel.uiState.first { !it.hasActiveFilters }
+        }
+        assertTrue(cleared.selectedSlots.isEmpty())
+        assertNull(cleared.selectedSlot)
+        assertTrue(cleared.selectedTypes.isEmpty())
+        assertTrue(cleared.selectedFoodRules.isEmpty())
+        assertEquals("", cleared.nameQuery)
+    }
+
+    @Test
+    fun foodRuleQuickDropdown_multiSelectionTrailOverflowAndSheetSync(): Unit = runBlocking {
+        seedDose("নাপা", MedicineType.TABLET, FoodRule.BEFORE, DoseSlot.MORNING, "08:00")
+        seedDose("সেকলো", MedicineType.CAPSULE, FoodRule.AFTER, DoseSlot.NIGHT, "21:00")
+
+        composeTestRule.setContent {
+            MediciTheme {
+                TrackScreen(trackViewModelOverride = viewModel)
+            }
+        }
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("track_quick_filter_food_rule")
+        }
+
+        // 0 selection -> trail absent
+        composeTestRule.onNodeWithTag("track_quick_filter_food_rule").performScrollTo().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("track_quick_food_rule_dropdown_list")
+        }
+        composeTestRule.onNodeWithTag("track_quick_food_rule_dropdown_list_multi_trail").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("track_quick_filter_food_rule").performScrollTo().performClick()
+
+        // 1 selection -> trail absent
+        viewModel.toggleFoodRuleFilter(FoodRule.BEFORE)
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            viewModel.selectedFoodRules.value == setOf(FoodRule.BEFORE)
+        }
+        composeTestRule.onNodeWithTag("track_quick_filter_food_rule_value", useUnmergedTree = true)
+            .assertTextEquals("খাবারের আগে")
+        composeTestRule.onNodeWithTag("track_quick_filter_food_rule").performScrollTo().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("track_quick_food_rule_dropdown_list")
+        }
+        composeTestRule.onNodeWithTag("track_quick_food_rule_dropdown_list_multi_trail").assertDoesNotExist()
+
+        // 2 selections -> summary "একাধিক (২)" and removable trail visible without overflow badge
+        viewModel.toggleFoodRuleFilter(FoodRule.AFTER)
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("track_quick_food_rule_dropdown_list_multi_trail")
+        }
+        composeTestRule.onNodeWithTag("track_quick_filter_food_rule_value", useUnmergedTree = true)
+            .assertTextEquals("একাধিক (২)")
+        composeTestRule.onNodeWithTag("track_filters_button").assertContentDescriptionEquals("ফিল্টার (২)")
+        composeTestRule.onNodeWithTag("track_quick_food_rule_option_before_remove_pill").assertExists()
+        composeTestRule.onNodeWithTag("track_quick_food_rule_option_after_remove_pill").assertExists()
+        composeTestRule.onNodeWithTag("track_quick_food_rule_dropdown_list_multi_trail_overflow").assertDoesNotExist()
+
+        // Remove 1 pill via × -> trail hides, summary updates, badge drops to (১), sheet reflects update
+        composeTestRule.onNodeWithTag("track_quick_food_rule_option_before_remove_pill").performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            !composeTestRule.hasNodeWithTag("track_quick_food_rule_dropdown_list_multi_trail")
+        }
+        assertEquals(setOf(FoodRule.AFTER), viewModel.selectedFoodRules.value)
+        composeTestRule.onNodeWithTag("track_quick_filter_food_rule_value", useUnmergedTree = true)
+            .assertTextEquals("খাবারের পরে")
+        composeTestRule.onNodeWithTag("track_filters_button").assertContentDescriptionEquals("ফিল্টার (১)")
+
+        composeTestRule.onNodeWithTag("track_filters_button").performScrollTo().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("track_advance_filter_sheet")
+        }
+        composeTestRule.onNodeWithTag("track_multi_filter_food_rule_value").assertTextEquals("খাবারের পরে")
+        composeTestRule.onNodeWithTag("track_food_rule_filter_option_before").performScrollTo().assertIsNotSelected()
+        composeTestRule.onNodeWithTag("track_food_rule_filter_option_after").performScrollTo().assertIsSelected()
+        composeTestRule.onNodeWithTag("track_advance_filter_close_button").performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            !composeTestRule.hasNodeWithTag("track_advance_filter_sheet")
+        }
+
+        // 5 selections -> capped at 3 visible pills + "+২" overflow badge
+        FoodRule.entries.forEach { rule ->
+            if (rule != FoodRule.AFTER) viewModel.toggleFoodRuleFilter(rule)
+        }
+        composeTestRule.onNodeWithTag("track_quick_filter_food_rule").performScrollTo().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("track_quick_food_rule_dropdown_list_multi_trail_overflow")
+        }
+        composeTestRule.onNodeWithTag("track_quick_food_rule_dropdown_list_multi_trail_overflow", useUnmergedTree = true)
+            .assertExists()
+            .onChild()
+            .assertTextEquals("+২")
+        composeTestRule.onNodeWithTag("track_quick_filter_food_rule_value", useUnmergedTree = true)
+            .assertTextEquals("একাধিক (৫)")
+        composeTestRule.onNodeWithTag("track_filters_button").assertContentDescriptionEquals("ফিল্টার (৫)")
+    }
+
+    @Test
+    fun whitespaceOnlyNameQuery_doesNotTriggerFilteredEmptyOrConflictNotice(): Unit = runBlocking {
+        composeTestRule.setContent {
+            MediciTheme {
+                TrackScreen(trackViewModelOverride = viewModel)
+            }
+        }
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("track_empty_state")
+        }
+
+        viewModel.updateNameQuery("   ")
+        val state = withTimeout(5_000) {
+            viewModel.uiState.first { it.nameQuery == "   " }
+        }
+        assertFalse(state.hasActiveFilters)
+        composeTestRule.waitForIdle()
+
+        // Empty day must keep general empty-day copy, not filtered-empty copy
+        composeTestRule.onNodeWithTag("track_empty_state_title")
+            .assertTextEquals("এই দিনের জন্য কোনো ডোজ নেই")
+
+        // Opening AdvanceFilterSheet must NOT show conflict notice or enable Reset
+        composeTestRule.onNodeWithTag("track_filters_button").performScrollTo().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("track_advance_filter_sheet")
+        }
+        composeTestRule.onNodeWithTag("track_advance_filter_conflict_notice").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("track_advance_filter_reset_button").assertIsNotEnabled()
     }
 
     private fun ComposeContentTestRule.hasNodeWithTag(tag: String): Boolean {

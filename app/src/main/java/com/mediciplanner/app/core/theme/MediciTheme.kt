@@ -26,6 +26,16 @@ object MediciTheme {
         @Composable
         @ReadOnlyComposable
         get() = LocalMediciSpacing.current
+
+    val glass: GlassChromeTokens
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalMediciThemeTokens.current.glass
+
+    val capabilities: GlassMotionCapabilities
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalGlassMotionCapabilities.current
 }
 
 /**
@@ -53,6 +63,7 @@ fun MediciTheme(
     }
 
     val spacing = MediciSpacing()
+    val capabilities = rememberGlassMotionCapabilities()
 
     val colorScheme = if (isDarkTheme) {
         darkColorScheme(
@@ -100,7 +111,8 @@ fun MediciTheme(
 
     CompositionLocalProvider(
         LocalMediciThemeTokens provides tokens,
-        LocalMediciSpacing provides spacing
+        LocalMediciSpacing provides spacing,
+        LocalGlassMotionCapabilities provides capabilities
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

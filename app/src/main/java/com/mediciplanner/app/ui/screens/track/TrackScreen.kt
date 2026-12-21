@@ -1,24 +1,24 @@
 package com.mediciplanner.app.ui.screens.track
 
 import android.widget.Toast
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -40,26 +40,30 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Medication
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -73,23 +77,28 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -97,9 +106,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -191,14 +202,18 @@ fun TrackScreen(
     }
 
     var showMissedSheet by remember { mutableStateOf(false) }
+    var showAdvanceFilterSheet by remember { mutableStateOf(false) }
+    var expandedQuickFilter by remember { mutableStateOf<QuickDropdownField?>(null) }
     var pendingUndoDose by remember { mutableStateOf<TrackDoseItem?>(null) }
-    var activeFilterMenu by remember { mutableStateOf<TrackFilterMenu?>(null) }
+    val historyScrollState = rememberScrollState()
+    val coroutineScope = rememberCoroutineScope()
+    var historySectionOffsetY by remember { mutableIntStateOf(0) }
     val isSelectedDateToday = selectedDate == uiState.todayDate
     val isFutureDate = uiState.isFutureDate
 
-    BackHandler(enabled = activeFilterMenu != null) {
-        activeFilterMenu = null
-    }
+    val activeSheetFilterCount = uiState.selectedSlots.size +
+        uiState.selectedTypes.size +
+        uiState.selectedFoodRules.size
 
     LaunchedEffect(trackViewModel) {
         while (true) {
@@ -223,25 +238,18 @@ fun TrackScreen(
         lerp(MediciTheme.colors.primary, MediciTheme.colors.textPrimary, 0.42f)
     }
 
-    var lastActiveMenu by remember { mutableStateOf<TrackFilterMenu?>(null) }
-    if (activeFilterMenu != null) {
-        lastActiveMenu = activeFilterMenu
-    }
-
-    Box(modifier = modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(backgroundGradient)
-                .statusBarsPadding()
-                .pointerInput(Unit) {
-                    detectTapGestures(onTap = {
-                        focusManager.clearFocus()
-                        activeFilterMenu = null
-                    })
-                }
-                .testTag("track_screen")
-        ) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(backgroundGradient)
+            .statusBarsPadding()
+            .pointerInput(Unit) {
+                detectTapGestures(onTap = {
+                    focusManager.clearFocus()
+                })
+            }
+            .testTag("track_screen")
+    ) {
         // Pinned compact header + date strip
         Column(
             modifier = Modifier
@@ -290,7 +298,7 @@ fun TrackScreen(
                 .fillMaxWidth()
                 .zIndex(0f)
                 .clipToBounds()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(historyScrollState)
                 .padding(top = 2.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -323,6 +331,7 @@ fun TrackScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .onGloballyPositioned { historySectionOffsetY = it.positionInParent().y.toInt() }
                     .padding(horizontal = horizontalPadding)
                     .padding(top = 2.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -361,42 +370,138 @@ fun TrackScreen(
                 }
             }
 
-            // Compact search field + full-bleed single-row 3-dropdown filter bar ("সময়সূচী", "ধরন", "নিয়ম")
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+            // Single-row search input + external fixed Filters entry button
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = horizontalPadding)
+                    .testTag("track_search_filter_row"),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                CompactSearchField(
+                SearchBox(
                     query = uiState.nameQuery,
                     onQueryChange = { trackViewModel.updateNameQuery(it) },
+                    onSubmit = {
+                        coroutineScope.launch {
+                            historyScrollState.animateScrollTo(historySectionOffsetY)
+                        }
+                    },
                     placeholder = stringResource(R.string.track_name_filter_placeholder),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = horizontalPadding)
+                    accentColor = accentColor,
+                    modifier = Modifier.weight(1f)
                 )
 
-                FilterDropdownBar(
-                    selectedSlot = uiState.selectedSlot,
-                    selectedTypes = uiState.selectedTypes,
-                    selectedFoodRules = uiState.selectedFoodRules,
-                    hasAnyActiveFilters = uiState.hasActiveFilters,
-                    activeMenu = activeFilterMenu,
-                    onActiveMenuChange = { activeFilterMenu = it },
-                    onSelectSlot = { trackViewModel.selectSlot(it) },
-                    onToggleType = { trackViewModel.toggleTypeFilter(it) },
-                    onClearTypes = {
-                        uiState.selectedTypes.toList().forEach { trackViewModel.toggleTypeFilter(it) }
+                FiltersButton(
+                    activeCount = activeSheetFilterCount,
+                    onClick = {
+                        focusManager.clearFocus()
+                        expandedQuickFilter = null
+                        showAdvanceFilterSheet = true
                     },
-                    onToggleFoodRule = { trackViewModel.toggleFoodRuleFilter(it) },
-                    onClearFoodRules = {
-                        uiState.selectedFoodRules.toList().forEach { trackViewModel.toggleFoodRuleFilter(it) }
-                    },
-                    onClearAllFilters = {
-                        activeFilterMenu = null
-                        trackViewModel.clearAllFilters()
-                    },
-                    modifier = Modifier.fillMaxWidth()
+                    accentColor = accentColor
                 )
+            }
+
+            // Compact 3-dropdown quick-filter pill row (single-select entry matching chip dimensions)
+            val allLabel = stringResource(R.string.filter_slot_all)
+            QuickFilterDropdownRow(
+                selectedSlots = uiState.selectedSlots,
+                selectedTypes = uiState.selectedTypes,
+                selectedFoodRules = uiState.selectedFoodRules,
+                expandedField = expandedQuickFilter,
+                accentColor = accentColor,
+                onToggleField = { field ->
+                    expandedQuickFilter = if (expandedQuickFilter == field) null else field
+                }
+            )
+
+            // In-place single-select picker (avoids PopupWindow / BLASTBufferQueue logs)
+            AnimatedVisibility(
+                visible = expandedQuickFilter != null,
+                enter = expandVertically(tween(150)) + fadeIn(tween(120)),
+                exit = shrinkVertically(tween(130)) + fadeOut(tween(100))
+            ) {
+                Box(modifier = Modifier.padding(horizontal = horizontalPadding)) {
+                    when (expandedQuickFilter) {
+                        QuickDropdownField.SLOT -> {
+                            val selectedSlotItems = DoseSlot.entries
+                                .filter { it in uiState.selectedSlots }
+                                .map { it to stringResource(getDoseSlotResId(it)) }
+                            QuickSingleSelectList(
+                                options = listOf(null to allLabel) + DoseSlot.entries.map { slot ->
+                                    slot to stringResource(getDoseSlotResId(slot))
+                                },
+                                selectedOption = uiState.selectedSlots.singleOrNull(),
+                                isAllSelected = uiState.selectedSlots.isEmpty(),
+                                optionTag = { slot ->
+                                    if (slot == null) "track_quick_slot_option_all"
+                                    else "track_quick_slot_option_${slot.name.lowercase()}"
+                                },
+                                accentColor = accentColor,
+                                onSelect = { slot ->
+                                    trackViewModel.selectSlot(slot)
+                                    expandedQuickFilter = null
+                                },
+                                containerTestTag = "track_quick_slot_dropdown_list",
+                                multiSelections = selectedSlotItems,
+                                onRemoveSelection = { slot -> trackViewModel.toggleSlotFilter(slot) }
+                            )
+                        }
+
+                        QuickDropdownField.TYPE -> {
+                            val selectedTypeItems = MedicineType.entries
+                                .filter { it in uiState.selectedTypes }
+                                .map { it to stringResource(getMedicineTypeResId(it)) }
+                            QuickSingleSelectList(
+                                options = listOf(null to allLabel) + MedicineType.entries.map { type ->
+                                    type to stringResource(getMedicineTypeResId(type))
+                                },
+                                selectedOption = uiState.selectedTypes.singleOrNull(),
+                                isAllSelected = uiState.selectedTypes.isEmpty(),
+                                optionTag = { type ->
+                                    if (type == null) "track_quick_type_option_all"
+                                    else "track_quick_type_option_${type.name.lowercase()}"
+                                },
+                                accentColor = accentColor,
+                                onSelect = { type ->
+                                    trackViewModel.setSingleTypeFilter(type)
+                                    expandedQuickFilter = null
+                                },
+                                containerTestTag = "track_quick_type_dropdown_list",
+                                multiSelections = selectedTypeItems,
+                                onRemoveSelection = { type -> trackViewModel.toggleTypeFilter(type) }
+                            )
+                        }
+
+                        QuickDropdownField.FOOD_RULE -> {
+                            val selectedFoodRuleItems = FoodRule.entries
+                                .filter { it in uiState.selectedFoodRules }
+                                .map { it to stringResource(getFoodRuleResId(it)) }
+                            QuickSingleSelectList(
+                                options = listOf(null to allLabel) + FoodRule.entries.map { rule ->
+                                    rule to stringResource(getFoodRuleResId(rule))
+                                },
+                                selectedOption = uiState.selectedFoodRules.singleOrNull(),
+                                isAllSelected = uiState.selectedFoodRules.isEmpty(),
+                                optionTag = { rule ->
+                                    if (rule == null) "track_quick_food_rule_option_all"
+                                    else "track_quick_food_rule_option_${rule.name.lowercase()}"
+                                },
+                                accentColor = accentColor,
+                                onSelect = { rule ->
+                                    trackViewModel.setSingleFoodRuleFilter(rule)
+                                    expandedQuickFilter = null
+                                },
+                                containerTestTag = "track_quick_food_rule_dropdown_list",
+                                multiSelections = selectedFoodRuleItems,
+                                onRemoveSelection = { rule -> trackViewModel.toggleFoodRuleFilter(rule) }
+                            )
+                        }
+
+                        null -> Unit
+                    }
+                }
             }
 
             // History / Empty Content
@@ -421,16 +526,17 @@ fun TrackScreen(
                     }
 
                     uiState.trackedDoses.isEmpty() -> {
+                        val isFilteredEmpty = uiState.hasActiveFilters
                         val emptyActionLabel: String?
                         val emptyActionClick: (() -> Unit)?
                         when {
+                            isFilteredEmpty -> {
+                                emptyActionLabel = stringResource(R.string.track_clear_filters)
+                                emptyActionClick = { trackViewModel.clearAllFilters() }
+                            }
                             selectedDate != uiState.todayDate -> {
                                 emptyActionLabel = stringResource(R.string.track_empty_action_today)
                                 emptyActionClick = { trackViewModel.selectDate(uiState.todayDate) }
-                            }
-                            uiState.hasActiveFilters -> {
-                                emptyActionLabel = stringResource(R.string.track_clear_filters)
-                                emptyActionClick = { trackViewModel.clearAllFilters() }
                             }
                             onNavigateToPrescription != null -> {
                                 emptyActionLabel = stringResource(R.string.track_empty_action_add_prescription)
@@ -444,8 +550,14 @@ fun TrackScreen(
 
                         EmptyStateView(
                             icon = Icons.Outlined.CheckCircle,
-                            title = stringResource(R.string.empty_track_title),
-                            subtitle = stringResource(R.string.empty_track_desc),
+                            title = stringResource(
+                                if (isFilteredEmpty) R.string.track_filtered_empty_title
+                                else R.string.empty_track_title
+                            ),
+                            subtitle = stringResource(
+                                if (isFilteredEmpty) R.string.track_filtered_empty_desc
+                                else R.string.empty_track_desc
+                            ),
                             illustrationStyle = EmptyStateIllustrationStyle.PLANT_WELLNESS,
                             actionLabel = emptyActionLabel,
                             onActionClick = emptyActionClick,
@@ -473,7 +585,7 @@ fun TrackScreen(
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Text(
-                                    text = stringResource(R.string.filter_slot_empty),
+                                    text = stringResource(R.string.track_filtered_empty_title),
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MediciTheme.colors.textPrimary,
@@ -491,22 +603,23 @@ fun TrackScreen(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 if (uiState.hasActiveFilters) {
-                                    TextButton(
+                                    OutlinedButton(
                                         onClick = { trackViewModel.clearAllFilters() },
+                                        shape = RoundedCornerShape(14.dp),
+                                        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.7f)),
+                                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
                                         modifier = Modifier
+                                            .padding(top = 4.dp)
                                             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                                             .testTag("track_filtered_empty_clear_button")
                                     ) {
                                         Text(
                                             text = stringResource(R.string.track_clear_filters),
                                             style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = if (MediciTheme.colors.isDark) {
-                                                MediciTheme.colors.primary
-                                            } else {
-                                                lerp(MediciTheme.colors.primary, MediciTheme.colors.textPrimary, 0.42f)
-                                            },
+                                            fontWeight = FontWeight.Bold,
+                                            color = accentColor,
                                             maxLines = 1,
+                                            softWrap = false,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                     }
@@ -542,115 +655,24 @@ fun TrackScreen(
             // Modest trailing margin; Scaffold innerPadding already clears the bottom nav bar and insets
             Spacer(modifier = Modifier.height(MediciTheme.spacing.large))
         }
-        }
+    }
 
-        // In-window floating filter picker avoids native PopupWindow/BLASTBufferQueue teardown logs
-        // and keeps all options fully visible regardless of trigger scroll position.
-        AnimatedVisibility(
-            visible = activeFilterMenu != null,
-            enter = fadeIn(animationSpec = tween(150)),
-            exit = fadeOut(animationSpec = tween(120)),
-            modifier = Modifier
-                .fillMaxSize()
-                .zIndex(10f)
-        ) {
-            val allLabel = stringResource(R.string.filter_slot_all)
-            val displayedMenu = activeFilterMenu ?: lastActiveMenu
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = { activeFilterMenu = null }
-                    )
-                    .padding(horizontal = 24.dp, vertical = 32.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                when (displayedMenu) {
-                    TrackFilterMenu.SLOT -> FilterMenuCard(
-                        title = stringResource(R.string.track_filter_schedule_label),
-                        allLabel = allLabel,
-                        isCleared = uiState.selectedSlot == null,
-                        options = DoseSlot.entries.map { slot ->
-                            FilterDropdownOption(
-                                value = slot,
-                                label = stringResource(getDoseSlotResId(slot)),
-                                testTag = "track_slot_filter_option_${slot.name.lowercase()}",
-                                isSelected = uiState.selectedSlot == slot
-                            )
-                        },
-                        onClear = {
-                            activeFilterMenu = null
-                            trackViewModel.selectSlot(null)
-                        },
-                        onOptionSelected = {
-                            activeFilterMenu = null
-                            trackViewModel.selectSlot(it)
-                        },
-                        onDismiss = { activeFilterMenu = null },
-                        allOptionTestTag = "track_slot_filter_option_all",
-                        menuTestTag = "track_slot_filter_menu",
-                        accentColor = accentColor
-                    )
-
-                    TrackFilterMenu.TYPE -> FilterMenuCard(
-                        title = stringResource(R.string.track_filter_type_label),
-                        allLabel = allLabel,
-                        isCleared = uiState.selectedTypes.isEmpty(),
-                        options = MedicineType.entries.map { type ->
-                            FilterDropdownOption(
-                                value = type,
-                                label = stringResource(getMedicineTypeResId(type)),
-                                testTag = "track_type_filter_option_${type.name.lowercase()}",
-                                isSelected = type in uiState.selectedTypes
-                            )
-                        },
-                        onClear = {
-                            activeFilterMenu = null
-                            uiState.selectedTypes.toList().forEach { trackViewModel.toggleTypeFilter(it) }
-                        },
-                        onOptionSelected = {
-                            activeFilterMenu = null
-                            trackViewModel.toggleTypeFilter(it)
-                        },
-                        onDismiss = { activeFilterMenu = null },
-                        allOptionTestTag = "track_type_filter_option_all",
-                        menuTestTag = "track_type_filter_menu",
-                        accentColor = accentColor
-                    )
-
-                    TrackFilterMenu.FOOD_RULE -> FilterMenuCard(
-                        title = stringResource(R.string.track_filter_rule_label),
-                        allLabel = allLabel,
-                        isCleared = uiState.selectedFoodRules.isEmpty(),
-                        options = FoodRule.entries.map { rule ->
-                            FilterDropdownOption(
-                                value = rule,
-                                label = stringResource(getFoodRuleResId(rule)),
-                                testTag = "track_food_rule_filter_option_${rule.name.lowercase()}",
-                                isSelected = rule in uiState.selectedFoodRules
-                            )
-                        },
-                        onClear = {
-                            activeFilterMenu = null
-                            uiState.selectedFoodRules.toList().forEach { trackViewModel.toggleFoodRuleFilter(it) }
-                        },
-                        onOptionSelected = {
-                            activeFilterMenu = null
-                            trackViewModel.toggleFoodRuleFilter(it)
-                        },
-                        onDismiss = { activeFilterMenu = null },
-                        allOptionTestTag = "track_food_rule_filter_option_all",
-                        menuTestTag = "track_food_rule_filter_menu",
-                        accentColor = accentColor
-                    )
-
-                    null -> Unit
-                }
-            }
-        }
+    if (showAdvanceFilterSheet) {
+        AdvanceFilterSheet(
+            selectedSlots = uiState.selectedSlots,
+            selectedTypes = uiState.selectedTypes,
+            selectedFoodRules = uiState.selectedFoodRules,
+            hasAnyActiveFilters = uiState.hasActiveFilters,
+            accentColor = accentColor,
+            onToggleSlot = { trackViewModel.toggleSlotFilter(it) },
+            onClearSlots = { trackViewModel.selectSlot(null) },
+            onToggleType = { trackViewModel.toggleTypeFilter(it) },
+            onClearTypes = { trackViewModel.setSingleTypeFilter(null) },
+            onToggleFoodRule = { trackViewModel.toggleFoodRuleFilter(it) },
+            onClearFoodRules = { trackViewModel.setSingleFoodRuleFilter(null) },
+            onClearAllFilters = { trackViewModel.clearAllFilters() },
+            onDismiss = { showAdvanceFilterSheet = false }
+        )
     }
 
     // 3. MODAL BOTTOM SHEET (Missed Details)
@@ -732,40 +754,55 @@ fun TrackScreen(
 }
 
 @Composable
-private fun CompactSearchField(
+private fun SearchBox(
     query: String,
     onQueryChange: (String) -> Unit,
+    onSubmit: () -> Unit,
     placeholder: String,
+    accentColor: Color,
     modifier: Modifier = Modifier
 ) {
-    val accentColor = if (MediciTheme.colors.isDark) {
-        MediciTheme.colors.primary
-    } else {
-        lerp(MediciTheme.colors.primary, MediciTheme.colors.textPrimary, 0.42f)
-    }
+    val focusRequester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
 
     Surface(
         modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp),
+            .heightIn(min = 48.dp)
+            .testTag("track_search_box"),
         shape = RoundedCornerShape(16.dp),
         color = MediciTheme.colors.card,
-        border = BorderStroke(1.dp, MediciTheme.colors.outline),
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (MediciTheme.colors.isDark) {
+                MediciTheme.colors.outlineVariant
+            } else {
+                MediciTheme.colors.textSecondary.copy(alpha = 0.45f)
+            }
+        ),
         tonalElevation = 0.dp
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 12.dp, end = if (query.isNotEmpty()) 0.dp else 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(end = if (query.isNotEmpty()) 0.dp else 12.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = Icons.Default.Search,
-                contentDescription = null,
-                tint = MediciTheme.colors.textSecondary,
-                modifier = Modifier.size(18.dp)
-            )
+            IconButton(
+                onClick = {
+                    focusRequester.requestFocus()
+                    keyboardController?.show()
+                    onSubmit()
+                },
+                modifier = Modifier.testTag("track_search_submit_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Search,
+                    contentDescription = stringResource(R.string.track_search_action_desc),
+                    tint = if (query.isNotEmpty()) accentColor else MediciTheme.colors.textSecondary,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
 
             Box(
                 modifier = Modifier
@@ -786,12 +823,21 @@ private fun CompactSearchField(
                     value = query,
                     onValueChange = onQueryChange,
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(
+                        onSearch = {
+                            onSubmit()
+                            keyboardController?.hide()
+                            focusManager.clearFocus()
+                        }
+                    ),
                     textStyle = MaterialTheme.typography.bodyMedium.copy(
                         color = MediciTheme.colors.textPrimary
                     ),
                     cursorBrush = SolidColor(accentColor),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .focusRequester(focusRequester)
                         .testTag("track_name_filter_input")
                 )
             }
@@ -802,7 +848,7 @@ private fun CompactSearchField(
                     modifier = Modifier.testTag("track_clear_search_button")
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Close,
+                        imageVector = Icons.Rounded.Close,
                         contentDescription = stringResource(R.string.track_clear_search_desc),
                         tint = MediciTheme.colors.textSecondary,
                         modifier = Modifier.size(18.dp)
@@ -813,157 +859,672 @@ private fun CompactSearchField(
     }
 }
 
-private enum class TrackFilterMenu {
+@Composable
+private fun FiltersButton(
+    activeCount: Int,
+    onClick: () -> Unit,
+    accentColor: Color,
+    modifier: Modifier = Modifier
+) {
+    val hasActiveFilters = activeCount > 0
+    val filtersLabel = stringResource(R.string.track_filters_button_label)
+    val badgeText = toBengaliDigits(activeCount.toString())
+    val contentDesc = if (hasActiveFilters) {
+        "$filtersLabel ($badgeText)"
+    } else {
+        filtersLabel
+    }
+
+    val containerColor = if (hasActiveFilters) {
+        accentColor.copy(alpha = if (MediciTheme.colors.isDark) 0.16f else 0.08f)
+    } else {
+        MediciTheme.colors.card
+    }
+    val borderColor = when {
+        hasActiveFilters -> accentColor.copy(alpha = if (MediciTheme.colors.isDark) 0.7f else 0.85f)
+        MediciTheme.colors.isDark -> MediciTheme.colors.outlineVariant
+        else -> MediciTheme.colors.textSecondary.copy(alpha = 0.45f)
+    }
+    val borderWidth = if (hasActiveFilters && !MediciTheme.colors.isDark) 1.25.dp else 1.dp
+
+    Box(modifier = modifier.size(48.dp)) {
+        Surface(
+            onClick = onClick,
+            shape = RoundedCornerShape(16.dp),
+            color = containerColor,
+            border = BorderStroke(borderWidth, borderColor),
+            tonalElevation = 0.dp,
+            modifier = Modifier
+                .fillMaxSize()
+                .semantics {
+                    role = Role.Button
+                    contentDescription = contentDesc
+                }
+                .testTag("track_filters_button")
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Rounded.Tune,
+                    contentDescription = null,
+                    tint = if (hasActiveFilters) accentColor else MediciTheme.colors.textPrimary,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+        }
+
+        if (hasActiveFilters) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 2.dp, end = 2.dp)
+                    .defaultMinSize(minWidth = 18.dp, minHeight = 18.dp)
+                    .background(color = accentColor, shape = CircleShape)
+                    .padding(horizontal = 4.dp)
+                    .testTag("track_filters_badge"),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = badgeText,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MediciTheme.colors.surface,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
+    }
+}
+
+private enum class QuickDropdownField {
     SLOT,
     TYPE,
     FOOD_RULE
 }
 
-private data class FilterDropdownOption<T>(
-    val value: T,
-    val label: String,
-    val testTag: String,
-    val isSelected: Boolean
-)
+@Composable
+private fun QuickFilterDropdownRow(
+    selectedSlots: Set<DoseSlot>,
+    selectedTypes: Set<MedicineType>,
+    selectedFoodRules: Set<FoodRule>,
+    expandedField: QuickDropdownField?,
+    accentColor: Color,
+    onToggleField: (QuickDropdownField) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val allLabel = stringResource(R.string.filter_slot_all)
+    val scheduleLabel = stringResource(R.string.track_filter_schedule_label)
+    val typeLabel = stringResource(R.string.track_filter_type_label)
+    val ruleLabel = stringResource(R.string.track_filter_rule_label)
+
+    val slotValue = when (selectedSlots.size) {
+        0 -> allLabel
+        1 -> stringResource(getDoseSlotResId(selectedSlots.first()))
+        else -> stringResource(
+            R.string.track_advance_filter_multiple_count,
+            toBengaliDigits(selectedSlots.size.toString())
+        )
+    }
+    val typeValue = when (selectedTypes.size) {
+        0 -> allLabel
+        1 -> stringResource(getMedicineTypeResId(selectedTypes.first()))
+        else -> stringResource(
+            R.string.track_advance_filter_multiple_count,
+            toBengaliDigits(selectedTypes.size.toString())
+        )
+    }
+    val foodRuleValue = when (selectedFoodRules.size) {
+        0 -> allLabel
+        1 -> stringResource(getFoodRuleResId(selectedFoodRules.first()))
+        else -> stringResource(
+            R.string.track_advance_filter_multiple_count,
+            toBengaliDigits(selectedFoodRules.size.toString())
+        )
+    }
+
+    LazyRow(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("track_quick_filter_row"),
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        item(key = "quick_slot") {
+            FloatingLabelFilterDropdown(
+                label = scheduleLabel,
+                value = slotValue,
+                isActive = selectedSlots.isNotEmpty(),
+                isExpanded = expandedField == QuickDropdownField.SLOT,
+                accentColor = accentColor,
+                onClick = { onToggleField(QuickDropdownField.SLOT) },
+                testTag = "track_quick_filter_slot",
+                labelTestTag = "track_quick_filter_slot_label",
+                valueTestTag = "track_quick_filter_slot_value"
+            )
+        }
+        item(key = "quick_type") {
+            FloatingLabelFilterDropdown(
+                label = typeLabel,
+                value = typeValue,
+                isActive = selectedTypes.isNotEmpty(),
+                isExpanded = expandedField == QuickDropdownField.TYPE,
+                accentColor = accentColor,
+                onClick = { onToggleField(QuickDropdownField.TYPE) },
+                testTag = "track_quick_filter_type",
+                labelTestTag = "track_quick_filter_type_label",
+                valueTestTag = "track_quick_filter_type_value"
+            )
+        }
+        item(key = "quick_food_rule") {
+            FloatingLabelFilterDropdown(
+                label = ruleLabel,
+                value = foodRuleValue,
+                isActive = selectedFoodRules.isNotEmpty(),
+                isExpanded = expandedField == QuickDropdownField.FOOD_RULE,
+                accentColor = accentColor,
+                onClick = { onToggleField(QuickDropdownField.FOOD_RULE) },
+                testTag = "track_quick_filter_food_rule",
+                labelTestTag = "track_quick_filter_food_rule_label",
+                valueTestTag = "track_quick_filter_food_rule_value"
+            )
+        }
+    }
+}
 
 @Composable
-private fun FilterDropdownBar(
-    selectedSlot: DoseSlot?,
+private fun FloatingLabelFilterDropdown(
+    label: String,
+    value: String,
+    isActive: Boolean,
+    isExpanded: Boolean,
+    accentColor: Color,
+    onClick: () -> Unit,
+    testTag: String,
+    labelTestTag: String,
+    valueTestTag: String,
+    modifier: Modifier = Modifier
+) {
+    val arrowRotation by animateFloatAsState(
+        targetValue = if (isExpanded) 180f else 0f,
+        animationSpec = tween(durationMillis = 150),
+        label = "quick_pill_arrow"
+    )
+    val containerColor = when {
+        isActive -> accentColor.copy(alpha = if (MediciTheme.colors.isDark) 0.18f else 0.08f)
+        isExpanded -> accentColor.copy(alpha = if (MediciTheme.colors.isDark) 0.12f else 0.06f)
+        else -> MediciTheme.colors.surface
+    }
+    val borderColor = when {
+        isExpanded -> accentColor
+        isActive -> accentColor.copy(alpha = 0.8f)
+        else -> MediciTheme.colors.outlineVariant
+    }
+    val labelColor = if (isActive || isExpanded) accentColor else MediciTheme.colors.textSecondary
+    val valueColor = if (isActive || isExpanded) accentColor else MediciTheme.colors.textPrimary
+
+    Box(
+        modifier = modifier
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .semantics {
+                role = Role.Button
+                contentDescription = "$label: $value"
+            }
+            .testTag(testTag),
+        contentAlignment = Alignment.Center
+    ) {
+        Box {
+            Surface(
+                modifier = Modifier.padding(top = 6.dp),
+                shape = RoundedCornerShape(12.dp),
+                color = containerColor,
+                border = BorderStroke(if (isExpanded || isActive) 1.25.dp else 1.dp, borderColor),
+                tonalElevation = 0.dp
+            ) {
+                Row(
+                    modifier = Modifier
+                        .height(34.dp)
+                        .widthIn(min = 88.dp, max = 164.dp)
+                        .padding(start = 12.dp, end = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = value,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (isActive || isExpanded) FontWeight.Bold else FontWeight.Medium,
+                        color = valueColor,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .testTag(valueTestTag)
+                    )
+                    Spacer(modifier = Modifier.width(2.dp))
+                    Icon(
+                        imageVector = Icons.Default.KeyboardArrowDown,
+                        contentDescription = null,
+                        tint = labelColor,
+                        modifier = Modifier
+                            .size(18.dp)
+                            .rotate(arrowRotation)
+                    )
+                }
+            }
+
+            // Compact notched floating label sitting cleanly on top border
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 10.sp,
+                    lineHeight = 12.sp
+                ),
+                fontWeight = if (isActive || isExpanded) FontWeight.SemiBold else FontWeight.Medium,
+                color = labelColor,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(start = 9.dp)
+                    .widthIn(max = 120.dp)
+                    .background(
+                        color = MediciTheme.colors.surface,
+                        shape = RoundedCornerShape(4.dp)
+                    )
+                    .padding(horizontal = 4.dp)
+                    .testTag(labelTestTag)
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun AdvanceFilterSheet(
+    selectedSlots: Set<DoseSlot>,
     selectedTypes: Set<MedicineType>,
     selectedFoodRules: Set<FoodRule>,
     hasAnyActiveFilters: Boolean,
-    activeMenu: TrackFilterMenu?,
-    onActiveMenuChange: (TrackFilterMenu?) -> Unit,
-    onSelectSlot: (DoseSlot?) -> Unit,
+    accentColor: Color,
+    onToggleSlot: (DoseSlot) -> Unit,
+    onClearSlots: () -> Unit,
     onToggleType: (MedicineType) -> Unit,
     onClearTypes: () -> Unit,
     onToggleFoodRule: (FoodRule) -> Unit,
     onClearFoodRules: () -> Unit,
     onClearAllFilters: () -> Unit,
-    modifier: Modifier = Modifier
+    onDismiss: () -> Unit
 ) {
-    val accentColor = if (MediciTheme.colors.isDark) {
-        MediciTheme.colors.primary
-    } else {
-        lerp(MediciTheme.colors.primary, MediciTheme.colors.textPrimary, 0.42f)
-    }
-
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val allLabel = stringResource(R.string.filter_slot_all)
-    val slotSelectedText = selectedSlot?.let { stringResource(getDoseSlotResId(it)) }
-    val typeSelectedText = if (selectedTypes.isEmpty()) {
-        null
+    val hadFiltersOnOpen = remember { hasAnyActiveFilters }
+
+    val slotSummaryText = when (selectedSlots.size) {
+        0 -> allLabel
+        1 -> stringResource(getDoseSlotResId(selectedSlots.first()))
+        else -> stringResource(
+            R.string.track_advance_filter_multiple_count,
+            toBengaliDigits(selectedSlots.size.toString())
+        )
+    }
+    val typeSummaryText = when (selectedTypes.size) {
+        0 -> allLabel
+        1 -> stringResource(getMedicineTypeResId(selectedTypes.first()))
+        else -> stringResource(
+            R.string.track_advance_filter_multiple_count,
+            toBengaliDigits(selectedTypes.size.toString())
+        )
+    }
+    val foodRuleSummaryText = when (selectedFoodRules.size) {
+        0 -> allLabel
+        1 -> stringResource(getFoodRuleResId(selectedFoodRules.first()))
+        else -> stringResource(
+            R.string.track_advance_filter_multiple_count,
+            toBengaliDigits(selectedFoodRules.size.toString())
+        )
+    }
+
+    val chipColors = FilterChipDefaults.filterChipColors(
+        containerColor = MediciTheme.colors.card,
+        labelColor = MediciTheme.colors.textPrimary,
+        selectedContainerColor = accentColor.copy(alpha = if (MediciTheme.colors.isDark) 0.22f else 0.12f),
+        selectedLabelColor = accentColor,
+        selectedLeadingIconColor = accentColor
+    )
+    val unselectedBorderColor = if (MediciTheme.colors.isDark) {
+        MediciTheme.colors.outlineVariant
     } else {
-        selectedTypes.map { stringResource(getMedicineTypeResId(it)) }.joinToString(", ")
+        MediciTheme.colors.textSecondary.copy(alpha = 0.35f)
     }
-    val ruleSelectedText = if (selectedFoodRules.isEmpty()) {
-        null
-    } else {
-        selectedFoodRules.map { stringResource(getFoodRuleResId(it)) }.joinToString(", ")
-    }
+    val selectedBorderColor = accentColor.copy(alpha = 0.85f)
 
-    val slotOptions = DoseSlot.entries.map { slot ->
-        FilterDropdownOption(
-            value = slot,
-            label = stringResource(getDoseSlotResId(slot)),
-            testTag = "track_slot_filter_option_${slot.name.lowercase()}",
-            isSelected = selectedSlot == slot
-        )
-    }
-    val typeOptions = MedicineType.entries.map { type ->
-        FilterDropdownOption(
-            value = type,
-            label = stringResource(getMedicineTypeResId(type)),
-            testTag = "track_type_filter_option_${type.name.lowercase()}",
-            isSelected = type in selectedTypes
-        )
-    }
-    val foodRuleOptions = FoodRule.entries.map { rule ->
-        FilterDropdownOption(
-            value = rule,
-            label = stringResource(getFoodRuleResId(rule)),
-            testTag = "track_food_rule_filter_option_${rule.name.lowercase()}",
-            isSelected = rule in selectedFoodRules
-        )
-    }
+    @Composable
+    fun chipBorder(isSelected: Boolean) = FilterChipDefaults.filterChipBorder(
+        enabled = true,
+        selected = isSelected,
+        borderColor = unselectedBorderColor,
+        selectedBorderColor = selectedBorderColor,
+        borderWidth = 1.dp,
+        selectedBorderWidth = 1.25.dp
+    )
 
-    var lastActiveMenu by remember { mutableStateOf<TrackFilterMenu?>(null) }
-    if (activeMenu != null) {
-        lastActiveMenu = activeMenu
-    }
-
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(2.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = MediciTheme.spacing.medium)
-                .testTag("track_dropdown_filter_bar"),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            FloatingLabelFilterTrigger(
-                label = stringResource(R.string.track_filter_schedule_label),
-                selectedText = slotSelectedText,
-                expanded = activeMenu == TrackFilterMenu.SLOT,
-                onClick = {
-                    onActiveMenuChange(
-                        if (activeMenu == TrackFilterMenu.SLOT) null else TrackFilterMenu.SLOT
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MediciTheme.colors.surface,
+        dragHandle = {
+            Box(
+                modifier = Modifier
+                    .padding(vertical = 12.dp)
+                    .width(40.dp)
+                    .height(4.dp)
+                    .background(
+                        color = MediciTheme.colors.textSecondary.copy(alpha = 0.3f),
+                        shape = CircleShape
                     )
-                },
-                dropdownTestTag = "track_slot_filter_dropdown",
-                accentColor = accentColor
-            )
-
-            FloatingLabelFilterTrigger(
-                label = stringResource(R.string.track_filter_type_label),
-                selectedText = typeSelectedText,
-                expanded = activeMenu == TrackFilterMenu.TYPE,
-                onClick = {
-                    onActiveMenuChange(
-                        if (activeMenu == TrackFilterMenu.TYPE) null else TrackFilterMenu.TYPE
-                    )
-                },
-                dropdownTestTag = "track_type_filter_dropdown",
-                accentColor = accentColor
-            )
-
-            FloatingLabelFilterTrigger(
-                label = stringResource(R.string.track_filter_rule_label),
-                selectedText = ruleSelectedText,
-                expanded = activeMenu == TrackFilterMenu.FOOD_RULE,
-                onClick = {
-                    onActiveMenuChange(
-                        if (activeMenu == TrackFilterMenu.FOOD_RULE) null else TrackFilterMenu.FOOD_RULE
-                    )
-                },
-                dropdownTestTag = "track_food_rule_filter_dropdown",
-                accentColor = accentColor
             )
         }
-
-        if (hasAnyActiveFilters) {
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = MediciTheme.spacing.large)
+                .padding(bottom = MediciTheme.spacing.large)
+                .testTag("track_advance_filter_sheet"),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // Sticky Header: title and close button (single reset action stays in sticky footer)
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
-                horizontalArrangement = Arrangement.End,
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TextButton(
-                    onClick = onClearAllFilters,
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                Text(
+                    text = stringResource(R.string.track_advance_filter_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MediciTheme.colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.testTag("track_advance_filter_close_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = stringResource(R.string.track_advance_filter_close_desc),
+                        tint = MediciTheme.colors.textSecondary,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
+
+            // Conflict-aware notice shown when opening the sheet with existing active filters
+            if (hadFiltersOnOpen && hasAnyActiveFilters) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = accentColor.copy(alpha = if (MediciTheme.colors.isDark) 0.16f else 0.08f),
+                    border = BorderStroke(1.dp, accentColor.copy(alpha = 0.35f)),
+                    tonalElevation = 0.dp,
                     modifier = Modifier
-                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                        .testTag("track_clear_filters")
+                        .fillMaxWidth()
+                        .testTag("track_advance_filter_conflict_notice")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 12.dp, end = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Info,
+                            contentDescription = null,
+                            tint = accentColor,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.track_advance_filter_conflict_notice),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MediciTheme.colors.textPrimary,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(
+                            onClick = onClearAllFilters,
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                .testTag("track_advance_filter_conflict_clear")
+                        ) {
+                            Text(
+                                text = stringResource(R.string.track_advance_filter_quick_clear),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = accentColor,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Scrollable synced filters: single-row slot chips + multi-select MedicineType & FoodRule (no duplicate dropdown summary boxes)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(MediciTheme.spacing.medium)
+            ) {
+                FilterGroupHeader(
+                    label = stringResource(R.string.track_filter_schedule_label),
+                    summary = slotSummaryText,
+                    isActive = selectedSlots.isNotEmpty(),
+                    accentColor = accentColor,
+                    summaryTestTag = "track_sheet_filter_slot_value"
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .testTag("track_sheet_slot_row"),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val isAllSlots = selectedSlots.isEmpty()
+                    FilterChip(
+                        selected = isAllSlots,
+                        onClick = onClearSlots,
+                        label = {
+                            Text(
+                                text = allLabel,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        leadingIcon = if (isAllSlots) {
+                            { Icon(Icons.Default.Check, null, Modifier.size(16.dp)) }
+                        } else null,
+                        colors = chipColors,
+                        border = chipBorder(isAllSlots),
+                        modifier = Modifier.testTag("track_slot_filter_option_all")
+                    )
+                    DoseSlot.entries.forEach { slot ->
+                        val isSelected = slot in selectedSlots
+                        FilterChip(
+                            selected = isSelected,
+                            onClick = { onToggleSlot(slot) },
+                            label = {
+                                Text(
+                                    text = stringResource(getDoseSlotResId(slot)),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            leadingIcon = if (isSelected) {
+                                { Icon(Icons.Default.Check, null, Modifier.size(16.dp)) }
+                            } else null,
+                            colors = chipColors,
+                            border = chipBorder(isSelected),
+                            modifier = Modifier.testTag("track_slot_filter_option_${slot.name.lowercase()}")
+                        )
+                    }
+                }
+
+                FilterGroupHeader(
+                    label = stringResource(R.string.track_filter_type_label),
+                    summary = typeSummaryText,
+                    isActive = selectedTypes.isNotEmpty(),
+                    accentColor = accentColor,
+                    summaryTestTag = "track_multi_filter_type_value"
+                )
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    val isAllTypes = selectedTypes.isEmpty()
+                    FilterChip(
+                        selected = isAllTypes,
+                        onClick = onClearTypes,
+                        label = { Text(text = allLabel, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        leadingIcon = if (isAllTypes) {
+                            { Icon(Icons.Default.Check, null, Modifier.size(16.dp)) }
+                        } else null,
+                        colors = chipColors,
+                        border = chipBorder(isAllTypes),
+                        modifier = Modifier.testTag("track_type_filter_option_all")
+                    )
+                    MedicineType.entries.forEach { type ->
+                        val isSelected = type in selectedTypes
+                        FilterChip(
+                            selected = isSelected,
+                            onClick = { onToggleType(type) },
+                            label = {
+                                Text(
+                                    text = stringResource(getMedicineTypeResId(type)),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            leadingIcon = if (isSelected) {
+                                { Icon(Icons.Default.Check, null, Modifier.size(16.dp)) }
+                            } else null,
+                            colors = chipColors,
+                            border = chipBorder(isSelected),
+                            modifier = Modifier.testTag("track_type_filter_option_${type.name.lowercase()}")
+                        )
+                    }
+                }
+
+                FilterGroupHeader(
+                    label = stringResource(R.string.track_filter_food_rule_label),
+                    summary = foodRuleSummaryText,
+                    isActive = selectedFoodRules.isNotEmpty(),
+                    accentColor = accentColor,
+                    summaryTestTag = "track_multi_filter_food_rule_value"
+                )
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    val isAllRules = selectedFoodRules.isEmpty()
+                    FilterChip(
+                        selected = isAllRules,
+                        onClick = onClearFoodRules,
+                        label = { Text(text = allLabel, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        leadingIcon = if (isAllRules) {
+                            { Icon(Icons.Default.Check, null, Modifier.size(16.dp)) }
+                        } else null,
+                        colors = chipColors,
+                        border = chipBorder(isAllRules),
+                        modifier = Modifier.testTag("track_food_rule_filter_option_all")
+                    )
+                    FoodRule.entries.forEach { rule ->
+                        val isSelected = rule in selectedFoodRules
+                        FilterChip(
+                            selected = isSelected,
+                            onClick = { onToggleFoodRule(rule) },
+                            label = {
+                                Text(
+                                    text = stringResource(getFoodRuleResId(rule)),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            leadingIcon = if (isSelected) {
+                                { Icon(Icons.Default.Check, null, Modifier.size(16.dp)) }
+                            } else null,
+                            colors = chipColors,
+                            border = chipBorder(isSelected),
+                            modifier = Modifier.testTag("track_food_rule_filter_option_${rule.name.lowercase()}")
+                        )
+                    }
+                }
+            }
+
+            HorizontalDivider(color = MediciTheme.colors.outlineVariant)
+
+            // Sticky footer: single Reset and primary Apply actions
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedButton(
+                    onClick = onClearAllFilters,
+                    enabled = hasAnyActiveFilters,
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(
+                        width = 1.dp,
+                        color = if (hasAnyActiveFilters) accentColor.copy(alpha = 0.7f) else MediciTheme.colors.outlineVariant
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .testTag("track_advance_filter_reset_button")
                 ) {
                     Text(
                         text = stringResource(R.string.track_clear_filters),
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (hasAnyActiveFilters) accentColor else MediciTheme.colors.textSecondary,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Button(
+                    onClick = onDismiss,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MediciTheme.colors.primary,
+                        contentColor = MediciTheme.colors.onPrimary
+                    ),
+                    modifier = Modifier
+                        .weight(1.4f)
+                        .heightIn(min = 48.dp)
+                        .testTag("track_advance_filter_apply_button")
+                ) {
+                    Text(
+                        text = stringResource(R.string.track_advance_filter_apply),
+                        style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
-                        color = accentColor,
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis
@@ -975,173 +1536,75 @@ private fun FilterDropdownBar(
 }
 
 @Composable
-private fun FloatingLabelFilterTrigger(
+private fun FilterGroupHeader(
     label: String,
-    selectedText: String?,
-    expanded: Boolean,
-    onClick: () -> Unit,
-    dropdownTestTag: String,
+    summary: String,
+    isActive: Boolean,
     accentColor: Color,
+    summaryTestTag: String,
     modifier: Modifier = Modifier
 ) {
-    val isFloating = expanded || selectedText != null
-    val chevronRotation by animateFloatAsState(
-        targetValue = if (expanded) 180f else 0f,
-        animationSpec = tween(durationMillis = 160),
-        label = "${dropdownTestTag}_chevron"
-    )
-    val labelTopOffset by animateDpAsState(
-        targetValue = if (isFloating) 0.dp else 22.dp,
-        animationSpec = tween(durationMillis = 160),
-        label = "${dropdownTestTag}_label_offset"
-    )
-    val borderColor by animateColorAsState(
-        targetValue = when {
-            expanded -> accentColor
-            selectedText != null -> if (MediciTheme.colors.isDark) {
-                accentColor.copy(alpha = 0.65f)
-            } else {
-                accentColor.copy(alpha = 0.85f)
-            }
-            MediciTheme.colors.isDark -> MediciTheme.colors.outlineVariant
-            else -> MediciTheme.colors.textSecondary.copy(alpha = 0.45f)
-        },
-        animationSpec = tween(durationMillis = 160),
-        label = "${dropdownTestTag}_border"
-    )
-    val borderWidth = when {
-        expanded -> 1.5.dp
-        selectedText != null && !MediciTheme.colors.isDark -> 1.25.dp
-        else -> 1.dp
-    }
-    val labelColor by animateColorAsState(
-        targetValue = when {
-            expanded || selectedText != null -> accentColor
-            else -> MediciTheme.colors.textSecondary
-        },
-        animationSpec = tween(durationMillis = 160),
-        label = "${dropdownTestTag}_label_color"
-    )
-    val containerColor = if (selectedText != null) {
-        accentColor.copy(alpha = if (MediciTheme.colors.isDark) 0.14f else 0.06f)
-    } else {
-        MediciTheme.colors.card
-    }
-
-    // Fixed 56.dp height (8.dp floating-label headroom + 48.dp field) prevents layout jump;
-    // intrinsic width bounded by min/max caps lets each dropdown fit its own single-line label/value.
-    Box(
+    Row(
         modifier = modifier
-            .widthIn(min = 96.dp, max = 200.dp)
-            .width(IntrinsicSize.Max)
-            .height(56.dp)
-            .clickable(onClick = onClick)
-            .semantics {
-                role = Role.DropdownList
-                contentDescription = if (selectedText != null) "$label: $selectedText" else label
-            }
-            .testTag(dropdownTestTag)
+            .fillMaxWidth()
+            .padding(top = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Surface(
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .fillMaxWidth()
-                .height(48.dp),
-            shape = RoundedCornerShape(14.dp),
-            color = containerColor,
-            border = BorderStroke(borderWidth, borderColor),
-            tonalElevation = 0.dp
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(start = 12.dp, end = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                if (selectedText != null) {
-                    Text(
-                        text = selectedText,
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MediciTheme.colors.textPrimary,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(top = 2.dp)
-                    )
-                } else {
-                    Spacer(modifier = Modifier.weight(1f))
-                }
-                Icon(
-                    imageVector = Icons.Default.ExpandMore,
-                    contentDescription = null,
-                    tint = if (expanded || selectedText != null) accentColor else MediciTheme.colors.textSecondary,
-                    modifier = Modifier
-                        .size(18.dp)
-                        .graphicsLayer { rotationZ = chevronRotation }
-                )
-            }
-        }
-
-        // Label sits inside when unselected; floats smoothly onto top border when selected or expanded
         Text(
             text = label,
-            style = if (isFloating) {
-                MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold)
-            } else {
-                MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium)
-            },
-            color = labelColor,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = MediciTheme.colors.textPrimary,
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(
-                    start = if (isFloating) 8.dp else 10.dp,
-                    end = if (isFloating) 8.dp else 28.dp,
-                    top = labelTopOffset
-                )
-                .then(
-                    if (isFloating) {
-                        Modifier
-                            .background(
-                                color = MediciTheme.colors.surface,
-                                shape = RoundedCornerShape(4.dp)
-                            )
-                            .padding(horizontal = 5.dp)
-                    } else {
-                        Modifier.padding(horizontal = 2.dp)
-                    }
-                )
+            modifier = Modifier.weight(1f, fill = false)
         )
+        Spacer(modifier = Modifier.width(8.dp))
+        Surface(
+            shape = CircleShape,
+            color = if (isActive) {
+                accentColor.copy(alpha = if (MediciTheme.colors.isDark) 0.22f else 0.12f)
+            } else {
+                MediciTheme.colors.card
+            },
+            tonalElevation = 0.dp
+        ) {
+            Text(
+                text = summary,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
+                color = if (isActive) accentColor else MediciTheme.colors.textSecondary,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .widthIn(max = 180.dp)
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                    .testTag(summaryTestTag)
+            )
+        }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+private const val MAX_VISIBLE_DROPDOWN_TRAIL_PILLS = 3
+
 @Composable
-private fun <T> FilterMenuCard(
-    title: String,
-    allLabel: String,
-    isCleared: Boolean,
-    options: List<FilterDropdownOption<T>>,
-    onClear: () -> Unit,
-    onOptionSelected: (T) -> Unit,
-    onDismiss: () -> Unit,
-    allOptionTestTag: String,
-    menuTestTag: String,
-    accentColor: Color
+private fun <T> QuickSingleSelectList(
+    options: List<Pair<T?, String>>,
+    selectedOption: T?,
+    isAllSelected: Boolean,
+    optionTag: (T?) -> String,
+    accentColor: Color,
+    onSelect: (T?) -> Unit,
+    containerTestTag: String,
+    modifier: Modifier = Modifier,
+    multiSelections: List<Pair<T, String>> = emptyList(),
+    onRemoveSelection: ((T) -> Unit)? = null
 ) {
     Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .widthIn(max = 360.dp)
-            .pointerInput(Unit) { detectTapGestures { } }
-            .testTag(menuTestTag),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(14.dp),
         color = MediciTheme.colors.card,
         border = BorderStroke(
             width = 1.dp,
@@ -1151,85 +1614,136 @@ private fun <T> FilterMenuCard(
                 MediciTheme.colors.textSecondary.copy(alpha = 0.28f)
             }
         ),
-        shadowElevation = 12.dp,
-        tonalElevation = 0.dp
+        tonalElevation = 0.dp,
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag(containerTestTag)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MediciTheme.colors.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                IconButton(onClick = onDismiss) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = stringResource(R.string.prescription_cancel),
-                        tint = MediciTheme.colors.textSecondary,
-                        modifier = Modifier.size(18.dp)
-                    )
+        Column(modifier = Modifier.fillMaxWidth()) {
+            if (multiSelections.size >= 2 && onRemoveSelection != null) {
+                val visibleSelections = multiSelections.take(MAX_VISIBLE_DROPDOWN_TRAIL_PILLS)
+                val overflowCount = multiSelections.size - visibleSelections.size
+
+                LazyRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("${containerTestTag}_multi_trail"),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    items(
+                        items = visibleSelections,
+                        key = { (item, _) -> optionTag(item) }
+                    ) { (item, label) ->
+                        val removeDesc = stringResource(R.string.track_remove_filter_desc, label)
+                        Box(
+                            modifier = Modifier
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                .clip(CircleShape)
+                                .clickable { onRemoveSelection(item) }
+                                .semantics {
+                                    role = Role.Button
+                                    contentDescription = removeDesc
+                                }
+                                .testTag("${optionTag(item)}_remove_pill"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = accentColor.copy(alpha = if (MediciTheme.colors.isDark) 0.22f else 0.12f),
+                                border = BorderStroke(1.dp, accentColor.copy(alpha = 0.55f)),
+                                tonalElevation = 0.dp
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .widthIn(max = 148.dp)
+                                        .padding(start = 10.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = accentColor,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false)
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = null,
+                                        tint = accentColor,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (overflowCount > 0) {
+                        item(key = "overflow") {
+                            Surface(
+                                shape = CircleShape,
+                                color = MediciTheme.colors.surface,
+                                border = BorderStroke(1.dp, MediciTheme.colors.outlineVariant),
+                                tonalElevation = 0.dp,
+                                modifier = Modifier.testTag("${containerTestTag}_multi_trail_overflow")
+                            ) {
+                                Text(
+                                    text = "+${toBengaliDigits(overflowCount.toString())}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MediciTheme.colors.textSecondary,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
-            HorizontalDivider(color = MediciTheme.colors.outlineVariant)
-
-            DropdownMenuItem(
-                text = {
-                    Text(
-                        text = allLabel,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = if (isCleared) FontWeight.Bold else FontWeight.Normal,
-                        color = if (isCleared) accentColor else MediciTheme.colors.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                },
-                trailingIcon = if (isCleared) {
-                    {
-                        Icon(
-                            imageVector = Icons.Default.Check,
-                            contentDescription = null,
-                            tint = accentColor,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                } else {
-                    null
-                },
-                onClick = onClear,
-                contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
-                modifier = Modifier.testTag(allOptionTestTag)
-            )
-
-            HorizontalDivider(color = MediciTheme.colors.outlineVariant)
-
-            options.forEach { option ->
-                DropdownMenuItem(
-                    text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(6.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                options.forEach { (option, label) ->
+                    val isSelected = if (option == null) isAllSelected else option == selectedOption
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(
+                                if (isSelected) {
+                                    accentColor.copy(alpha = if (MediciTheme.colors.isDark) 0.22f else 0.12f)
+                                } else {
+                                    Color.Transparent
+                                }
+                            )
+                            .clickable { onSelect(option) }
+                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                            .testTag(optionTag(option)),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Text(
-                            text = option.label,
+                            text = label,
                             style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = if (option.isSelected) FontWeight.Bold else FontWeight.Normal,
-                            color = if (option.isSelected) accentColor else MediciTheme.colors.textPrimary,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                            color = if (isSelected) accentColor else MediciTheme.colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
                         )
-                    },
-                    trailingIcon = if (option.isSelected) {
-                        {
+                        if (isSelected) {
+                            Spacer(modifier = Modifier.width(8.dp))
                             Icon(
                                 imageVector = Icons.Default.Check,
                                 contentDescription = null,
@@ -1237,13 +1751,8 @@ private fun <T> FilterMenuCard(
                                 modifier = Modifier.size(18.dp)
                             )
                         }
-                    } else {
-                        null
-                    },
-                    onClick = { onOptionSelected(option.value) },
-                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
-                    modifier = Modifier.testTag(option.testTag)
-                )
+                    }
+                }
             }
         }
     }

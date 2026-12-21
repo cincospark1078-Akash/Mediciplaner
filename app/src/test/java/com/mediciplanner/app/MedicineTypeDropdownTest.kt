@@ -155,8 +155,9 @@ class MedicineTypeDropdownTest {
             .performClick()
         composeTestRule.waitForIdle()
 
+        assertEquals("mL", viewModel.draftPrescription.value.medicines[0].commonDoseUnit)
         assertEquals("mL", viewModel.draftPrescription.value.medicines[0].schedules[0].doseUnit)
-        composeTestRule.onNodeWithTag("medicine_form_0_dose_unit_badge_morning", useUnmergedTree = true)
+        composeTestRule.onNodeWithTag("medicine_form_0_common_dose_unit_badge", useUnmergedTree = true)
             .performScrollTo()
             .assertTextEquals("mL")
         composeTestRule.onNodeWithText(context.getString(getStockLabelResId(MedicineType.SYRUP)))
@@ -164,6 +165,8 @@ class MedicineTypeDropdownTest {
             .assertIsDisplayed()
 
         // Switch to DROPS via dropdown -> dose/stock sync to "drop" / "ফোঁটা", merged strength preserved
+        composeTestRule.onNodeWithTag("medicine_form_0_name_input").performScrollTo()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_type_dropdown")
             .performScrollTo()
             .performClick()
@@ -174,13 +177,14 @@ class MedicineTypeDropdownTest {
         composeTestRule.waitForIdle()
 
         assertEquals(MedicineType.DROPS, viewModel.draftPrescription.value.medicines[0].type)
+        assertEquals("drop", viewModel.draftPrescription.value.medicines[0].commonDoseUnit)
         assertEquals("drop", viewModel.draftPrescription.value.medicines[0].schedules[0].doseUnit)
         assertEquals("500", viewModel.draftPrescription.value.medicines[0].strength)
         assertEquals("mg", viewModel.draftPrescription.value.medicines[0].strengthUnit)
         composeTestRule.onNodeWithTag("medicine_form_0_type_dropdown")
             .performScrollTo()
             .assertTextContains("ড্রপস")
-        composeTestRule.onNodeWithTag("medicine_form_0_dose_unit_badge_morning", useUnmergedTree = true)
+        composeTestRule.onNodeWithTag("medicine_form_0_common_dose_unit_badge", useUnmergedTree = true)
             .performScrollTo()
             .assertTextEquals("ফোঁটা")
         composeTestRule.onNodeWithText(context.getString(getStockLabelResId(MedicineType.DROPS)))
@@ -188,6 +192,8 @@ class MedicineTypeDropdownTest {
             .assertIsDisplayed()
 
         // Switch to SPRAY via dropdown -> dose/stock sync to "spray"
+        composeTestRule.onNodeWithTag("medicine_form_0_name_input").performScrollTo()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_type_dropdown")
             .performScrollTo()
             .performClick()
@@ -198,8 +204,9 @@ class MedicineTypeDropdownTest {
         composeTestRule.waitForIdle()
 
         assertEquals(MedicineType.SPRAY, viewModel.draftPrescription.value.medicines[0].type)
+        assertEquals("spray", viewModel.draftPrescription.value.medicines[0].commonDoseUnit)
         assertEquals("spray", viewModel.draftPrescription.value.medicines[0].schedules[0].doseUnit)
-        composeTestRule.onNodeWithTag("medicine_form_0_dose_unit_badge_morning", useUnmergedTree = true)
+        composeTestRule.onNodeWithTag("medicine_form_0_common_dose_unit_badge", useUnmergedTree = true)
             .performScrollTo()
             .assertTextEquals("spray")
         composeTestRule.onNodeWithText(context.getString(getStockLabelResId(MedicineType.SPRAY)))

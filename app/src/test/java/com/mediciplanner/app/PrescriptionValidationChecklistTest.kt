@@ -66,6 +66,7 @@ class PrescriptionValidationChecklistTest {
         doseAmount: String = "1",
         doseUnit: String = "টি",
         foodRule: FoodRule? = FoodRule.AFTER,
+        isCustomOverride: Boolean = false,
         isExpanded: Boolean = true
     ) = DraftSchedule(
         slot = slot,
@@ -73,6 +74,7 @@ class PrescriptionValidationChecklistTest {
         doseAmount = doseAmount,
         doseUnit = doseUnit,
         foodRule = foodRule,
+        isCustomOverride = isCustomOverride,
         isExpanded = isExpanded
     )
 
@@ -83,6 +85,9 @@ class PrescriptionValidationChecklistTest {
         strength: String = "500",
         strengthUnit: String = "mg",
         schedules: List<DraftSchedule> = listOf(validSchedule()),
+        commonDoseAmount: String = "1",
+        commonDoseUnit: String = "টি",
+        commonFoodRule: FoodRule? = FoodRule.AFTER,
         durationDays: String = "7",
         intervalDays: Int = 1,
         isAsNeeded: Boolean = false,
@@ -94,6 +99,9 @@ class PrescriptionValidationChecklistTest {
         strength = strength,
         strengthUnit = strengthUnit,
         schedules = schedules,
+        commonDoseAmount = commonDoseAmount,
+        commonDoseUnit = commonDoseUnit,
+        commonFoodRule = commonFoodRule,
         durationDays = durationDays,
         intervalDays = intervalDays,
         isAsNeeded = isAsNeeded,
@@ -193,7 +201,7 @@ class PrescriptionValidationChecklistTest {
             med1Group.issues.map { (it.target as PrescriptionValidationTarget.MedicineField).field }
         )
 
-        // Group 2: Medicine 2 ("ওষুধ ২", type==null skips STRENGTH_UNIT, emits SLOT_* and INTERVAL)
+        // Group 2: Medicine 2 ("ওষুধ ২", type==null skips STRENGTH_UNIT, emits COMMON_*, SLOT_TIME and INTERVAL)
         val med2Group = groups[2]
         assertEquals(PrescriptionValidationGroupType.MEDICINE_CARD, med2Group.groupType)
         assertEquals("ওষুধ ২", med2Group.groupLabel)
@@ -203,10 +211,10 @@ class PrescriptionValidationChecklistTest {
             listOf(
                 MedicineErrorField.NAME,
                 MedicineErrorField.TYPE,
+                MedicineErrorField.COMMON_DOSE_AMOUNT,
+                MedicineErrorField.COMMON_DOSE_UNIT,
+                MedicineErrorField.COMMON_FOOD_RULE,
                 MedicineErrorField.SLOT_TIME,
-                MedicineErrorField.SLOT_DOSE_AMOUNT,
-                MedicineErrorField.SLOT_DOSE_UNIT,
-                MedicineErrorField.SLOT_FOOD_RULE,
                 MedicineErrorField.INTERVAL
             ),
             med2Group.issues.map { (it.target as PrescriptionValidationTarget.MedicineField).field }
@@ -226,14 +234,16 @@ class PrescriptionValidationChecklistTest {
             type = MedicineType.SYRUP,
             strength = "100",
             strengthUnit = "mg",
-            schedules = listOf(validSchedule(doseUnit = "mL"))
+            schedules = listOf(validSchedule(doseUnit = "mL")),
+            commonDoseUnit = "mL"
         )
         val validSyrup = validMedicine(
             draftId = "m3",
             type = MedicineType.SYRUP,
             strength = "100",
             strengthUnit = "mg/5mL",
-            schedules = listOf(validSchedule(doseUnit = "mL"))
+            schedules = listOf(validSchedule(doseUnit = "mL")),
+            commonDoseUnit = "mL"
         )
 
         val issues = validatePrescriptionDraft(
@@ -271,6 +281,9 @@ class PrescriptionValidationChecklistTest {
             name = "Losartan",
             type = MedicineType.TABLET,
             schedules = listOf(validSchedule(slot = DoseSlot.MORNING)),
+            commonDoseAmount = "1",
+            commonDoseUnit = "টি",
+            commonFoodRule = FoodRule.AFTER,
             durationDays = "",
             intervalDays = 5,
             isOngoing = true
@@ -303,14 +316,16 @@ class PrescriptionValidationChecklistTest {
                     time = "",
                     doseAmount = "0",
                     doseUnit = "টি",
-                    foodRule = FoodRule.AFTER
+                    foodRule = FoodRule.AFTER,
+                    isCustomOverride = true
                 ),
                 DraftSchedule(
                     slot = DoseSlot.NIGHT,
                     time = "22:00",
                     doseAmount = "1",
                     doseUnit = "টি",
-                    foodRule = null
+                    foodRule = null,
+                    isCustomOverride = true
                 )
             )
         )

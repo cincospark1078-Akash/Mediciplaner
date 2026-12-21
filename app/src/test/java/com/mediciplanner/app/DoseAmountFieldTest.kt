@@ -109,39 +109,57 @@ class DoseAmountFieldTest {
         composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_morning").performScrollTo().performClick()
         composeTestRule.waitForIdle()
 
-        // Label uses "সেবনের পরিমাণ *" and helper matches SYRUP
+        // Label uses "সেবনের পরিমাণ *" and default unit is "mL" with common unit dropdown enabled
         composeTestRule.onNodeWithText("সেবনের পরিমাণ *", useUnmergedTree = true).assertExists()
-        composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_helper_morning")
-            .performScrollTo()
-            .assertTextEquals(context.getString(R.string.dose_helper_syrup))
-
-        // Default unit is "mL" and unit dropdown is enabled
+        assertEquals("mL", viewModel.draftPrescription.value.medicines[0].commonDoseUnit)
         assertEquals("mL", viewModel.draftPrescription.value.medicines[0].schedules[0].doseUnit)
-        composeTestRule.onNodeWithTag("medicine_form_0_dose_unit_badge_morning", useUnmergedTree = true)
+        composeTestRule.onNodeWithTag("medicine_form_0_common_dose_unit_badge", useUnmergedTree = true)
+            .performScrollTo()
             .assertTextEquals("mL")
-        composeTestRule.onNodeWithTag("medicine_form_0_dose_unit_dropdown_morning", useUnmergedTree = true)
+        composeTestRule.onNodeWithTag("medicine_form_0_common_dose_unit_dropdown", useUnmergedTree = true)
             .performScrollTo()
             .performClick()
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithTag("medicine_form_0_dose_unit_option_morning_ml").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("medicine_form_0_dose_unit_option_morning_tsp")
+        composeTestRule.onNodeWithTag("medicine_form_0_common_dose_unit_option_ml").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("medicine_form_0_common_dose_unit_option_tsp")
             .assertIsDisplayed()
             .performClick()
         composeTestRule.waitForIdle()
 
+        assertEquals("tsp", viewModel.draftPrescription.value.medicines[0].commonDoseUnit)
         assertEquals("tsp", viewModel.draftPrescription.value.medicines[0].schedules[0].doseUnit)
-        composeTestRule.onNodeWithTag("medicine_form_0_dose_unit_badge_morning", useUnmergedTree = true)
+        composeTestRule.onNodeWithTag("medicine_form_0_common_dose_unit_badge", useUnmergedTree = true)
             .assertTextEquals("tsp")
 
-        // Switching medicine type to TABLET resets doseUnit to "টি" and renders fixed pill (no dropdown)
+        // Tap "আলাদা করুন" to verify per-slot helper text & dropdown on override row
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_override_button_morning").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_helper_morning")
+            .performScrollTo()
+            .assertTextEquals(context.getString(R.string.dose_helper_syrup))
+
+        // Switching medicine type to TABLET resets both common and overridden slot doseUnit to "টি" and renders fixed pill (no dropdown)
+        composeTestRule.onNodeWithTag("medicine_form_0_name_input").performScrollTo()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_type_dropdown").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_type_option_tablet").performClick()
         composeTestRule.waitForIdle()
 
+        assertEquals("টি", viewModel.draftPrescription.value.medicines[0].commonDoseUnit)
         assertEquals("টি", viewModel.draftPrescription.value.medicines[0].schedules[0].doseUnit)
-        composeTestRule.onNodeWithText("সেবনের পরিমাণ *", useUnmergedTree = true).assertExists()
+        composeTestRule.onAllNodes(
+            androidx.compose.ui.test.hasText("সেবনের পরিমাণ *"),
+            useUnmergedTree = true
+        ).fetchSemanticsNodes().let { nodes ->
+            assertEquals(2, nodes.size)
+        }
+        composeTestRule.onNodeWithTag("medicine_form_0_common_dose_unit_badge", useUnmergedTree = true)
+            .performScrollTo()
+            .assertTextEquals("টি")
+        composeTestRule.onNodeWithTag("medicine_form_0_common_dose_unit_dropdown", useUnmergedTree = true)
+            .assertDoesNotExist()
         composeTestRule.onNodeWithTag("medicine_form_0_dose_unit_badge_morning", useUnmergedTree = true)
             .performScrollTo()
             .assertTextEquals("টি")
@@ -182,25 +200,30 @@ class DoseAmountFieldTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("গ্রহণের পরিমাণ *", useUnmergedTree = true).assertExists()
-        composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_helper_morning")
-            .performScrollTo()
-            .assertTextEquals(context.getString(R.string.dose_helper_injection))
-
+        assertEquals("mL", viewModel.draftPrescription.value.medicines[0].commonDoseUnit)
         assertEquals("mL", viewModel.draftPrescription.value.medicines[0].schedules[0].doseUnit)
-        composeTestRule.onNodeWithTag("medicine_form_0_dose_unit_dropdown_morning", useUnmergedTree = true)
+        composeTestRule.onNodeWithTag("medicine_form_0_common_dose_unit_dropdown", useUnmergedTree = true)
             .performScrollTo()
             .performClick()
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithTag("medicine_form_0_dose_unit_option_morning_ml").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("medicine_form_0_dose_unit_option_morning_unit")
+        composeTestRule.onNodeWithTag("medicine_form_0_common_dose_unit_option_ml").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("medicine_form_0_common_dose_unit_option_unit")
             .assertIsDisplayed()
             .performClick()
         composeTestRule.waitForIdle()
 
+        assertEquals("unit", viewModel.draftPrescription.value.medicines[0].commonDoseUnit)
         assertEquals("unit", viewModel.draftPrescription.value.medicines[0].schedules[0].doseUnit)
-        composeTestRule.onNodeWithTag("medicine_form_0_dose_unit_badge_morning", useUnmergedTree = true)
+        composeTestRule.onNodeWithTag("medicine_form_0_common_dose_unit_badge", useUnmergedTree = true)
             .assertTextEquals("unit")
+
+        // Verify per-slot helper text appears when enabling override
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_override_button_morning").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_helper_morning")
+            .performScrollTo()
+            .assertTextEquals(context.getString(R.string.dose_helper_injection))
     }
 
     @Test

@@ -43,7 +43,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import com.mediciplanner.app.R
-import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.core.theme.MediaOverlayControlContainer
+import com.mediciplanner.app.core.theme.MediaOverlayControlContent
+import com.mediciplanner.app.core.theme.MediaOverlayScrim
 import com.mediciplanner.app.ui.screens.home.toBengaliDigits
 
 /**
@@ -82,7 +84,7 @@ fun FullScreenImageDialog(
         Box(
             modifier = modifier
                 .fillMaxSize()
-                .background(MediciTheme.colors.textPrimary.copy(alpha = 0.96f))
+                .background(MediaOverlayScrim)
                 .testTag("full_screen_image_dialog")
         ) {
             // Main Zoomable & Pannable Image Area
@@ -148,7 +150,7 @@ fun FullScreenImageDialog(
                 // Title or Index Counter badge
                 Box(
                     modifier = Modifier
-                        .background(MediciTheme.colors.textPrimary.copy(alpha = 0.6f), CircleShape)
+                        .background(MediaOverlayControlContainer, CircleShape)
                         .padding(horizontal = 12.dp, vertical = 6.dp)
                 ) {
                     val countText = if (imageModels.size > 1) {
@@ -162,7 +164,7 @@ fun FullScreenImageDialog(
                         text = countText,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
-                        color = MediciTheme.colors.cardBackground,
+                        color = MediaOverlayControlContent,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.testTag("image_counter_text")
@@ -173,8 +175,8 @@ fun FullScreenImageDialog(
                 IconButton(
                     onClick = onDismiss,
                     colors = IconButtonDefaults.iconButtonColors(
-                        containerColor = MediciTheme.colors.textPrimary.copy(alpha = 0.6f),
-                        contentColor = MediciTheme.colors.cardBackground
+                        containerColor = MediaOverlayControlContainer,
+                        contentColor = MediaOverlayControlContent
                     ),
                     modifier = Modifier
                         .size(48.dp)
@@ -183,7 +185,7 @@ fun FullScreenImageDialog(
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = stringResource(R.string.image_fullscreen_close),
-                        tint = MediciTheme.colors.cardBackground,
+                        tint = MediaOverlayControlContent,
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -208,8 +210,8 @@ fun FullScreenImageDialog(
                                 offset = Offset.Zero
                             },
                             colors = IconButtonDefaults.iconButtonColors(
-                                containerColor = MediciTheme.colors.textPrimary.copy(alpha = 0.6f),
-                                contentColor = MediciTheme.colors.cardBackground
+                                containerColor = MediaOverlayControlContainer,
+                                contentColor = MediaOverlayControlContent
                             ),
                             modifier = Modifier
                                 .size(48.dp)
@@ -218,7 +220,7 @@ fun FullScreenImageDialog(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = stringResource(R.string.action_previous),
-                                tint = MediciTheme.colors.cardBackground,
+                                tint = MediaOverlayControlContent,
                                 modifier = Modifier.size(24.dp)
                             )
                         }
@@ -235,8 +237,8 @@ fun FullScreenImageDialog(
                                 offset = Offset.Zero
                             },
                             colors = IconButtonDefaults.iconButtonColors(
-                                containerColor = MediciTheme.colors.textPrimary.copy(alpha = 0.6f),
-                                contentColor = MediciTheme.colors.cardBackground
+                                containerColor = MediaOverlayControlContainer,
+                                contentColor = MediaOverlayControlContent
                             ),
                             modifier = Modifier
                                 .size(48.dp)
@@ -245,7 +247,7 @@ fun FullScreenImageDialog(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                                 contentDescription = stringResource(R.string.action_next),
-                                tint = MediciTheme.colors.cardBackground,
+                                tint = MediaOverlayControlContent,
                                 modifier = Modifier.size(24.dp)
                             )
                         }

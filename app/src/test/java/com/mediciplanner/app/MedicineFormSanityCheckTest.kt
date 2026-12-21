@@ -67,7 +67,13 @@ class MedicineFormSanityCheckTest {
             name = "Napa",
             type = MedicineType.TABLET,
             schedules = listOf(
-                DraftSchedule(slot = DoseSlot.MORNING, doseAmount = "1", doseUnit = "pcs", foodRule = FoodRule.AFTER)
+                DraftSchedule(
+                    slot = DoseSlot.MORNING,
+                    doseAmount = "1",
+                    doseUnit = "pcs",
+                    foodRule = FoodRule.AFTER,
+                    isCustomOverride = true
+                )
             ),
             durationDays = "7"
         )
@@ -104,7 +110,13 @@ class MedicineFormSanityCheckTest {
                 name = "Napa",
                 type = MedicineType.TABLET,
                 schedules = listOf(
-                    DraftSchedule(slot = DoseSlot.MORNING, doseAmount = "25", doseUnit = "pcs", foodRule = FoodRule.AFTER)
+                    DraftSchedule(
+                        slot = DoseSlot.MORNING,
+                        doseAmount = "25",
+                        doseUnit = "pcs",
+                        foodRule = FoodRule.AFTER,
+                        isCustomOverride = true
+                    )
                 ),
                 durationDays = "3"
             )
@@ -135,7 +147,13 @@ class MedicineFormSanityCheckTest {
         // Boundary <= 20 hides warning
         stateHolder.value = stateHolder.value.copy(
             schedules = listOf(
-                DraftSchedule(slot = DoseSlot.MORNING, doseAmount = "20", doseUnit = "pcs", foodRule = FoodRule.AFTER)
+                DraftSchedule(
+                    slot = DoseSlot.MORNING,
+                    doseAmount = "20",
+                    doseUnit = "pcs",
+                    foodRule = FoodRule.AFTER,
+                    isCustomOverride = true
+                )
             )
         )
         composeTestRule.waitForIdle()

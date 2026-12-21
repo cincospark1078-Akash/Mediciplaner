@@ -38,6 +38,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddPhotoAlternate
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
@@ -53,6 +54,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -73,6 +75,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -94,6 +97,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -123,12 +127,19 @@ import com.mediciplanner.app.ui.screens.prescription.computeTotalMedicineQuantit
 import com.mediciplanner.app.ui.screens.prescription.computeTotalMedicineSummary
 import com.mediciplanner.app.ui.screens.prescription.getAsNeededHelperResId
 import com.mediciplanner.app.ui.screens.prescription.getCustomIntervalDialogHelperResId
+import com.mediciplanner.app.ui.screens.prescription.getDoseAmountHelperResId
+import com.mediciplanner.app.ui.screens.prescription.getDoseAmountLabelResId
+import com.mediciplanner.app.ui.screens.prescription.getDoseAmountPlaceholderResId
 import com.mediciplanner.app.ui.screens.prescription.getDoseSlotResId
 import com.mediciplanner.app.ui.screens.prescription.getDurationLabelResId
+import com.mediciplanner.app.ui.screens.prescription.getFoodRuleFieldLabelResId
+import com.mediciplanner.app.ui.screens.prescription.getFoodRuleResId
 import com.mediciplanner.app.ui.screens.prescription.getIntervalLabelResId
 import com.mediciplanner.app.ui.screens.prescription.getMedicineTypeResId
+import com.mediciplanner.app.ui.screens.prescription.getSelectableDoseUnitsForType
 import com.mediciplanner.app.ui.screens.prescription.getStockLabelResId
 import com.mediciplanner.app.ui.screens.prescription.getStockPlaceholderResId
+import com.mediciplanner.app.ui.screens.prescription.resolveDisplayDoseUnit
 import com.mediciplanner.app.ui.screens.prescription.resolveScheduleDoseUnit
 import java.io.File
 import java.math.BigDecimal
@@ -170,6 +181,10 @@ fun MedicineFormCard(
     onStrengthUnitChanged: (String) -> Unit = {},
     onToggleSlot: (DoseSlot) -> Unit = {},
     onToggleSlotExpanded: ((DoseSlot) -> Unit)? = null,
+    onCommonDoseAmountChanged: (String) -> Unit = {},
+    onCommonDoseUnitChanged: (String) -> Unit = {},
+    onCommonFoodRuleChanged: (FoodRule) -> Unit = {},
+    onSlotOverrideChanged: (DoseSlot, Boolean) -> Unit = { _, _ -> },
     onSlotTimeChanged: (DoseSlot, String) -> Unit = { _, _ -> },
     onSlotDoseAmountChanged: (DoseSlot, String) -> Unit = { _, _ -> },
     onSlotDoseUnitChanged: (DoseSlot, String) -> Unit = { _, _ -> },
@@ -188,6 +203,7 @@ fun MedicineFormCard(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
     val imageLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
@@ -221,9 +237,12 @@ fun MedicineFormCard(
     val nameBringIntoView = remember { BringIntoViewRequester() }
     val typeBringIntoView = remember { BringIntoViewRequester() }
     val slotsBringIntoView = remember { BringIntoViewRequester() }
+    val commonDoseAmountBringIntoView = remember { BringIntoViewRequester() }
+    val commonFoodRuleBringIntoView = remember { BringIntoViewRequester() }
     val intervalBringIntoView = remember { BringIntoViewRequester() }
     val durationBringIntoView = remember { BringIntoViewRequester() }
     val nameFocusRequester = remember { FocusRequester() }
+    val commonDoseAmountFocusRequester = remember { FocusRequester() }
     val durationFocusRequester = remember { FocusRequester() }
     var lastHandledJumpToken by remember { mutableLongStateOf(-1L) }
 
@@ -308,6 +327,16 @@ fun MedicineFormCard(
                         }
                         MedicineErrorField.SLOTS -> {
                             slotsBringIntoView.bringIntoView()
+                        }
+                        MedicineErrorField.COMMON_DOSE_AMOUNT -> {
+                            commonDoseAmountBringIntoView.bringIntoView()
+                            runCatching { commonDoseAmountFocusRequester.requestFocus() }
+                        }
+                        MedicineErrorField.COMMON_DOSE_UNIT -> {
+                            commonDoseAmountBringIntoView.bringIntoView()
+                        }
+                        MedicineErrorField.COMMON_FOOD_RULE -> {
+                            commonFoodRuleBringIntoView.bringIntoView()
                         }
                         MedicineErrorField.INTERVAL -> {
                             intervalBringIntoView.bringIntoView()
@@ -736,7 +765,10 @@ fun MedicineFormCard(
                             val isSelected = medicine.schedules.any { it.slot == slot }
                             FilterChip(
                                 selected = isSelected,
-                                onClick = { onToggleSlot(slot) },
+                                onClick = {
+                                    focusManager.clearFocus()
+                                    onToggleSlot(slot)
+                                },
                                 label = {
                                     Text(
                                         text = stringResource(getDoseSlotResId(slot)),
@@ -767,6 +799,402 @@ fun MedicineFormCard(
 
                     if (medicine.schedules.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(10.dp))
+                        val hasInheritedSchedules = medicine.schedules.any { !it.isCustomOverride }
+                        val isCommonAmountEmpty = medicine.commonDoseAmount.isBlank()
+                        val isCommonAmountInvalid = !isCommonAmountEmpty &&
+                            DoseAmountHelper.parseDoseAmount(medicine.commonDoseAmount) == null
+                        val hasCommonAmountError = showErrors && hasInheritedSchedules &&
+                            (isCommonAmountEmpty || isCommonAmountInvalid)
+                        val effectiveCommonDoseUnit = resolveScheduleDoseUnit(medicine.commonDoseUnit, medicine.type)
+                        val displayCommonDoseUnit = resolveDisplayDoseUnit(effectiveCommonDoseUnit, medicine.type)
+                        val isCommonUnitEmpty = showErrors && hasInheritedSchedules && effectiveCommonDoseUnit.isBlank()
+                        val isCommonFoodRuleMissing = showErrors && hasInheritedSchedules && medicine.commonFoodRule == null
+                        val hasCommonError = hasCommonAmountError || isCommonUnitEmpty || isCommonFoodRuleMissing
+
+                        val commonUnitChoices = getSelectableDoseUnitsForType(
+                            type = medicine.type,
+                            availableUnits = availableDoseUnits.ifEmpty { UnitHelper.getDoseUnitsForType(medicine.type) }
+                        )
+                        val isCommonUnitDropdownEnabled = commonUnitChoices.size > 1
+                        var commonUnitMenuExpanded by remember(medicine.type) { mutableStateOf(false) }
+                        var commonFoodRuleDropdownExpanded by remember { mutableStateOf(false) }
+                        LaunchedEffect(isExpanded) {
+                            if (!isExpanded) {
+                                commonUnitMenuExpanded = false
+                                commonFoodRuleDropdownExpanded = false
+                            }
+                        }
+
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("medicine_form_${index}_common_dose_section"),
+                            shape = fieldShape,
+                            color = MediciTheme.colors.primaryContainer.copy(alpha = 0.14f),
+                            border = BorderStroke(
+                                width = 1.dp,
+                                color = if (hasCommonError) {
+                                    MediciTheme.colors.warning.copy(alpha = 0.7f)
+                                } else {
+                                    MediciTheme.colors.outlineVariant
+                                }
+                            )
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Tune,
+                                        contentDescription = stringResource(R.string.common_dose_header),
+                                        tint = if (hasCommonError) {
+                                            MediciTheme.colors.warning
+                                        } else {
+                                            MediciTheme.colors.primary
+                                        },
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.common_dose_header),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MediciTheme.colors.textPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .bringIntoViewRequester(commonDoseAmountBringIntoView)
+                                ) {
+                                    OutlinedTextField(
+                                        value = medicine.commonDoseAmount,
+                                        onValueChange = onCommonDoseAmountChanged,
+                                        label = {
+                                            Text(
+                                                text = stringResource(getDoseAmountLabelResId(medicine.type)),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        },
+                                        placeholder = {
+                                            Text(
+                                                text = stringResource(getDoseAmountPlaceholderResId(medicine.type)),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        },
+                                        trailingIcon = if (displayCommonDoseUnit.isNotBlank()) {
+                                            {
+                                                if (isCommonUnitDropdownEnabled) {
+                                                    Box(modifier = Modifier.padding(end = 8.dp)) {
+                                                        Surface(
+                                                            onClick = { commonUnitMenuExpanded = true },
+                                                            shape = RoundedCornerShape(12.dp),
+                                                            color = MediciTheme.colors.primaryContainer,
+                                                            border = BorderStroke(
+                                                                1.dp,
+                                                                MediciTheme.colors.primary.copy(alpha = 0.25f)
+                                                            ),
+                                                            modifier = Modifier
+                                                                .minimumInteractiveComponentSize()
+                                                                .testTag("medicine_form_${index}_common_dose_unit_dropdown")
+                                                        ) {
+                                                            Row(
+                                                                verticalAlignment = Alignment.CenterVertically,
+                                                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                                                modifier = Modifier.padding(
+                                                                    start = 10.dp,
+                                                                    end = 6.dp,
+                                                                    top = 4.dp,
+                                                                    bottom = 4.dp
+                                                                )
+                                                            ) {
+                                                                Text(
+                                                                    text = displayCommonDoseUnit,
+                                                                    style = MaterialTheme.typography.labelMedium,
+                                                                    fontWeight = FontWeight.SemiBold,
+                                                                    color = MediciTheme.colors.primary,
+                                                                    maxLines = 1,
+                                                                    overflow = TextOverflow.Ellipsis,
+                                                                    modifier = Modifier.testTag(
+                                                                        "medicine_form_${index}_common_dose_unit_badge"
+                                                                    )
+                                                                )
+                                                                Icon(
+                                                                    imageVector = Icons.Default.ArrowDropDown,
+                                                                    contentDescription = stringResource(R.string.dose_unit_select_desc),
+                                                                    tint = MediciTheme.colors.primary,
+                                                                    modifier = Modifier.size(18.dp)
+                                                                )
+                                                            }
+                                                        }
+
+                                                        DropdownMenu(
+                                                            expanded = commonUnitMenuExpanded,
+                                                            onDismissRequest = { commonUnitMenuExpanded = false }
+                                                        ) {
+                                                            commonUnitChoices.forEach { unit ->
+                                                                val isSelected = effectiveCommonDoseUnit == unit
+                                                                DropdownMenuItem(
+                                                                    text = {
+                                                                        Text(
+                                                                            text = resolveDisplayDoseUnit(unit, medicine.type),
+                                                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                                                            color = if (isSelected) {
+                                                                                MediciTheme.colors.primary
+                                                                            } else {
+                                                                                MediciTheme.colors.textPrimary
+                                                                            }
+                                                                        )
+                                                                    },
+                                                                    onClick = {
+                                                                        onCommonDoseUnitChanged(unit)
+                                                                        commonUnitMenuExpanded = false
+                                                                    },
+                                                                    modifier = Modifier.testTag(
+                                                                        "medicine_form_${index}_common_dose_unit_option_${unit.lowercase()}"
+                                                                    )
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                } else {
+                                                    Surface(
+                                                        shape = RoundedCornerShape(12.dp),
+                                                        color = MediciTheme.colors.primaryContainer,
+                                                        modifier = Modifier.padding(end = 8.dp)
+                                                    ) {
+                                                        Text(
+                                                            text = displayCommonDoseUnit,
+                                                            style = MaterialTheme.typography.labelMedium,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            color = MediciTheme.colors.primary,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                            modifier = Modifier
+                                                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                                                                .testTag("medicine_form_${index}_common_dose_unit_badge")
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        } else {
+                                            null
+                                        },
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                        singleLine = true,
+                                        isError = hasCommonAmountError,
+                                        shape = fieldShape,
+                                        colors = medicineOutlinedFieldColors(isError = hasCommonAmountError),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .focusRequester(commonDoseAmountFocusRequester)
+                                            .testTag("medicine_form_${index}_common_dose_amount")
+                                    )
+
+                                    if (hasInheritedSchedules) {
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = stringResource(getDoseAmountHelperResId(medicine.type)),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MediciTheme.colors.textSecondary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier
+                                                .padding(start = 4.dp)
+                                                .testTag("medicine_form_${index}_common_dose_amount_helper")
+                                        )
+
+                                        val parsedCommonDoseAmount = DoseAmountHelper.parseDoseAmount(medicine.commonDoseAmount)
+                                        if (parsedCommonDoseAmount != null && parsedCommonDoseAmount > 20.0) {
+                                            val formattedAmount = DoseAmountHelper.formatDoseAmount(parsedCommonDoseAmount, useBengaliDigits = false)
+                                            val unitLabel = effectiveCommonDoseUnit.ifBlank { "pcs" }
+                                            Spacer(modifier = Modifier.height(4.dp))
+                                            Text(
+                                                text = stringResource(R.string.warning_dose_amount_high, formattedAmount, unitLabel),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = MediciTheme.colors.warning,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier
+                                                    .padding(start = 4.dp)
+                                                    .testTag("medicine_form_${index}_warning_common_dose_amount_high")
+                                            )
+                                        }
+                                    }
+
+                                    if (showErrors && hasInheritedSchedules && isCommonAmountEmpty) {
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = stringResource(R.string.error_dose_amount_required),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MediciTheme.colors.warning,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.testTag("medicine_form_${index}_error_common_dose_amount")
+                                        )
+                                    } else if (showErrors && hasInheritedSchedules && isCommonAmountInvalid) {
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = stringResource(R.string.error_dose_amount_invalid),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MediciTheme.colors.warning,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.testTag("medicine_form_${index}_error_common_dose_amount")
+                                        )
+                                    }
+
+                                    if (isCommonUnitEmpty) {
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = stringResource(R.string.error_dose_unit_required),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MediciTheme.colors.warning,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.testTag("medicine_form_${index}_error_common_dose_unit")
+                                        )
+                                    }
+                                }
+
+                                val selectedCommonFoodRuleText = medicine.commonFoodRule?.let {
+                                    stringResource(getFoodRuleResId(it))
+                                } ?: ""
+
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .bringIntoViewRequester(commonFoodRuleBringIntoView)
+                                ) {
+                                    ExposedDropdownMenuBox(
+                                        expanded = commonFoodRuleDropdownExpanded,
+                                        onExpandedChange = {
+                                            focusManager.clearFocus()
+                                            commonFoodRuleDropdownExpanded = it
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        OutlinedTextField(
+                                            value = selectedCommonFoodRuleText,
+                                            onValueChange = {},
+                                            readOnly = true,
+                                            singleLine = false,
+                                            maxLines = 2,
+                                            isError = isCommonFoodRuleMissing,
+                                            label = {
+                                                Text(
+                                                    text = stringResource(getFoodRuleFieldLabelResId(medicine.type)),
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            },
+                                            trailingIcon = {
+                                                ExposedDropdownMenuDefaults.TrailingIcon(
+                                                    expanded = commonFoodRuleDropdownExpanded
+                                                )
+                                            },
+                                            shape = fieldShape,
+                                            colors = medicineOutlinedFieldColors(isError = isCommonFoodRuleMissing),
+                                            modifier = Modifier
+                                                .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                                                .fillMaxWidth()
+                                                .heightIn(min = 52.dp)
+                                                .testTag("medicine_form_${index}_common_food_rule_dropdown")
+                                        )
+
+                                        ExposedDropdownMenu(
+                                            expanded = commonFoodRuleDropdownExpanded,
+                                            onDismissRequest = { commonFoodRuleDropdownExpanded = false },
+                                            modifier = Modifier.testTag("medicine_form_${index}_common_food_rule_menu")
+                                        ) {
+                                            FoodRule.entries.forEach { rule ->
+                                                val isSelected = medicine.commonFoodRule == rule
+                                                DropdownMenuItem(
+                                                    text = {
+                                                        Text(
+                                                            text = stringResource(getFoodRuleResId(rule)),
+                                                            style = MaterialTheme.typography.bodyLarge,
+                                                            color = if (isSelected) {
+                                                                MediciTheme.colors.primary
+                                                            } else {
+                                                                MediciTheme.colors.textPrimary
+                                                            },
+                                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                                            maxLines = 2,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                    },
+                                                    trailingIcon = if (isSelected) {
+                                                        {
+                                                            Icon(
+                                                                imageVector = Icons.Default.Check,
+                                                                contentDescription = null,
+                                                                tint = MediciTheme.colors.primary
+                                                            )
+                                                        }
+                                                    } else {
+                                                        null
+                                                    },
+                                                    onClick = {
+                                                        onCommonFoodRuleChanged(rule)
+                                                        commonFoodRuleDropdownExpanded = false
+                                                    },
+                                                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+                                                    modifier = Modifier
+                                                        .background(
+                                                            if (isSelected) {
+                                                                MediciTheme.colors.primaryContainer.copy(alpha = 0.4f)
+                                                            } else {
+                                                                MediciTheme.colors.surface
+                                                            }
+                                                        )
+                                                        .testTag("medicine_form_${index}_common_food_rule_option_${rule.name.lowercase()}")
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    if (hasInheritedSchedules && medicine.commonFoodRule == null) {
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = stringResource(R.string.food_rule_helper_unselected),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MediciTheme.colors.textSecondary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier
+                                                .padding(start = 4.dp)
+                                                .testTag("medicine_form_${index}_common_food_rule_helper")
+                                        )
+                                    }
+
+                                    if (isCommonFoodRuleMissing) {
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = stringResource(R.string.food_rule_required),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MediciTheme.colors.warning,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.testTag("medicine_form_${index}_error_common_food_rule")
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
                         var localHasOverride by remember(medicine.schedules.map { it.slot }) {
                             mutableStateOf(false)
                         }
@@ -793,6 +1221,7 @@ fun MedicineFormCard(
                                         showError = showErrors,
                                         isExpanded = slotExpanded,
                                         onToggleExpanded = {
+                                            focusManager.clearFocus()
                                             if (onToggleSlotExpanded != null) {
                                                 onToggleSlotExpanded(schedule.slot)
                                             } else {
@@ -801,11 +1230,16 @@ fun MedicineFormCard(
                                             }
                                         },
                                         onTimeClick = {
+                                            focusManager.clearFocus()
                                             if (onRequestTimePicker != null) {
                                                 onRequestTimePicker(schedule.slot)
                                             } else {
                                                 activeTimePickerSlot = schedule.slot
                                             }
+                                        },
+                                        onOverrideChanged = { isOverride ->
+                                            focusManager.clearFocus()
+                                            onSlotOverrideChanged(schedule.slot, isOverride)
                                         },
                                         onDoseAmountChanged = { amt -> onSlotDoseAmountChanged(schedule.slot, amt) },
                                         onDoseUnitChanged = { unit -> onSlotDoseUnitChanged(schedule.slot, unit) },

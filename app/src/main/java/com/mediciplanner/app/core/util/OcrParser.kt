@@ -5,6 +5,7 @@ import com.mediciplanner.app.data.local.entity.FoodRule
 import com.mediciplanner.app.data.local.entity.MedicineType
 import com.mediciplanner.app.ui.screens.prescription.DraftMedicine
 import com.mediciplanner.app.ui.screens.prescription.DraftSchedule
+import com.mediciplanner.app.ui.screens.prescription.deriveCommonDosingFromSchedules
 
 import java.math.BigDecimal
 
@@ -356,15 +357,17 @@ object OcrParser {
         }
         val durationDays = if (parsed.isAsNeeded) "" else parseDurationDays(parsed.duration)
 
-        return DraftMedicine(
-            name = finalName,
-            type = inferredType,
-            strength = strengthValue,
-            strengthUnit = strengthUnitValue,
-            schedules = schedules,
-            foodRule = resolvedFoodRule,
-            durationDays = durationDays,
-            isAsNeeded = parsed.isAsNeeded
+        return deriveCommonDosingFromSchedules(
+            DraftMedicine(
+                name = finalName,
+                type = inferredType,
+                strength = strengthValue,
+                strengthUnit = strengthUnitValue,
+                schedules = schedules,
+                foodRule = resolvedFoodRule,
+                durationDays = durationDays,
+                isAsNeeded = parsed.isAsNeeded
+            )
         )
     }
 

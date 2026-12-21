@@ -662,7 +662,20 @@
     <string name="track_clear_search_desc">খোঁজা মুছুন</string>
     <string name="track_filtered_empty_desc">অন্য ফিল্টার চেষ্টা করুন অথবা সব মুছে আবার দেখুন।</string>
     <string name="track_empty_action_add_prescription">প্রেসক্রিপশন যোগ করুন</string>
-    <string name="track_empty_action_today">আজকে ফিরে যান</string>
+    <string name="track_empty_action_today">আজে ফিরে যান</string>
+    <string name="track_search_action_desc">খুঁজুন</string>
+    <string name="track_filters_button_label">ফিল্টার</string>
+    <string name="track_advance_filter_title">অ্যাডভান্স ফিল্টার</string>
+    <string name="track_advance_filter_subtitle">সময়সূচী, ধরন ও খাবারের নিয়ম অনুযায়ী বাছাই করুন</string>
+    <string name="track_advance_filter_apply">প্রয়োগ করুন</string>
+    <string name="track_advance_filter_close_desc">বন্ধ করুন</string>
+    <string name="track_advance_filter_conflict_notice">পূর্বের ফিল্টারের সাথে মিলিয়ে ফলাফল দেখানো হচ্ছে</string>
+    <string name="track_advance_filter_quick_clear">মুছুন</string>
+    <string name="track_advance_filter_quick_section">দ্রুত ফিল্টার</string>
+    <string name="track_advance_filter_multi_section">একাধিক নির্বাচন</string>
+    <string name="track_advance_filter_multiple_count">একাধিক (%1$s)</string>
+    <string name="track_filtered_empty_title">নির্বাচিত ফিল্টারে কোনো ডোজ নেই</string>
+    <string name="track_remove_filter_desc">%1$s ফিল্টার মুছুন</string>
 
     <!-- Slot Activation Window -->
     <string name="slot_not_time_yet">সময় হয়নি</string>
@@ -721,6 +734,9 @@
     <string name="slot_expand">বিস্তারিত দেখুন</string>
     <string name="slot_collapse">সংকুচিত করুন</string>
     <string name="slot_incomplete_badge">অসম্পূর্ণ</string>
+    <string name="common_dose_header">সব স্লটে একই</string>
+    <string name="slot_override_button">আলাদা করুন</string>
+    <string name="slot_reset_common_button">একই করুন</string>
     <string name="slot_emoji_morning">☀️</string>
     <string name="slot_emoji_noon">🌤️</string>
     <string name="slot_emoji_night">🌙</string>

@@ -115,26 +115,29 @@ class MedicineCardStep3RefinementTest {
         composeTestRule.onNodeWithTag("medicine_form_0_type_option_tablet").performClick()
         composeTestRule.waitForIdle()
 
-        // 1. Select Morning -> expanded with auto-synced unit badge "টি" (no unit dropdown)
+        // 1. Select Morning -> expanded with override button and common default section showing auto-synced unit badge "টি"
         composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_morning").performScrollTo().performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_morning").performScrollTo().assertIsDisplayed()
-        composeTestRule.onNodeWithTag("medicine_form_0_dose_unit_badge_morning", useUnmergedTree = true)
+        composeTestRule.onNodeWithTag("medicine_form_0_common_dose_section").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("medicine_form_0_common_dose_amount").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("medicine_form_0_common_dose_unit_badge", useUnmergedTree = true)
             .assertIsDisplayed()
             .assertTextEquals("টি")
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_override_button_morning").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_morning").assertDoesNotExist()
         composeTestRule.onNodeWithText("ডোজের একক *").assertDoesNotExist()
 
-        composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_morning").performTextInput("1")
-        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_dropdown_morning").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("medicine_form_0_common_dose_amount").performTextInput("1")
+        composeTestRule.onNodeWithTag("medicine_form_0_common_food_rule_dropdown").performScrollTo().performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_option_morning_after").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("medicine_form_0_common_food_rule_option_after").performScrollTo().performClick()
         composeTestRule.waitForIdle()
 
-        // 2. Select Night -> Morning auto-collapses with concise Bengali summary, Night is expanded
+        // 2. Select Night -> Morning auto-collapses with concise Bengali summary, Night is expanded (inheriting common defaults)
         composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_night").performScrollTo().performClick()
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_morning").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_override_button_morning").assertDoesNotExist()
         composeTestRule.onNodeWithTag("medicine_form_0_slot_incomplete_morning").assertDoesNotExist()
         composeTestRule.onNodeWithTag("medicine_form_0_slot_summary_morning", useUnmergedTree = true)
             .performScrollTo()
@@ -142,13 +145,18 @@ class MedicineCardStep3RefinementTest {
             .assertTextContains("সকাল", substring = true)
             .assertTextContains("১ টি", substring = true)
             .assertTextContains("খাবারের পরে", substring = true)
-        composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_night").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_override_button_night").performScrollTo().assertIsDisplayed()
 
-        // 3. Tap Morning collapsed header without filling Night -> Morning re-expands, Night auto-collapses with "অসম্পূর্ণ"
+        // 3. Override Night and clear its dose so Night becomes incomplete, then tap Morning collapsed header
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_override_button_night").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_night").performScrollTo().performTextClearance()
+        composeTestRule.waitForIdle()
+
         composeTestRule.onNodeWithTag("medicine_form_0_slot_header_morning").performScrollTo().performClick()
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_morning").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_override_button_morning").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_night").assertDoesNotExist()
         composeTestRule.onNodeWithTag("medicine_form_0_slot_incomplete_night", useUnmergedTree = true)
             .performScrollTo()
@@ -185,9 +193,11 @@ class MedicineCardStep3RefinementTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_duration_input").performScrollTo().performTextInput("5")
 
-        // Leave Morning incomplete (blank dose & food rule) and move to Night (complete)
+        // Leave Morning inherited & incomplete (blank common dose & food rule) and override Night (complete)
         composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_morning").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_night").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_override_button_night").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_night").performScrollTo().performTextInput("1")
         composeTestRule.onNodeWithTag("medicine_form_0_food_rule_dropdown_night").performScrollTo().performClick()
@@ -196,16 +206,19 @@ class MedicineCardStep3RefinementTest {
         composeTestRule.waitForIdle()
 
         // Morning is currently collapsed and incomplete
-        composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_morning").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_override_button_morning").assertDoesNotExist()
         composeTestRule.onNodeWithTag("medicine_form_0_slot_incomplete_morning", useUnmergedTree = true)
             .performScrollTo()
             .assertIsDisplayed()
 
-        // Click Save -> Morning automatically expands and displays inline error, Night collapses
+        // Click Save -> Morning automatically expands and common error is shown, Night collapses
         composeTestRule.onNodeWithTag("add_prescription_save_button").performClick()
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithTag("medicine_form_0_error_dose_amount_morning")
+        composeTestRule.onNodeWithTag("medicine_form_0_error_common_dose_amount")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_override_button_morning")
             .performScrollTo()
             .assertIsDisplayed()
         composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_night").assertDoesNotExist()
@@ -341,13 +354,13 @@ class MedicineCardStep3RefinementTest {
         composeTestRule.onNodeWithTag("add_prescription_add_medicine_button").performClick()
         composeTestRule.waitForIdle()
 
-        // 1. Select Morning BEFORE choosing MedicineType and fill doseAmount & foodRule
+        // 1. Select Morning BEFORE choosing MedicineType and fill common doseAmount & foodRule
         composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_morning").performScrollTo().performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_morning").performScrollTo().performTextInput("1")
-        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_dropdown_morning").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("medicine_form_0_common_dose_amount").performScrollTo().performTextInput("1")
+        composeTestRule.onNodeWithTag("medicine_form_0_common_food_rule_dropdown").performScrollTo().performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_option_morning_after").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("medicine_form_0_common_food_rule_option_after").performScrollTo().performClick()
         composeTestRule.waitForIdle()
 
         // Collapse Morning while type is still null -> doseUnit is blank so "অসম্পূর্ণ" is shown
@@ -359,6 +372,8 @@ class MedicineCardStep3RefinementTest {
             .assertTextEquals("অসম্পূর্ণ")
 
         // 2. Select MedicineType.TABLET -> Morning doseUnit syncs to "টি" and "অসম্পূর্ণ" disappears
+        composeTestRule.onNodeWithTag("medicine_form_0_name_input").performScrollTo()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_type_dropdown").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_type_option_tablet").performClick()

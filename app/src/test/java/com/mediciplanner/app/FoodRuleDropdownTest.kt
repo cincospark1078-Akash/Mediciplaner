@@ -91,7 +91,13 @@ class FoodRuleDropdownTest {
     fun slotItem_foodRuleDropdownShowsIntakeBasedLabelsUnselectedHelperAndAllFiveOptions() {
         var currentType by mutableStateOf<MedicineType?>(MedicineType.TABLET)
         var currentSchedule by mutableStateOf(
-            DraftSchedule(slot = DoseSlot.MORNING, doseAmount = "1", doseUnit = "টি", foodRule = null)
+            DraftSchedule(
+                slot = DoseSlot.MORNING,
+                doseAmount = "1",
+                doseUnit = "টি",
+                foodRule = null,
+                isCustomOverride = true
+            )
         )
 
         composeTestRule.setContent {
@@ -195,23 +201,23 @@ class FoodRuleDropdownTest {
         composeTestRule.onNodeWithTag("medicine_form_0_type_option_tablet").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_morning").performScrollTo().performClick()
-        composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_morning").performScrollTo().performTextInput("1")
+        composeTestRule.onNodeWithTag("medicine_form_0_common_dose_amount").performScrollTo().performTextInput("1")
         composeTestRule.onNodeWithTag("medicine_form_0_duration_input").performScrollTo().performTextInput("5")
         composeTestRule.waitForIdle()
 
-        // Saving while foodRule == null is blocked and shows error
+        // Saving while commonFoodRule == null is blocked and shows error
         composeTestRule.onNodeWithTag("add_prescription_save_button").performClick()
         composeTestRule.waitForIdle()
         assertFalse(dismissed)
-        composeTestRule.onNodeWithTag("medicine_form_0_error_food_rule_morning")
+        composeTestRule.onNodeWithTag("medicine_form_0_error_common_food_rule")
             .performScrollTo()
             .assertIsDisplayed()
             .assertTextEquals(context.getString(R.string.food_rule_required))
 
         // Select FoodRule.ANY and save -> persists FoodRule.ANY by enum name
-        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_dropdown_morning").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("medicine_form_0_common_food_rule_dropdown").performScrollTo().performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_option_morning_any").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("medicine_form_0_common_food_rule_option_any").performScrollTo().performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("add_prescription_save_button").performClick()

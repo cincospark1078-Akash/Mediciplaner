@@ -299,39 +299,38 @@ class NoPrefillDefaultsTest {
             composeTestRule.onNodeWithTag("medicine_form_0_food_rule_morning_${rule.name.lowercase()}")
                 .assertDoesNotExist()
         }
-        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_dropdown_morning")
+        composeTestRule.onNodeWithTag("medicine_form_0_common_food_rule_dropdown")
             .performScrollTo()
             .assertIsDisplayed()
             .assertTextContains(context.getString(R.string.field_food_rule_ingested))
-        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_helper_morning")
+        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_dropdown_morning").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_override_button_morning")
             .performScrollTo()
             .assertIsDisplayed()
-            .assertTextEquals(context.getString(R.string.food_rule_helper_unselected))
 
-        // Fill dose only, leave foodRule unselected, tap Save -> blocked & inline error shown
-        composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_morning").performScrollTo().performTextInput("১/২")
+        // Fill common dose only, leave common foodRule unselected, tap Save -> blocked & inline error shown
+        composeTestRule.onNodeWithTag("medicine_form_0_common_dose_amount").performScrollTo().performTextInput("১/২")
         composeTestRule.onNodeWithTag("add_prescription_save_button").performClick()
         composeTestRule.waitForIdle()
 
         assertFalse(dismissed)
-        composeTestRule.onNodeWithTag("medicine_form_0_error_food_rule_morning")
+        composeTestRule.onNodeWithTag("medicine_form_0_error_common_food_rule")
             .performScrollTo()
             .assertIsDisplayed()
             .assertTextEquals(context.getString(R.string.food_rule_required))
 
-        // Select FoodRule from dropdown -> chosen text shown, helper & inline error disappear
-        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_dropdown_morning")
+        // Select FoodRule from common dropdown -> chosen text shown & inline error disappears
+        composeTestRule.onNodeWithTag("medicine_form_0_common_food_rule_dropdown")
             .performScrollTo()
             .performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_option_morning_after")
+        composeTestRule.onNodeWithTag("medicine_form_0_common_food_rule_option_after")
             .performScrollTo()
             .performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_dropdown_morning")
+        composeTestRule.onNodeWithTag("medicine_form_0_common_food_rule_dropdown")
             .assertTextContains(context.getString(R.string.food_after))
-        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_helper_morning").assertDoesNotExist()
-        composeTestRule.onNodeWithTag("medicine_form_0_error_food_rule_morning").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("medicine_form_0_error_common_food_rule").assertDoesNotExist()
     }
 
     @Test
@@ -427,10 +426,10 @@ class NoPrefillDefaultsTest {
 
         assertEquals("", viewModel.draftPrescription.value.medicines.single().schedules.single().time)
 
-        composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_custom").performScrollTo().performTextInput("1")
-        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_dropdown_custom").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("medicine_form_0_common_dose_amount").performScrollTo().performTextInput("1")
+        composeTestRule.onNodeWithTag("medicine_form_0_common_food_rule_dropdown").performScrollTo().performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_option_custom_after").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("medicine_form_0_common_food_rule_option_after").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_duration_input").performScrollTo().performTextInput("7")
         composeTestRule.waitForIdle()
