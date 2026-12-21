@@ -662,7 +662,7 @@
     <string name="track_clear_search_desc">খোঁজা মুছুন</string>
     <string name="track_filtered_empty_desc">অন্য ফিল্টার চেষ্টা করুন অথবা সব মুছে আবার দেখুন।</string>
     <string name="track_empty_action_add_prescription">প্রেসক্রিপশন যোগ করুন</string>
-    <string name="track_empty_action_today">আজে ফিরে যান</string>
+    <string name="track_empty_action_today">আজকে ফিরে যান</string>
     <string name="track_search_action_desc">খুঁজুন</string>
     <string name="track_filters_button_label">ফিল্টার</string>
     <string name="track_advance_filter_title">অ্যাডভান্স ফিল্টার</string>
