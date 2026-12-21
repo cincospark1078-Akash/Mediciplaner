@@ -367,6 +367,11 @@
     <string name="track_missed_doses_count">%1$sটি ডোজ মিস হয়েছে</string>
     <string name="track_missed_doses_summary">আজ %1$sটি ডোজ মিস হয়েছে</string>
     <string name="track_all_good_message">আজ কোনো ডোজ মিস হয়নি, সময়মতো সব খাওয়া হয়েছে!</string>
+    <string name="track_past_all_good_message">কোনো ডোজ মিস হয়নি, সময়মতো সব খাওয়া হয়েছে!</string>
+    <string name="track_today_pending_summary">আজ কোনো মিসড ডোজ নেই · %1$sটি ডোজ বাকি</string>
+    <string name="track_past_pending_summary">%1$sটি ডোজ এখনো অপেক্ষমাণ</string>
+    <string name="track_past_no_missed_doses">এই দিনে কোনো মিসড ডোজ নেই</string>
+    <string name="track_upcoming_date_banner">এই তারিখ এখনো আসেনি — ডোজ এখনো নেওয়ার সময় হয়নি।</string>
     <string name="track_missed_tap_action">বিস্তারিত দেখতে ট্যাপ করুন</string>
     <string name="track_date_strip_today">আজ</string>
     <string name="track_all_completed">আজকের সব ওষুধ গ্রহণ সম্পন্ন</string>
@@ -609,6 +614,8 @@
     <string name="time_input_dialog_helper">ঘণ্টা এবং মিনিট লিখুন</string>
     <string name="time_input_confirm">ঠিক আছে</string>
     <string name="time_input_cancel">বাতিল</string>
+    <string name="time_input_allowed_range">%1$s – %2$s এর মধ্যে সময় নির্বাচন করুন</string>
+    <string name="time_input_allowed_range_with_slot">%1$s: %2$s – %3$s এর মধ্যে সময় নির্বাচন করুন</string>
 
     <!-- Follow-up Card Field Labels -->
     <string name="followup_card_label_doctor">ডাক্তার:</string>
@@ -734,7 +741,8 @@
     <string name="slot_expand">বিস্তারিত দেখুন</string>
     <string name="slot_collapse">সংকুচিত করুন</string>
     <string name="slot_incomplete_badge">অসম্পূর্ণ</string>
-    <string name="common_dose_header">সব স্লটে একই</string>
+    <string name="common_dose_header">সব স্লটে একই নিয়ম</string>
+    <string name="per_slot_mode_header">প্রতিটি স্লটে আলাদা নিয়ম</string>
     <string name="slot_override_button">আলাদা করুন</string>
     <string name="slot_reset_common_button">একই করুন</string>
     <string name="slot_emoji_morning">☀️</string>
