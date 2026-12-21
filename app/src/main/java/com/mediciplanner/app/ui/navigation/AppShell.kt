@@ -101,8 +101,8 @@ fun FloatingBottomNavBar(
     val bottomFadeScrim = Brush.verticalGradient(
         colors = listOf(
             Color.Transparent,
-            MediciTheme.colors.surface.copy(alpha = if (isDark) 0.55f else 0.45f),
-            MediciTheme.colors.surface.copy(alpha = if (isDark) 0.88f else 0.78f)
+            MediciTheme.colors.surface.copy(alpha = if (isDark) 0.55f else 0.20f),
+            MediciTheme.colors.surface.copy(alpha = if (isDark) 0.88f else 0.50f)
         )
     )
     val pillShape = RoundedCornerShape(50)
@@ -122,17 +122,17 @@ fun FloatingBottomNavBar(
                 .shadow(
                     elevation = 6.dp,
                     shape = pillShape,
-                    ambientColor = Color.Black.copy(alpha = if (isDark) 0.22f else 0.08f),
-                    spotColor = MediciTheme.colors.primary.copy(alpha = if (isDark) 0.18f else 0.12f)
+                    ambientColor = Color.Black.copy(alpha = if (isDark) 0.22f else 0.14f),
+                    spotColor = MediciTheme.colors.primary.copy(alpha = if (isDark) 0.18f else 0.26f)
                 )
                 .clip(pillShape)
                 .testTag("bottom_nav_bar"),
             shape = pillShape,
-            color = MediciTheme.colors.card.copy(alpha = if (isDark) 0.94f else 0.96f),
+            color = MediciTheme.colors.card.copy(alpha = if (isDark) 0.94f else 0.86f),
             border = BorderStroke(
                 width = 0.75.dp,
                 color = if (isDark) Color.White.copy(alpha = 0.12f)
-                else MediciTheme.colors.outline.copy(alpha = 0.18f)
+                else MediciTheme.colors.primary.copy(alpha = 0.40f)
             ),
             tonalElevation = 0.dp
         ) {

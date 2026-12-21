@@ -39,6 +39,9 @@ fun FrostedCard(
     content: @Composable BoxScope.() -> Unit
 ) {
     val colors = MediciTheme.colors
+    // Light mode: let the tinted backdrop show through (acrylic). Callers often pass an opaque
+    // card colour, which flattened the glass; dark mode keeps the caller's alpha unchanged.
+    val fill = if (colors.isDark) backgroundColor else backgroundColor.copy(alpha = backgroundColor.alpha * 0.78f)
     val sheen = Brush.linearGradient(
         colors = listOf(
             Color.White.copy(alpha = if (colors.isDark) 0.07f else 0.55f),
@@ -53,7 +56,7 @@ fun FrostedCard(
         Brush.linearGradient(
             colors = listOf(
                 Color.White.copy(alpha = if (colors.isDark) 0.28f else 0.95f),
-                Color.White.copy(alpha = if (colors.isDark) 0.05f else 0.20f)
+                if (colors.isDark) Color.White.copy(alpha = 0.05f) else colors.primary.copy(alpha = 0.38f)
             ),
             start = Offset.Zero,
             end = Offset(600f, 600f)
@@ -65,18 +68,18 @@ fun FrostedCard(
             .shadow(
                 elevation = elevation * 3,
                 shape = shape,
-                spotColor = colors.primary.copy(alpha = 0.18f),
-                ambientColor = colors.primary.copy(alpha = 0.08f)
+                spotColor = colors.primary.copy(alpha = if (colors.isDark) 0.18f else 0.32f),
+                ambientColor = colors.primary.copy(alpha = if (colors.isDark) 0.08f else 0.16f)
             )
             // Tight contact shadow
             .shadow(
                 elevation = elevation,
                 shape = shape,
-                spotColor = colors.textPrimary.copy(alpha = 0.12f),
-                ambientColor = colors.textPrimary.copy(alpha = 0.08f)
+                spotColor = colors.textPrimary.copy(alpha = if (colors.isDark) 0.12f else 0.20f),
+                ambientColor = colors.textPrimary.copy(alpha = if (colors.isDark) 0.08f else 0.12f)
             )
             .clip(shape)
-            .background(backgroundColor)
+            .background(fill)
             .background(sheen)
             .border(borderWidth, rim, shape),
         content = content
