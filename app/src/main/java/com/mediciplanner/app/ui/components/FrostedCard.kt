@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -19,35 +21,64 @@ import com.mediciplanner.app.core.theme.MediciTheme
 /**
  * Premium Frosted Glass Card for Glassmorphic medical UI:
  * - RoundedCornerShape(20.dp)
- * - Semi-transparent background from theme
- * - Subtle border from theme
- * - Floating drop shadow
+ * - Semi-transparent background from theme (alpha kept high so text contrast stays safe)
+ * - Soft diagonal light "sheen" over the fill (top-left lighter)
+ * - Gradient edge: bright top-left, faint bottom-right (glass rim light)
+ * - Two-layer shadow: tight contact shadow + wide primary-tinted lift (depth)
+ *
+ * Pass an explicit [borderColor] to get the old solid border.
  */
 @Composable
 fun FrostedCard(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(20.dp),
     backgroundColor: Color = MediciTheme.colors.cardBackground.copy(alpha = 0.85f),
-    borderColor: Color = if (MediciTheme.colors.isDark) {
-        MediciTheme.colors.outlineVariant
-    } else {
-        MediciTheme.colors.cardBackground.copy(alpha = 0.5f)
-    },
+    borderColor: Color = Color.Unspecified,
     borderWidth: Dp = 1.dp,
     elevation: Dp = 4.dp,
     content: @Composable BoxScope.() -> Unit
 ) {
+    val colors = MediciTheme.colors
+    val sheen = Brush.linearGradient(
+        colors = listOf(
+            Color.White.copy(alpha = if (colors.isDark) 0.07f else 0.55f),
+            Color.Transparent
+        ),
+        start = Offset.Zero,
+        end = Offset(600f, 600f)
+    )
+    val rim = if (borderColor != Color.Unspecified) {
+        Brush.linearGradient(listOf(borderColor, borderColor))
+    } else {
+        Brush.linearGradient(
+            colors = listOf(
+                Color.White.copy(alpha = if (colors.isDark) 0.28f else 0.95f),
+                Color.White.copy(alpha = if (colors.isDark) 0.05f else 0.20f)
+            ),
+            start = Offset.Zero,
+            end = Offset(600f, 600f)
+        )
+    }
     Box(
         modifier = modifier
+            // Wide, soft, primary-tinted lift (depth)
+            .shadow(
+                elevation = elevation * 3,
+                shape = shape,
+                spotColor = colors.primary.copy(alpha = 0.18f),
+                ambientColor = colors.primary.copy(alpha = 0.08f)
+            )
+            // Tight contact shadow
             .shadow(
                 elevation = elevation,
                 shape = shape,
-                spotColor = MediciTheme.colors.textPrimary.copy(alpha = 0.12f),
-                ambientColor = MediciTheme.colors.textPrimary.copy(alpha = 0.08f)
+                spotColor = colors.textPrimary.copy(alpha = 0.12f),
+                ambientColor = colors.textPrimary.copy(alpha = 0.08f)
             )
             .clip(shape)
             .background(backgroundColor)
-            .border(borderWidth, borderColor, shape),
+            .background(sheen)
+            .border(borderWidth, rim, shape),
         content = content
     )
 }
