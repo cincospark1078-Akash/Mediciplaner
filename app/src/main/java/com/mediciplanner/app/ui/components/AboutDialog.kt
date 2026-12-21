@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.ui.components.ApplyModalWindowBlurBehind
 
 private enum class AboutPolicyNotice {
     PRIVACY,
@@ -64,6 +65,7 @@ fun AboutAppDialog(
         containerColor = MediciTheme.colors.cardBackground,
         modifier = Modifier.testTag("about_dialog"),
         title = {
+            ApplyModalWindowBlurBehind()
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,

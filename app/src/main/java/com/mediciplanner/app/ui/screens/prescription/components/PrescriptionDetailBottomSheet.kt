@@ -52,6 +52,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -75,6 +76,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mediciplanner.app.MediciApplication
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.ui.components.ApplyModalWindowBlurBehind
+import com.mediciplanner.app.ui.components.modalBackdropScrimColor
 import com.mediciplanner.app.core.util.TimeFormatHelper
 import com.mediciplanner.app.core.util.parsePrescriptionDateToLocalDate as sharedParsePrescriptionDateToLocalDate
 import com.mediciplanner.app.data.local.entity.DoseSlot
@@ -285,9 +288,19 @@ fun PrescriptionDetailBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MediciTheme.colors.card,
+        scrimColor = modalBackdropScrimColor(
+            isDark = MediciTheme.colors.isDark,
+            useRealBlur = MediciTheme.capabilities.useRealBlur
+        ),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        dragHandle = {
+            BottomSheetDefaults.DragHandle(
+                color = MediciTheme.colors.textSecondary.copy(alpha = if (MediciTheme.colors.isDark) 0.48f else 0.32f)
+            )
+        },
         modifier = modifier.testTag("prescription_detail_bottom_sheet")
     ) {
+        ApplyModalWindowBlurBehind(dimAmount = 0f)
         Box(
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -837,6 +850,42 @@ fun PrescriptionDetailBottomSheet(
                         } else {
                             medWithSched.doseSchedules.firstOrNull()?.doseSchedule
                         }
+                        val todayDate = java.time.LocalDate.now()
+                        val presDate = parsePrescriptionDateToLocalDate(prescription.date.ifBlank { prescription.createdAt })
+                        val isFixedCourseEnded = !medWithSched.medicine.isAsNeeded &&
+                            medWithSched.medicine.durationDays?.let { duration ->
+                                duration > 0 && presDate != null &&
+                                    todayDate.isAfter(presDate.plusDays((duration - 1).toLong()))
+                            } == true
+                        val remainingQty = if (isViewingLatest && !isFixedCourseEnded) {
+                            val todayIso = todayDate.format(java.time.format.DateTimeFormatter.ISO_LOCAL_DATE)
+                            val medSchedules = medWithSched.doseSchedules.map { it.doseSchedule }
+                            val takenTodayQty = medWithSched.doseSchedules.sumOf { swr ->
+                                val takenToday = swr.reminders.any { rem ->
+                                    rem.scheduledAt.startsWith(todayIso) &&
+                                        rem.status == com.mediciplanner.app.data.local.entity.ReminderStatus.TAKEN
+                                }
+                                if (takenToday) {
+                                    com.mediciplanner.app.core.util.UnitHelper.toStockQuantity(
+                                        swr.doseSchedule.doseAmount,
+                                        swr.doseSchedule.doseUnit
+                                    )
+                                } else {
+                                    0.0
+                                }
+                            }
+                            presDate?.let { pDate ->
+                                com.mediciplanner.app.ui.screens.prescription.computeRemainingMedicineQuantity(
+                                    medicine = medWithSched.medicine,
+                                    schedules = medSchedules,
+                                    prescriptionDate = pDate,
+                                    referenceDate = todayDate,
+                                    alreadyTakenTodayQuantity = takenTodayQty
+                                )?.first
+                            }
+                        } else {
+                            null
+                        }
                         MedicineCard(
                             medicine = medWithSched.medicine,
                             schedule = activeSchedule,
@@ -845,6 +894,8 @@ fun PrescriptionDetailBottomSheet(
                             isReadOnly = !isViewingLatest,
                             showTakeButton = false,
                             allSchedules = medWithSched.doseSchedules.map { it.doseSchedule },
+                            remainingNeededQuantity = remainingQty,
+                            isCourseEnded = !isViewingLatest || isFixedCourseEnded,
                             changeType = if (prescription.versionNumber == 1 || !showVersionDiffBadges) {
                                 null
                             } else {
@@ -917,6 +968,7 @@ fun PrescriptionDetailBottomSheet(
         AlertDialog(
             onDismissRequest = { showVersionHistorySheet = false },
             title = {
+                ApplyModalWindowBlurBehind()
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1080,6 +1132,7 @@ fun PrescriptionDetailBottomSheet(
         AlertDialog(
             onDismissRequest = { showDeleteConfirmDialog = false },
             title = {
+                ApplyModalWindowBlurBehind()
                 Text(
                     text = stringResource(R.string.prescription_delete_confirm_title),
                     style = MaterialTheme.typography.titleMedium,

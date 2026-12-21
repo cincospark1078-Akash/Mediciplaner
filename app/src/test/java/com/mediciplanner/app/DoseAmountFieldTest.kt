@@ -132,9 +132,17 @@ class DoseAmountFieldTest {
         composeTestRule.onNodeWithTag("medicine_form_0_common_dose_unit_badge", useUnmergedTree = true)
             .assertTextEquals("tsp")
 
-        // Tap "আলাদা করুন" to verify per-slot helper text & dropdown on override row
+        // Expand MORNING and tap "আলাদা করুন" -> strictly overrides MORNING without flipping global mode
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_header_morning").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_slot_override_button_morning").performScrollTo().performClick()
         composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_common_dose_section").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_reset_common_button_morning").performScrollTo().assertIsDisplayed()
+        // Switch top mode switcher to global Mode B -> common_dose_section hidden
+        composeTestRule.onNodeWithTag("medicine_form_0_slots_override_all_button").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_common_dose_section").assertDoesNotExist()
         composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_helper_morning")
             .performScrollTo()
             .assertTextEquals(context.getString(R.string.dose_helper_syrup))
@@ -153,13 +161,9 @@ class DoseAmountFieldTest {
             androidx.compose.ui.test.hasText("সেবনের পরিমাণ *"),
             useUnmergedTree = true
         ).fetchSemanticsNodes().let { nodes ->
-            assertEquals(2, nodes.size)
+            assertEquals(1, nodes.size)
         }
-        composeTestRule.onNodeWithTag("medicine_form_0_common_dose_unit_badge", useUnmergedTree = true)
-            .performScrollTo()
-            .assertTextEquals("টি")
-        composeTestRule.onNodeWithTag("medicine_form_0_common_dose_unit_dropdown", useUnmergedTree = true)
-            .assertDoesNotExist()
+        composeTestRule.onNodeWithTag("medicine_form_0_common_dose_section").assertDoesNotExist()
         composeTestRule.onNodeWithTag("medicine_form_0_dose_unit_badge_morning", useUnmergedTree = true)
             .performScrollTo()
             .assertTextEquals("টি")
@@ -218,9 +222,17 @@ class DoseAmountFieldTest {
         composeTestRule.onNodeWithTag("medicine_form_0_common_dose_unit_badge", useUnmergedTree = true)
             .assertTextEquals("unit")
 
-        // Verify per-slot helper text appears when enabling override
+        // Expand MORNING and tap "আলাদা করুন" -> keeps global mode common section & per-slot reset visible
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_header_morning").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_slot_override_button_morning").performScrollTo().performClick()
         composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_common_dose_section").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_reset_common_button_morning").performScrollTo().assertIsDisplayed()
+        // Switch top mode switcher to global Mode B -> common section hidden and per-slot helper shown
+        composeTestRule.onNodeWithTag("medicine_form_0_slots_override_all_button").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_common_dose_section").assertDoesNotExist()
         composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_helper_morning")
             .performScrollTo()
             .assertTextEquals(context.getString(R.string.dose_helper_injection))

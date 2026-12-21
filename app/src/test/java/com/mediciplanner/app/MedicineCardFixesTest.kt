@@ -15,6 +15,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.lifecycle.viewModelScope
@@ -225,6 +226,18 @@ class MedicineCardFixesTest {
         composeTestRule
             .onNodeWithTag("medicine_form_0_food_rule_dropdown_night")
             .assertDoesNotExist()
+        composeTestRule
+            .onNodeWithTag("medicine_form_0_slots_override_all_button")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule
+            .onNodeWithTag("medicine_form_0_slot_override_button_night")
+            .assertDoesNotExist()
+        composeTestRule
+            .onNodeWithTag("medicine_form_0_slot_header_night")
+            .performScrollTo()
+            .performClick()
+        composeTestRule.waitForIdle()
         composeTestRule
             .onNodeWithTag("medicine_form_0_slot_override_button_night")
             .performScrollTo()

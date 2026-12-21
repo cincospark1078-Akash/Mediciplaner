@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.ui.components.ApplyModalWindowBlurBehind
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ButtonDefaults
@@ -106,6 +107,8 @@ fun MedicineCard(
     } ?: true,
     showTakeButton: Boolean = !isReadOnly,
     allSchedules: List<DoseScheduleEntity> = listOfNotNull(schedule),
+    remainingNeededQuantity: Double? = null,
+    isCourseEnded: Boolean = false,
     onMarkAsTaken: () -> Unit = {},
     onMarkAsMissed: () -> Unit = {},
     onClick: () -> Unit = {},
@@ -540,7 +543,12 @@ fun MedicineCard(
                     } else {
                         medicine.stockCount <= 5
                     }
-                    val totalNeededQuantity = computeTotalMedicineQuantity(medicine, allSchedules)?.first
+                    val totalNeededQuantity = if (isCourseEnded) {
+                        null
+                    } else {
+                        remainingNeededQuantity
+                            ?: computeTotalMedicineQuantity(medicine, allSchedules)?.first
+                    }
                     val needsRefill = totalNeededQuantity != null && medicine.stockCount.toDouble() < totalNeededQuantity
                     val stockTextColor = if (isLowStock) {
                         MediciTheme.colors.warning
@@ -921,22 +929,24 @@ fun MedicineCard(
                             )
                         }
 
-                        TextButton(
-                            onClick = onMarkAsMissed,
-                            shape = RoundedCornerShape(20.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .testTag("medicine_card_miss_button_${medicine.id}")
-                        ) {
-                            Text(
-                                text = stringResource(R.string.action_mark_missed),
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Medium,
-                                color = MediciTheme.colors.textSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                        if (isSlotActive) {
+                            TextButton(
+                                onClick = onMarkAsMissed,
+                                shape = RoundedCornerShape(20.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("medicine_card_miss_button_${medicine.id}")
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.action_mark_missed),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MediciTheme.colors.textSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                 }
@@ -949,6 +959,7 @@ fun MedicineCard(
         AlertDialog(
             onDismissRequest = { showDeleteConfirmDialog = false },
             title = {
+                ApplyModalWindowBlurBehind()
                 Text(
                     text = stringResource(R.string.medicine_delete_confirm_title),
                     style = MaterialTheme.typography.titleMedium,

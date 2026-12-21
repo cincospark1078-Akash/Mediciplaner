@@ -108,6 +108,7 @@ import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
 import com.mediciplanner.app.core.util.DoseAmountHelper
 import com.mediciplanner.app.core.util.UnitHelper
+import com.mediciplanner.app.core.util.slotWindowTimes
 import com.mediciplanner.app.data.local.entity.DoseSlot
 import com.mediciplanner.app.data.preferences.ThemePreferences
 import com.mediciplanner.app.ui.components.AccessibleTimeInputDialog
@@ -476,10 +477,18 @@ fun AddPrescriptionListScreen(
             val parts = targetSchedule.time.split(":")
             val hour = parts.getOrNull(0)?.toIntOrNull() ?: 8
             val minute = parts.getOrNull(1)?.toIntOrNull() ?: 0
+            val slotWindow = if (targetSlot != DoseSlot.CUSTOM) {
+                slotWindowTimes(targetSlot)
+            } else {
+                null
+            }
             AccessibleTimeInputDialog(
                 initialHour = hour,
                 initialMinute = minute,
                 is24Hour = is24Hour,
+                minTime = slotWindow?.first,
+                maxTime = slotWindow?.second,
+                slotLabel = if (slotWindow != null) stringResource(getDoseSlotResId(targetSlot)) else null,
                 onConfirm = { h, m ->
                     val formatted = String.format(Locale.US, "%02d:%02d", h, m)
                     viewModel.updateScheduleTimeAt(targetIdx, targetSlot, formatted)
@@ -1016,6 +1025,10 @@ fun AddPrescriptionListScreen(
                             focusManager.clearFocus()
                             viewModel.setSlotOverrideAt(index, slot, isOverride)
                         },
+                        onSetAllSlotsOverride = { isOverride ->
+                            focusManager.clearFocus()
+                            viewModel.setAllSlotsOverrideAt(index, isOverride)
+                        },
                         onSlotTimeChanged = { slot, time -> viewModel.updateScheduleTimeAt(index, slot, time) },
                         onSlotDoseAmountChanged = { slot, amt -> viewModel.updateScheduleDoseAmountAt(index, slot, amt) },
                         onSlotDoseUnitChanged = { slot, unit -> viewModel.updateScheduleDoseUnitAt(index, slot, unit) },
@@ -1155,44 +1168,17 @@ fun AddPrescriptionListScreen(
                         val isMedicinesEmpty = issues.any {
                             it.target is PrescriptionValidationTarget.EmptyMedicines
                         }
-                        val firstMedIssue = issues.mapNotNull {
-                            it.target as? PrescriptionValidationTarget.MedicineField
-                        }.firstOrNull()
-                        if (firstMedIssue != null) {
-                            val med = draftPrescription.medicines.getOrNull(firstMedIssue.medicineIndex)
-                            if (med != null) {
-                                expandedMedicineDraftId = med.draftId
-                                lastAutoSelectedDraftId = med.draftId
-                            }
-                            val isSlotIssue = firstMedIssue.field in setOf(
-                                MedicineErrorField.SLOTS,
-                                MedicineErrorField.COMMON_DOSE_AMOUNT,
-                                MedicineErrorField.COMMON_DOSE_UNIT,
-                                MedicineErrorField.COMMON_FOOD_RULE,
-                                MedicineErrorField.SLOT_TIME,
-                                MedicineErrorField.SLOT_DOSE_AMOUNT,
-                                MedicineErrorField.SLOT_DOSE_UNIT,
-                                MedicineErrorField.SLOT_FOOD_RULE
-                            )
-                            if (isSlotIssue) {
-                                if (firstMedIssue.slot != null) {
-                                    viewModel.expandSlotAt(firstMedIssue.medicineIndex, firstMedIssue.slot)
-                                } else {
-                                    viewModel.expandFirstInvalidSlotAt(firstMedIssue.medicineIndex)
-                                }
-                            }
-                        }
-
                         if (issues.isNotEmpty()) {
-                            val scrollTarget = when {
-                                isDateBlank -> 0
-                                isMedicinesEmpty -> 2
-                                firstMedIssue != null -> firstMedIssue.medicineIndex + 2
-                                else -> 0
+                            val firstMedIssue = issues.firstOrNull {
+                                it.target is PrescriptionValidationTarget.MedicineField
                             }
-                            scope.launch {
-                                listState.animateScrollToItem(scrollTarget)
+                            val targetIssue = when {
+                                isDateBlank -> issues.first { it.target is PrescriptionValidationTarget.PrescriptionDate }
+                                isMedicinesEmpty -> issues.first { it.target is PrescriptionValidationTarget.EmptyMedicines }
+                                firstMedIssue != null -> firstMedIssue
+                                else -> issues.first()
                             }
+                            handleChecklistIssueJump(targetIssue)
                             return@Button
                         }
 

@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -57,6 +58,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.ui.components.ApplyModalWindowBlurBehind
+import com.mediciplanner.app.ui.components.modalBackdropScrimColor
 import com.mediciplanner.app.data.local.entity.PatientEntity
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -82,9 +85,19 @@ fun PatientSwitcherSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MediciTheme.colors.card,
+        scrimColor = modalBackdropScrimColor(
+            isDark = MediciTheme.colors.isDark,
+            useRealBlur = MediciTheme.capabilities.useRealBlur
+        ),
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+        dragHandle = {
+            BottomSheetDefaults.DragHandle(
+                color = MediciTheme.colors.textSecondary.copy(alpha = if (MediciTheme.colors.isDark) 0.48f else 0.32f)
+            )
+        },
         modifier = modifier.testTag("patient_switcher_sheet")
     ) {
+        ApplyModalWindowBlurBehind(dimAmount = 0f)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -312,6 +325,7 @@ fun PatientSwitcherSheet(
             shape = RoundedCornerShape(20.dp),
             containerColor = MediciTheme.colors.card,
             title = {
+                ApplyModalWindowBlurBehind()
                 Text(
                     text = stringResource(R.string.patient_delete_title, patientToDelete.name),
                     style = MaterialTheme.typography.titleMedium,

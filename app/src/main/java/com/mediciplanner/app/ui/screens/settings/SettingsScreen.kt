@@ -75,6 +75,7 @@ import com.mediciplanner.app.R
 import com.mediciplanner.app.core.data.preferences.ThemePreferences
 import com.mediciplanner.app.core.theme.AppThemeMode
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.ui.components.ApplyModalWindowBlurBehind
 import com.mediciplanner.app.ui.components.mediciBackdrop
 import com.mediciplanner.app.data.backup.BackupManager
 import com.mediciplanner.app.ui.components.BouncingButton
@@ -348,6 +349,7 @@ fun SettingsScreen(
                         }
                     }
 
+                    val isDark = MediciTheme.colors.isDark
                     Switch(
                         checked = isDarkMode,
                         onCheckedChange = { enabled ->
@@ -362,8 +364,12 @@ fun SettingsScreen(
                             ).show()
                         },
                         colors = SwitchDefaults.colors(
-                            checkedThumbColor = MediciTheme.colors.onPrimary,
-                            checkedTrackColor = MediciTheme.colors.primary
+                            checkedThumbColor = if (isDark) MediciTheme.colors.surface else MediciTheme.colors.onPrimary,
+                            checkedTrackColor = MediciTheme.colors.primary,
+                            checkedBorderColor = MediciTheme.colors.primary,
+                            uncheckedThumbColor = if (isDark) MediciTheme.colors.textPrimary.copy(alpha = 0.85f) else MediciTheme.colors.textSecondary,
+                            uncheckedTrackColor = if (isDark) MediciTheme.colors.surface else MediciTheme.colors.primaryContainer.copy(alpha = 0.5f),
+                            uncheckedBorderColor = if (isDark) MediciTheme.colors.textSecondary.copy(alpha = 0.65f) else MediciTheme.colors.outline
                         ),
                         modifier = Modifier.testTag("settings_dark_mode_switch")
                     )
@@ -468,11 +474,14 @@ fun SettingsScreen(
                                             color = MediciTheme.colors.warning.copy(alpha = 0.18f),
                                             shape = RoundedCornerShape(20.dp)
                                         )
-                                        .padding(horizontal = 6.dp, vertical = 3.dp)
+                                        .padding(horizontal = 8.dp, vertical = 3.dp)
                                 ) {
                                     Text(
                                         text = stringResource(R.string.settings_coming_soon),
-                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = 10.sp,
+                                            lineHeight = 14.sp
+                                        ),
                                         fontWeight = FontWeight.SemiBold,
                                         color = MediciTheme.colors.warning,
                                         maxLines = 1,
@@ -542,6 +551,11 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         val is24Hour = timeFormat == ThemePreferences.TIME_FORMAT_24H
+                        val selectedChipContentColor = if (MediciTheme.colors.isDark) {
+                            MediciTheme.colors.surface
+                        } else {
+                            MediciTheme.colors.onPrimary
+                        }
                         FilterChip(
                             selected = !is24Hour,
                             onClick = {
@@ -564,9 +578,15 @@ fun SettingsScreen(
                             },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = MediciTheme.colors.primary,
-                                selectedLabelColor = MediciTheme.colors.onPrimary,
+                                selectedLabelColor = selectedChipContentColor,
                                 containerColor = MediciTheme.colors.surface,
                                 labelColor = MediciTheme.colors.textPrimary
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = !is24Hour,
+                                borderColor = MediciTheme.colors.outline,
+                                selectedBorderColor = MediciTheme.colors.primary
                             ),
                             shape = RoundedCornerShape(20.dp),
                             modifier = Modifier
@@ -597,9 +617,15 @@ fun SettingsScreen(
                             },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = MediciTheme.colors.primary,
-                                selectedLabelColor = MediciTheme.colors.onPrimary,
+                                selectedLabelColor = selectedChipContentColor,
                                 containerColor = MediciTheme.colors.surface,
                                 labelColor = MediciTheme.colors.textPrimary
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = is24Hour,
+                                borderColor = MediciTheme.colors.outline,
+                                selectedBorderColor = MediciTheme.colors.primary
                             ),
                             shape = RoundedCornerShape(20.dp),
                             modifier = Modifier
@@ -803,6 +829,7 @@ fun SettingsScreen(
             shape = RoundedCornerShape(20.dp),
             containerColor = MediciTheme.colors.cardBackground,
             title = {
+                ApplyModalWindowBlurBehind()
                 Text(
                     text = stringResource(R.string.settings_theme_dialog_title),
                     style = MaterialTheme.typography.titleMedium,
@@ -914,6 +941,7 @@ fun SettingsScreen(
             shape = RoundedCornerShape(20.dp),
             containerColor = MediciTheme.colors.cardBackground,
             title = {
+                ApplyModalWindowBlurBehind()
                 Text(
                     text = stringResource(R.string.settings_restore_confirm_title),
                     style = MaterialTheme.typography.titleMedium,

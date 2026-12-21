@@ -40,6 +40,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.ui.components.ApplyModalWindowBlurBehind
 import com.mediciplanner.app.data.repository.AddPatientResult
 import com.mediciplanner.app.data.repository.PatientRepository
 
@@ -74,6 +75,7 @@ fun AddPatientDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        ApplyModalWindowBlurBehind()
         Card(
             modifier = modifier
                 .fillMaxWidth()

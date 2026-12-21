@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -544,6 +545,7 @@ fun HomeScreen(
                                     medicine = uiState.nextReminderMedicine,
                                     schedule = uiState.nextReminderSchedule,
                                     hasMedicinesToday = uiState.todayScheduleInfoList.isNotEmpty(),
+                                    missedCount = uiState.progressMissed,
                                     onMarkAsTaken = { reminderId ->
                                         homeViewModel.markAsTaken(reminderId)
                                     },
@@ -648,6 +650,7 @@ fun HomeScreen(
                                                             staggerIndex = slotIndex,
                                                             isSlotActive = isCardSlotActive,
                                                             allSchedules = scheduleInfo?.allSchedules ?: listOfNotNull(scheduleInfo?.schedule),
+                                                            remainingNeededQuantity = scheduleInfo?.remainingNeededQuantity,
                                                             onMarkAsTaken = {
                                                                 val reminderId = scheduleInfo?.reminder?.id
                                                                 if (reminderId != null) {
@@ -694,8 +697,12 @@ fun HomeScreen(
                         }
                     }
 
-                    // Bottom padding to clear floating bottom navigation bar
-                    Spacer(modifier = Modifier.height(100.dp))
+                    // Bottom padding to clear floating bottom navigation bar + system navigation bar
+                    Spacer(
+                        modifier = Modifier
+                            .navigationBarsPadding()
+                            .height(112.dp)
+                    )
                 }
             }
             }
@@ -723,7 +730,8 @@ fun HomeScreen(
                                 .map { it.schedule }
                                 .distinctBy { it.id }
                             val isPageTaken = slotSchedInfo?.reminder?.status == ReminderStatus.TAKEN
-                            val isPageSlotActive = if (isPageTaken || slotSchedInfo == null) {
+                            val isPageMissed = slotSchedInfo?.reminder?.status == ReminderStatus.MISSED
+                            val isPageSlotActive = if (isPageTaken || isPageMissed || slotSchedInfo == null) {
                                 true
                             } else {
                                 isSlotEnabled(
@@ -750,7 +758,8 @@ fun HomeScreen(
                         matchingScheduleInfos.find { it.schedule.id == targetSched.id }
                     } ?: matchingScheduleInfos.firstOrNull()
                     val isTaken = targetScheduleInfo?.reminder?.status == ReminderStatus.TAKEN
-                    val isSlotActive = if (isTaken || targetScheduleInfo == null) {
+                    val isMissed = targetScheduleInfo?.reminder?.status == ReminderStatus.MISSED
+                    val isSlotActive = if (isTaken || isMissed || targetScheduleInfo == null) {
                         true
                     } else {
                         isSlotEnabled(

@@ -82,6 +82,8 @@ data class TrackUiState(
 ) {
     val selectedSlot: DoseSlot? get() = selectedSlots.singleOrNull()
     val isFutureDate: Boolean get() = selectedDate.isAfter(todayDate)
+    val isPastDate: Boolean get() = selectedDate.isBefore(todayDate)
+    val pendingDosesForDate: Int get() = (totalDosesForDate - completedDosesForDate - missedCount).coerceAtLeast(0)
     val is24Hour: Boolean get() = timeFormat == ThemePreferences.TIME_FORMAT_24H
     val hasActiveFilters: Boolean
         get() = selectedSlots.isNotEmpty() ||
@@ -217,6 +219,7 @@ class TrackViewModel(
 
             for (medWithSched in prescWithMeds.medicines) {
                 val med = medWithSched.medicine
+                if (med.isAsNeeded) continue
                 val duration = med.durationDays
 
                 val daysBetween = java.time.temporal.ChronoUnit.DAYS.between(prescDate, date)
@@ -227,7 +230,7 @@ class TrackViewModel(
                 val isActiveOnDate = if (duration == null || duration <= 0) {
                     !date.isBefore(prescDate) && isIntervalDay
                 } else {
-                    val endDate = prescDate.plusDays(duration.toLong())
+                    val endDate = prescDate.plusDays((duration - 1).toLong())
                     !date.isBefore(prescDate) && !date.isAfter(endDate) && isIntervalDay
                 }
 
@@ -240,10 +243,14 @@ class TrackViewModel(
                             rem.doseScheduleId == sched.id && rem.scheduledAt.startsWith(dateIso)
                         }
 
-                        val resolvedStatus = when {
-                            matchingReminder?.status == ReminderStatus.TAKEN -> ReminderStatus.TAKEN
-                            matchingReminder?.status == ReminderStatus.MISSED -> ReminderStatus.MISSED
-                            else -> ReminderStatus.PENDING
+                        val resolvedStatus = if (date.isAfter(today)) {
+                            ReminderStatus.PENDING
+                        } else {
+                            when {
+                                matchingReminder?.status == ReminderStatus.TAKEN -> ReminderStatus.TAKEN
+                                matchingReminder?.status == ReminderStatus.MISSED -> ReminderStatus.MISSED
+                                else -> ReminderStatus.PENDING
+                            }
                         }
 
                         val isSlotActive = when {

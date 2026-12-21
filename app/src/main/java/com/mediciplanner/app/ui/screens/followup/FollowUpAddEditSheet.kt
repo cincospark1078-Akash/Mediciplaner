@@ -48,6 +48,7 @@ import androidx.compose.ui.layout.ContentScale
 import coil.compose.AsyncImage
 import java.io.File
 import java.util.UUID
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -86,6 +87,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.ui.components.ApplyModalWindowBlurBehind
+import com.mediciplanner.app.ui.components.modalBackdropScrimColor
 import com.mediciplanner.app.core.util.formatTime
 import com.mediciplanner.app.data.local.entity.FollowUpEntity
 import com.mediciplanner.app.data.local.entity.FollowUpType
@@ -233,27 +236,25 @@ fun FollowUpAddEditSheet(
         },
         sheetState = sheetState,
         containerColor = MediciTheme.colors.surface,
+        scrimColor = modalBackdropScrimColor(
+            isDark = MediciTheme.colors.isDark,
+            useRealBlur = MediciTheme.capabilities.useRealBlur
+        ),
         dragHandle = {
-            Box(
-                modifier = Modifier
-                    .padding(vertical = 12.dp)
-                    .width(40.dp)
-                    .height(4.dp)
-                    .background(
-                        color = MediciTheme.colors.textSecondary.copy(alpha = 0.3f),
-                        shape = CircleShape
-                    )
+            BottomSheetDefaults.DragHandle(
+                color = MediciTheme.colors.textSecondary.copy(alpha = if (MediciTheme.colors.isDark) 0.48f else 0.32f)
             )
         }
     ) {
+        ApplyModalWindowBlurBehind(dimAmount = 0f)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .imePadding()
-                .padding(horizontal = MediciTheme.spacing.large)
-                .padding(bottom = MediciTheme.spacing.large)
                 .verticalScroll(rememberScrollState())
+                .padding(horizontal = MediciTheme.spacing.large)
+                .padding(top = 4.dp, bottom = 28.dp)
                 .pointerInput(Unit) {
                     detectTapGestures(onTap = { focusManager.clearFocus() })
                 }

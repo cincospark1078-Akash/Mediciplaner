@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -56,6 +57,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -117,6 +119,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mediciplanner.app.MediciApplication
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.ui.components.ApplyModalWindowBlurBehind
+import com.mediciplanner.app.ui.components.modalBackdropScrimColor
 import com.mediciplanner.app.core.util.formatTime
 import com.mediciplanner.app.data.local.entity.DoseSlot
 import com.mediciplanner.app.data.local.entity.FoodRule
@@ -299,7 +303,7 @@ fun TrackScreen(
                 .zIndex(0f)
                 .clipToBounds()
                 .verticalScroll(historyScrollState)
-                .padding(top = 2.dp),
+                .padding(top = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             // 2. PROGRESS RING (Same formula as Home: taken, missed, scheduled)
@@ -317,8 +321,12 @@ fun TrackScreen(
             // 3. MISSED DOSE SUMMARY CARD
             MissedDoseSummaryCard(
                 missedCount = uiState.missedCount,
+                totalDoses = uiState.totalDosesForDate,
+                completedDoses = uiState.completedDosesForDate,
+                isFutureDate = isFutureDate,
+                isPastDate = uiState.isPastDate,
                 onClick = {
-                    if (uiState.missedCount > 0) {
+                    if (uiState.missedCount > 0 && !isFutureDate) {
                         showMissedSheet = true
                     }
                 },
@@ -355,10 +363,16 @@ fun TrackScreen(
                             .padding(horizontal = 10.dp, vertical = 4.dp)
                     ) {
                         Text(
-                            text = "${toBengaliDigits(uiState.completedDosesForDate.toString())}/${toBengaliDigits(uiState.totalDosesForDate.toString())} ${stringResource(R.string.status_taken_label)}",
+                            text = if (isFutureDate) {
+                                "${toBengaliDigits(uiState.totalDosesForDate.toString())} ${stringResource(R.string.track_status_upcoming)}"
+                            } else {
+                                "${toBengaliDigits(uiState.completedDosesForDate.toString())}/${toBengaliDigits(uiState.totalDosesForDate.toString())} ${stringResource(R.string.status_taken_label)}"
+                            },
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (MediciTheme.colors.isDark) {
+                            color = if (isFutureDate) {
+                                MediciTheme.colors.textSecondary
+                            } else if (MediciTheme.colors.isDark) {
                                 MediciTheme.colors.primary
                             } else {
                                 lerp(MediciTheme.colors.primary, MediciTheme.colors.textPrimary, 0.42f)
@@ -555,8 +569,11 @@ fun TrackScreen(
                                 else R.string.empty_track_title
                             ),
                             subtitle = stringResource(
-                                if (isFilteredEmpty) R.string.track_filtered_empty_desc
-                                else R.string.empty_track_desc
+                                when {
+                                    isFilteredEmpty -> R.string.track_filtered_empty_desc
+                                    isFutureDate -> R.string.track_upcoming_date_banner
+                                    else -> R.string.empty_track_desc
+                                }
                             ),
                             illustrationStyle = EmptyStateIllustrationStyle.PLANT_WELLNESS,
                             actionLabel = emptyActionLabel,
@@ -652,8 +669,12 @@ fun TrackScreen(
                 }
             }
 
-            // Modest trailing margin; Scaffold innerPadding already clears the bottom nav bar and insets
-            Spacer(modifier = Modifier.height(MediciTheme.spacing.large))
+            // Bottom clearance for overlaid FloatingBottomNavBar + system navigation bar
+            Spacer(
+                modifier = Modifier
+                    .navigationBarsPadding()
+                    .height(112.dp)
+            )
         }
     }
 
@@ -681,6 +702,7 @@ fun TrackScreen(
             missedGrouped = uiState.missedDoseItemsGroupedBySlot,
             is24Hour = uiState.is24Hour,
             isFutureDate = isFutureDate,
+            isPastDate = uiState.isPastDate,
             onDismiss = { showMissedSheet = false },
             onMarkTaken = { trackViewModel.markAsTaken(it) },
             onMarkAllTaken = {
@@ -697,6 +719,7 @@ fun TrackScreen(
             shape = RoundedCornerShape(20.dp),
             containerColor = MediciTheme.colors.card,
             title = {
+                ApplyModalWindowBlurBehind()
                 Text(
                     text = stringResource(R.string.track_undo_title),
                     style = MaterialTheme.typography.titleMedium,
@@ -1216,19 +1239,17 @@ private fun AdvanceFilterSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MediciTheme.colors.surface,
+        scrimColor = modalBackdropScrimColor(
+            isDark = MediciTheme.colors.isDark,
+            useRealBlur = MediciTheme.capabilities.useRealBlur
+        ),
         dragHandle = {
-            Box(
-                modifier = Modifier
-                    .padding(vertical = 12.dp)
-                    .width(40.dp)
-                    .height(4.dp)
-                    .background(
-                        color = MediciTheme.colors.textSecondary.copy(alpha = 0.3f),
-                        shape = CircleShape
-                    )
+            BottomSheetDefaults.DragHandle(
+                color = MediciTheme.colors.textSecondary.copy(alpha = if (MediciTheme.colors.isDark) 0.48f else 0.32f)
             )
         }
     ) {
+        ApplyModalWindowBlurBehind(dimAmount = 0f)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1394,7 +1415,7 @@ private fun AdvanceFilterSheet(
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     val isAllTypes = selectedTypes.isEmpty()
                     FilterChip(
@@ -1440,7 +1461,7 @@ private fun AdvanceFilterSheet(
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     val isAllRules = selectedFoodRules.isEmpty()
                     FilterChip(
@@ -1939,21 +1960,61 @@ private fun DateStrip(
 @Composable
 private fun MissedDoseSummaryCard(
     missedCount: Int,
+    totalDoses: Int = 0,
+    completedDoses: Int = 0,
+    isFutureDate: Boolean = false,
+    isPastDate: Boolean = false,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val amberColor = MediciTheme.colors.warning
     val mintGreenColor = MediciTheme.colors.success
-    val hasMissed = missedCount > 0
+    val neutralColor = MediciTheme.colors.textSecondary
+    val hasMissed = !isFutureDate && missedCount > 0
+    val isAllTaken = !isFutureDate && !hasMissed && totalDoses > 0 && completedDoses >= totalDoses
+    val remainingCount = (totalDoses - completedDoses - missedCount).coerceAtLeast(0)
 
-    val containerColor = if (hasMissed) amberColor.copy(alpha = 0.08f) else mintGreenColor.copy(alpha = 0.14f)
-    val accentColor = if (hasMissed) amberColor else mintGreenColor
+    val containerColor = when {
+        hasMissed -> amberColor.copy(alpha = 0.08f)
+        isAllTaken -> mintGreenColor.copy(alpha = 0.14f)
+        else -> MediciTheme.colors.surface
+    }
+    val accentColor = when {
+        hasMissed -> amberColor
+        isAllTaken -> mintGreenColor
+        else -> neutralColor
+    }
+    val iconBgColor = when {
+        hasMissed -> amberColor.copy(alpha = 0.14f)
+        isAllTaken -> mintGreenColor.copy(alpha = 0.22f)
+        else -> MediciTheme.colors.textSecondary.copy(alpha = 0.12f)
+    }
     val allGoodTextColor = if (MediciTheme.colors.isDark) {
         mintGreenColor
     } else {
         lerp(mintGreenColor, MediciTheme.colors.textPrimary, 0.38f)
     }
-    val borderColor = if (hasMissed) amberColor.copy(alpha = 0.4f) else mintGreenColor.copy(alpha = 0.45f)
+    val borderColor = when {
+        hasMissed -> amberColor.copy(alpha = 0.4f)
+        isAllTaken -> mintGreenColor.copy(alpha = 0.45f)
+        else -> MediciTheme.colors.outline.copy(alpha = 0.35f)
+    }
+    val summaryText = when {
+        isFutureDate -> stringResource(R.string.track_upcoming_date_banner)
+        hasMissed && isPastDate -> stringResource(R.string.track_missed_doses_count, toBengaliDigits(missedCount.toString()))
+        hasMissed -> stringResource(R.string.track_missed_doses_summary, toBengaliDigits(missedCount.toString()))
+        isAllTaken && isPastDate -> stringResource(R.string.track_past_all_good_message)
+        isAllTaken -> stringResource(R.string.track_all_good_message)
+        remainingCount > 0 && isPastDate -> stringResource(R.string.track_past_pending_summary, toBengaliDigits(remainingCount.toString()))
+        remainingCount > 0 -> stringResource(R.string.track_today_pending_summary, toBengaliDigits(remainingCount.toString()))
+        isPastDate -> stringResource(R.string.track_past_no_missed_doses)
+        else -> stringResource(R.string.track_no_missed_doses)
+    }
+    val summaryIcon = when {
+        hasMissed -> Icons.Default.WarningAmber
+        isAllTaken -> Icons.Outlined.CheckCircle
+        else -> Icons.Default.Schedule
+    }
 
     Card(
         modifier = modifier
@@ -1979,13 +2040,13 @@ private fun MissedDoseSummaryCard(
                 modifier = Modifier
                     .size(48.dp)
                     .background(
-                        color = if (hasMissed) amberColor.copy(alpha = 0.14f) else mintGreenColor.copy(alpha = 0.22f),
+                        color = iconBgColor,
                         shape = CircleShape
                     ),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = if (hasMissed) Icons.Default.WarningAmber else Icons.Outlined.CheckCircle,
+                    imageVector = summaryIcon,
                     contentDescription = null,
                     tint = accentColor,
                     modifier = Modifier.size(28.dp)
@@ -1998,14 +2059,14 @@ private fun MissedDoseSummaryCard(
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Text(
-                    text = if (hasMissed) {
-                        stringResource(R.string.track_missed_doses_summary, toBengaliDigits(missedCount.toString()))
-                    } else {
-                        stringResource(R.string.track_all_good_message)
-                    },
+                    text = summaryText,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = if (hasMissed) MediciTheme.colors.textPrimary else allGoodTextColor,
+                    color = when {
+                        isAllTaken -> allGoodTextColor
+                        hasMissed -> MediciTheme.colors.textPrimary
+                        else -> MediciTheme.colors.textPrimary
+                    },
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -2396,6 +2457,7 @@ private fun MissedDosesBottomSheet(
     missedGrouped: Map<String, List<TrackDoseItem>>,
     is24Hour: Boolean = false,
     isFutureDate: Boolean = false,
+    isPastDate: Boolean = false,
     onDismiss: () -> Unit,
     onMarkTaken: (TrackDoseItem) -> Unit,
     onMarkAllTaken: () -> Unit
@@ -2406,19 +2468,17 @@ private fun MissedDosesBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MediciTheme.colors.surface,
+        scrimColor = modalBackdropScrimColor(
+            isDark = MediciTheme.colors.isDark,
+            useRealBlur = MediciTheme.capabilities.useRealBlur
+        ),
         dragHandle = {
-            Box(
-                modifier = Modifier
-                    .padding(vertical = 12.dp)
-                    .width(40.dp)
-                    .height(4.dp)
-                    .background(
-                        color = MediciTheme.colors.textSecondary.copy(alpha = 0.3f),
-                        shape = CircleShape
-                    )
+            BottomSheetDefaults.DragHandle(
+                color = MediciTheme.colors.textSecondary.copy(alpha = if (MediciTheme.colors.isDark) 0.48f else 0.32f)
             )
         }
     ) {
+        ApplyModalWindowBlurBehind(dimAmount = 0f)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -2457,7 +2517,13 @@ private fun MissedDosesBottomSheet(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = stringResource(R.string.track_no_missed_doses),
+                        text = stringResource(
+                            when {
+                                isFutureDate -> R.string.track_upcoming_date_banner
+                                isPastDate -> R.string.track_past_no_missed_doses
+                                else -> R.string.track_no_missed_doses
+                            }
+                        ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MediciTheme.colors.textSecondary,
                         maxLines = 2,

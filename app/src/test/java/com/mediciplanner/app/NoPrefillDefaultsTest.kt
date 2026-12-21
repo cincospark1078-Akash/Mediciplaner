@@ -304,9 +304,11 @@ class NoPrefillDefaultsTest {
             .assertIsDisplayed()
             .assertTextContains(context.getString(R.string.field_food_rule_ingested))
         composeTestRule.onNodeWithTag("medicine_form_0_food_rule_dropdown_morning").assertDoesNotExist()
-        composeTestRule.onNodeWithTag("medicine_form_0_slot_override_button_morning")
+        composeTestRule.onNodeWithTag("medicine_form_0_slots_override_all_button")
             .performScrollTo()
             .assertIsDisplayed()
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_override_button_morning")
+            .assertDoesNotExist()
 
         // Fill common dose only, leave common foodRule unselected, tap Save -> blocked & inline error shown
         composeTestRule.onNodeWithTag("medicine_form_0_common_dose_amount").performScrollTo().performTextInput("১/২")

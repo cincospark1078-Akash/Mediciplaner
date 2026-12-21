@@ -310,6 +310,129 @@ class TrackSlotAlignmentUiTest {
         assertEquals(0, database.reminderDao().getAllReminders().first().size)
     }
 
+    @Test
+    fun futureDate_hidesPositiveAllGoodBanner_andShowsNeutralUpcomingBannerAndBadge() = runBlocking<Unit> {
+        val fixedToday = LocalDate.of(2026, 12, 10)
+        val futureDate = fixedToday.plusDays(1)
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val schedules = listOf(
+            DoseScheduleEntity(
+                id = "sched-future-banner",
+                medicineId = "med-track-align",
+                slot = DoseSlot.MORNING,
+                time = "08:00",
+                doseAmount = 1.0,
+                doseUnit = "টি"
+            )
+        )
+        seedSamplePrescription(fixedToday, schedules)
+
+        val vm = TrackViewModel(
+            prescriptionRepository = prescriptionRepository,
+            reminderRepository = reminderRepository,
+            nowProvider = { LocalDateTime.of(fixedToday, LocalTime.of(8, 0)) }
+        ).also { createdViewModels.add(it) }
+        vm.selectDate(futureDate)
+
+        composeTestRule.setContent {
+            MediciTheme {
+                TrackScreen(trackViewModelOverride = vm)
+            }
+        }
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.nodeExists("missed_summary_card") &&
+                composeTestRule.nodeExists("history_dose_sched-future-banner")
+        }
+
+        composeTestRule.onNodeWithText(context.getString(R.string.track_upcoming_date_banner))
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText(context.getString(R.string.track_all_good_message))
+            .assertDoesNotExist()
+        composeTestRule.onNodeWithText("১ ${context.getString(R.string.track_status_upcoming)}")
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun pastAndTodayPending_doNotShowAllGoodMessage_andNextReminderCardShowsMissedSummary() = runBlocking<Unit> {
+        val fixedToday = LocalDate.of(2026, 12, 10)
+        val pastDate = fixedToday.minusDays(1)
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val schedules = listOf(
+            DoseScheduleEntity(
+                id = "sched-date-banner",
+                medicineId = "med-track-align",
+                slot = DoseSlot.MORNING,
+                time = "08:00",
+                doseAmount = 1.0,
+                doseUnit = "টি"
+            )
+        )
+        seedSamplePrescription(pastDate, schedules)
+
+        val vm = TrackViewModel(
+            prescriptionRepository = prescriptionRepository,
+            reminderRepository = reminderRepository,
+            nowProvider = { LocalDateTime.of(fixedToday, LocalTime.of(8, 0)) }
+        ).also { createdViewModels.add(it) }
+
+        composeTestRule.setContent {
+            MediciTheme {
+                TrackScreen(trackViewModelOverride = vm)
+            }
+        }
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.nodeExists("history_dose_sched-date-banner")
+        }
+
+        // Today with 1 pending dose shows neutral pending summary, not "সব খাওয়া হয়েছে"
+        composeTestRule.onNodeWithText(context.getString(R.string.track_today_pending_summary, "১"))
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText(context.getString(R.string.track_all_good_message))
+            .assertDoesNotExist()
+
+        // Switch to yesterday with 1 pending dose: shows past pending summary without "আজ"
+        vm.selectDate(pastDate)
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            try {
+                composeTestRule.onNodeWithText(context.getString(R.string.track_past_pending_summary, "১"))
+                    .assertExists()
+                true
+            } catch (_: AssertionError) {
+                false
+            }
+        }
+        composeTestRule.onNodeWithText(context.getString(R.string.track_past_pending_summary, "১"))
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText(context.getString(R.string.track_all_good_message))
+            .assertDoesNotExist()
+    }
+
+    @Test
+    fun nextReminderCard_whenNoPendingButMissedExists_showsMissedWarningInsteadOfAllCompleted() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        composeTestRule.setContent {
+            MediciTheme {
+                com.mediciplanner.app.ui.screens.home.components.NextReminderCard(
+                    reminder = null,
+                    medicine = null,
+                    schedule = null,
+                    hasMedicinesToday = true,
+                    missedCount = 2,
+                    onMarkAsTaken = {}
+                )
+            }
+        }
+        composeTestRule.onNodeWithText(context.getString(R.string.track_missed_doses_summary, "২"))
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText(context.getString(R.string.empty_state_c_title))
+            .assertDoesNotExist()
+        composeTestRule.onNodeWithText(context.getString(R.string.empty_state_c_desc))
+            .assertDoesNotExist()
+    }
+
     private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.nodeExists(tag: String): Boolean {
         return try {
             onNodeWithTag(tag).assertExists()

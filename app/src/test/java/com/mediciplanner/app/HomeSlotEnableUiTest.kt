@@ -87,6 +87,8 @@ class HomeSlotEnableUiTest {
             .assertIsDisplayed()
         composeTestRule.onNodeWithText("সময় হয়নি")
             .assertIsDisplayed()
+        composeTestRule.onNodeWithTag("medicine_card_miss_button_med-slot-ui")
+            .assertDoesNotExist()
 
         // Tapping the medicine card still opens details even when CTA is grey/disabled
         composeTestRule.onNodeWithTag("medicine_card_med-slot-ui")
@@ -122,5 +124,7 @@ class HomeSlotEnableUiTest {
 
         assertEquals(1, takenClicks)
         composeTestRule.onNodeWithText("সময় হয়নি").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("medicine_card_miss_button_med-slot-ui")
+            .assertIsDisplayed()
     }
 }

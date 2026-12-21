@@ -4,6 +4,8 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -50,6 +52,8 @@ import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Medication
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.outlined.Medication
+import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -75,6 +79,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -93,6 +98,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
@@ -101,9 +107,12 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -112,9 +121,11 @@ import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.ui.components.ApplyModalWindowBlurBehind
 import com.mediciplanner.app.core.util.DoseAmountHelper
 import com.mediciplanner.app.core.util.OngoingStockCalculator
 import com.mediciplanner.app.core.util.UnitHelper
+import com.mediciplanner.app.core.util.slotWindowTimes
 import com.mediciplanner.app.data.local.entity.DoseSlot
 import com.mediciplanner.app.data.local.entity.FoodRule
 import com.mediciplanner.app.data.local.entity.MedicineType
@@ -185,6 +196,7 @@ fun MedicineFormCard(
     onCommonDoseUnitChanged: (String) -> Unit = {},
     onCommonFoodRuleChanged: (FoodRule) -> Unit = {},
     onSlotOverrideChanged: (DoseSlot, Boolean) -> Unit = { _, _ -> },
+    onSetAllSlotsOverride: ((Boolean) -> Unit)? = null,
     onSlotTimeChanged: (DoseSlot, String) -> Unit = { _, _ -> },
     onSlotDoseAmountChanged: (DoseSlot, String) -> Unit = { _, _ -> },
     onSlotDoseUnitChanged: (DoseSlot, String) -> Unit = { _, _ -> },
@@ -525,8 +537,8 @@ fun MedicineFormCard(
                                             null
                                         },
                                         onClick = {
-                                            onTypeChanged(type)
                                             typeDropdownExpanded = false
+                                            onTypeChanged(type)
                                         },
                                         contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
                                         modifier = Modifier
@@ -799,7 +811,8 @@ fun MedicineFormCard(
 
                     if (medicine.schedules.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(10.dp))
-                        val hasInheritedSchedules = medicine.schedules.any { !it.isCustomOverride }
+                        val isPerSlotMode = medicine.isPerSlotMode
+                        val hasInheritedSchedules = !isPerSlotMode && medicine.schedules.any { !it.isCustomOverride }
                         val isCommonAmountEmpty = medicine.commonDoseAmount.isBlank()
                         val isCommonAmountInvalid = !isCommonAmountEmpty &&
                             DoseAmountHelper.parseDoseAmount(medicine.commonDoseAmount) == null
@@ -818,13 +831,211 @@ fun MedicineFormCard(
                         val isCommonUnitDropdownEnabled = commonUnitChoices.size > 1
                         var commonUnitMenuExpanded by remember(medicine.type) { mutableStateOf(false) }
                         var commonFoodRuleDropdownExpanded by remember { mutableStateOf(false) }
-                        LaunchedEffect(isExpanded) {
-                            if (!isExpanded) {
+                        LaunchedEffect(isExpanded, isPerSlotMode) {
+                            if (!isExpanded || isPerSlotMode) {
                                 commonUnitMenuExpanded = false
                                 commonFoodRuleDropdownExpanded = false
                             }
                         }
 
+                        val commonModeBg by animateColorAsState(
+                            targetValue = if (!isPerSlotMode) {
+                                MediciTheme.colors.primaryContainer
+                            } else {
+                                Color.Transparent
+                            },
+                            animationSpec = tween(durationMillis = 180),
+                            label = "common_mode_bg"
+                        )
+                        val commonModeBorder by animateColorAsState(
+                            targetValue = if (!isPerSlotMode) {
+                                MediciTheme.colors.primary.copy(alpha = 0.45f)
+                            } else {
+                                Color.Transparent
+                            },
+                            animationSpec = tween(durationMillis = 180),
+                            label = "common_mode_border"
+                        )
+                        val commonModeContentColor by animateColorAsState(
+                            targetValue = if (!isPerSlotMode) {
+                                MediciTheme.colors.primary
+                            } else {
+                                MediciTheme.colors.textSecondary.copy(alpha = 0.72f)
+                            },
+                            animationSpec = tween(durationMillis = 180),
+                            label = "common_mode_content"
+                        )
+                        val perSlotModeBg by animateColorAsState(
+                            targetValue = if (isPerSlotMode) {
+                                MediciTheme.colors.primaryContainer
+                            } else {
+                                Color.Transparent
+                            },
+                            animationSpec = tween(durationMillis = 180),
+                            label = "per_slot_mode_bg"
+                        )
+                        val perSlotModeBorder by animateColorAsState(
+                            targetValue = if (isPerSlotMode) {
+                                MediciTheme.colors.primary.copy(alpha = 0.45f)
+                            } else {
+                                Color.Transparent
+                            },
+                            animationSpec = tween(durationMillis = 180),
+                            label = "per_slot_mode_border"
+                        )
+                        val perSlotModeContentColor by animateColorAsState(
+                            targetValue = if (isPerSlotMode) {
+                                MediciTheme.colors.primary
+                            } else {
+                                MediciTheme.colors.textSecondary.copy(alpha = 0.72f)
+                            },
+                            animationSpec = tween(durationMillis = 180),
+                            label = "per_slot_mode_content"
+                        )
+
+                        // Compact 2-option segmented mode switcher right below slot chips
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("medicine_form_${index}_dose_mode_switcher"),
+                            shape = fieldShape,
+                            color = MediciTheme.colors.surface,
+                            border = BorderStroke(
+                                width = 1.dp,
+                                color = MediciTheme.colors.outlineVariant
+                            )
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(3.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Surface(
+                                    onClick = {
+                                        if (isPerSlotMode || medicine.schedules.any { it.isCustomOverride }) {
+                                            focusManager.clearFocus()
+                                            if (onSetAllSlotsOverride != null) {
+                                                onSetAllSlotsOverride(false)
+                                            } else {
+                                                medicine.schedules.forEach { onSlotOverrideChanged(it.slot, false) }
+                                            }
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(13.dp),
+                                    color = commonModeBg,
+                                    border = BorderStroke(width = 1.dp, color = commonModeBorder),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .semantics {
+                                            role = Role.Tab
+                                            selected = !isPerSlotMode
+                                        }
+                                        .testTag("medicine_form_${index}_slots_reset_common_all_button")
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.Center
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.common_dose_header),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = if (!isPerSlotMode) FontWeight.Bold else FontWeight.Medium,
+                                            color = commonModeContentColor,
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+
+                                Surface(
+                                    onClick = {
+                                        if (!isPerSlotMode) {
+                                            focusManager.clearFocus()
+                                            if (onSetAllSlotsOverride != null) {
+                                                onSetAllSlotsOverride(true)
+                                            } else {
+                                                medicine.schedules.forEach { onSlotOverrideChanged(it.slot, true) }
+                                            }
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(13.dp),
+                                    color = perSlotModeBg,
+                                    border = BorderStroke(width = 1.dp, color = perSlotModeBorder),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .semantics {
+                                            role = Role.Tab
+                                            selected = isPerSlotMode
+                                        }
+                                        .testTag("medicine_form_${index}_slots_override_all_button")
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.Center
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.slot_override_button),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = if (isPerSlotMode) FontWeight.Bold else FontWeight.Medium,
+                                            color = perSlotModeContentColor,
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        if (isPerSlotMode) {
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("medicine_form_${index}_per_slot_mode_bar"),
+                                shape = fieldShape,
+                                color = MediciTheme.colors.primaryContainer.copy(alpha = 0.14f),
+                                border = BorderStroke(
+                                    width = 1.dp,
+                                    color = MediciTheme.colors.outlineVariant
+                                )
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Tune,
+                                        contentDescription = null,
+                                        tint = MediciTheme.colors.primary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.per_slot_mode_header),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MediciTheme.colors.textPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        } else {
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -847,6 +1058,7 @@ fun MedicineFormCard(
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Row(
+                                    modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
@@ -890,6 +1102,18 @@ fun MedicineFormCard(
                                                 text = stringResource(getDoseAmountPlaceholderResId(medicine.type)),
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
+                                            )
+                                        },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Medication,
+                                                contentDescription = null,
+                                                tint = if (hasCommonAmountError) {
+                                                    MediciTheme.colors.warning
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                },
+                                                modifier = Modifier.size(18.dp)
                                             )
                                         },
                                         trailingIcon = if (displayCommonDoseUnit.isNotBlank()) {
@@ -957,8 +1181,8 @@ fun MedicineFormCard(
                                                                         )
                                                                     },
                                                                     onClick = {
-                                                                        onCommonDoseUnitChanged(unit)
                                                                         commonUnitMenuExpanded = false
+                                                                        onCommonDoseUnitChanged(unit)
                                                                     },
                                                                     modifier = Modifier.testTag(
                                                                         "medicine_form_${index}_common_dose_unit_option_${unit.lowercase()}"
@@ -1099,6 +1323,18 @@ fun MedicineFormCard(
                                                     overflow = TextOverflow.Ellipsis
                                                 )
                                             },
+                                            leadingIcon = {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.Restaurant,
+                                                    contentDescription = null,
+                                                    tint = if (isCommonFoodRuleMissing) {
+                                                        MediciTheme.colors.warning
+                                                    } else {
+                                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                                    },
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            },
                                             trailingIcon = {
                                                 ExposedDropdownMenuDefaults.TrailingIcon(
                                                     expanded = commonFoodRuleDropdownExpanded
@@ -1147,8 +1383,8 @@ fun MedicineFormCard(
                                                         null
                                                     },
                                                     onClick = {
-                                                        onCommonFoodRuleChanged(rule)
                                                         commonFoodRuleDropdownExpanded = false
+                                                        onCommonFoodRuleChanged(rule)
                                                     },
                                                     contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
                                                     modifier = Modifier
@@ -1192,6 +1428,7 @@ fun MedicineFormCard(
                                     }
                                 }
                             }
+                        }
                         }
 
                         Spacer(modifier = Modifier.height(10.dp))
@@ -1241,6 +1478,7 @@ fun MedicineFormCard(
                                             focusManager.clearFocus()
                                             onSlotOverrideChanged(schedule.slot, isOverride)
                                         },
+                                        showPerSlotOverrideControls = !isPerSlotMode,
                                         onDoseAmountChanged = { amt -> onSlotDoseAmountChanged(schedule.slot, amt) },
                                         onDoseUnitChanged = { unit -> onSlotDoseUnitChanged(schedule.slot, unit) },
                                         onFoodRuleChanged = { rule -> onSlotFoodRuleChanged(schedule.slot, rule) },
@@ -2203,10 +2441,18 @@ fun MedicineFormCard(
         val parts = editingSchedule.time.split(":")
         val hour = parts.getOrNull(0)?.toIntOrNull() ?: 8
         val minute = parts.getOrNull(1)?.toIntOrNull() ?: 0
+        val slotWindow = if (editingSchedule.slot != DoseSlot.CUSTOM) {
+            slotWindowTimes(editingSchedule.slot)
+        } else {
+            null
+        }
         AccessibleTimeInputDialog(
             initialHour = hour,
             initialMinute = minute,
             is24Hour = is24Hour,
+            minTime = slotWindow?.first,
+            maxTime = slotWindow?.second,
+            slotLabel = if (slotWindow != null) stringResource(getDoseSlotResId(editingSchedule.slot)) else null,
             onConfirm = { h, m ->
                 val formatted = String.format(Locale.US, "%02d:%02d", h, m)
                 onSlotTimeChanged(editingSchedule.slot, formatted)
@@ -2382,6 +2628,7 @@ internal fun CustomIntervalDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        ApplyModalWindowBlurBehind()
         Card(
             modifier = Modifier
                 .fillMaxWidth()
