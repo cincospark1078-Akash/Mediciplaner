@@ -54,6 +54,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mediciplanner.app.MediciApplication
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.ui.components.mediciBackdrop
 import com.mediciplanner.app.data.local.relation.PrescriptionWithMedicines
 import com.mediciplanner.app.ui.components.BouncingExtendedFab
 import com.mediciplanner.app.ui.components.EmptyStateIllustrationStyle
@@ -127,7 +128,7 @@ fun PrescriptionListScreen(
         Scaffold(
             modifier = modifier
                 .fillMaxSize()
-                .background(backgroundGradient)
+                .mediciBackdrop()
                 .statusBarsPadding()
                 .testTag("prescription_list_screen"),
             containerColor = MediciTheme.colors.surface,
@@ -163,7 +164,7 @@ fun PrescriptionListScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(backgroundGradient)
+                    .mediciBackdrop()
                     .padding(innerPadding)
                     .padding(horizontal = MediciTheme.spacing.medium)
                     .pointerInput(Unit) {

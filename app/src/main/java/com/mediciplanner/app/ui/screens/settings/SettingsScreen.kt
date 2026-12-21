@@ -75,6 +75,7 @@ import com.mediciplanner.app.R
 import com.mediciplanner.app.core.data.preferences.ThemePreferences
 import com.mediciplanner.app.core.theme.AppThemeMode
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.ui.components.mediciBackdrop
 import com.mediciplanner.app.data.backup.BackupManager
 import com.mediciplanner.app.ui.components.BouncingButton
 import com.mediciplanner.app.ui.components.BouncingOutlinedButton
@@ -155,7 +156,7 @@ fun SettingsScreen(
     Scaffold(
         modifier = modifier
             .fillMaxSize()
-            .background(backgroundGradient)
+            .mediciBackdrop()
             .statusBarsPadding()
             .testTag("settings_screen"),
         containerColor = MediciTheme.colors.surface.copy(alpha = 0f),

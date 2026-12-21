@@ -58,6 +58,7 @@ import com.mediciplanner.app.MediciApplication
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.data.preferences.ThemePreferences
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.ui.components.mediciBackdrop
 import com.mediciplanner.app.ui.components.BouncingOutlinedButton
 import com.mediciplanner.app.ui.components.FrostedCard
 import kotlinx.coroutines.launch
@@ -92,7 +93,7 @@ fun NotificationSettingsScreen(
     Scaffold(
         modifier = modifier
             .fillMaxSize()
-            .background(backgroundGradient)
+            .mediciBackdrop()
             .statusBarsPadding()
             .testTag("notification_settings_screen"),
         containerColor = MediciTheme.colors.surface.copy(alpha = 0f),
