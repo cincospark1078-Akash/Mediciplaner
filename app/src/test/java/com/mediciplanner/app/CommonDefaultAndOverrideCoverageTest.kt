@@ -2,6 +2,8 @@ package com.mediciplanner.app
 
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -181,11 +183,14 @@ class CommonDefaultAndOverrideCoverageTest {
         composeTestRule.onNodeWithTag("medicine_form_0_duration_input").performScrollTo().performTextInput("5")
         composeTestRule.waitForIdle()
 
-        // Expand NIGHT, tap "আলাদা করুন", edit dose & food rule, verify MORNING remains inherited
+        // Expand NIGHT, tap "আলাদা করুন" -> strictly overrides ONLY NIGHT; MORNING & CUSTOM stay inherited and common_dose_section stays visible
         composeTestRule.onNodeWithTag("medicine_form_0_slot_header_night").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_slot_override_button_night").performScrollTo().performClick()
         composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("medicine_form_0_common_dose_section").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("medicine_form_0_per_slot_mode_bar").assertDoesNotExist()
 
         composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_night").performScrollTo().performTextClearance()
         composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_night").performTextInput("2")
@@ -196,20 +201,24 @@ class CommonDefaultAndOverrideCoverageTest {
 
         var med = viewModel.draftPrescription.value.medicines[0]
         assertTrue(med.schedules.first { it.slot == DoseSlot.NIGHT }.isCustomOverride)
+        assertFalse(med.schedules.first { it.slot == DoseSlot.MORNING }.isCustomOverride)
+        assertFalse(med.schedules.first { it.slot == DoseSlot.CUSTOM }.isCustomOverride)
         assertEquals("2", med.schedules.first { it.slot == DoseSlot.NIGHT }.doseAmount)
         assertEquals(FoodRule.BEFORE, med.schedules.first { it.slot == DoseSlot.NIGHT }.foodRule)
-        assertFalse(med.schedules.first { it.slot == DoseSlot.MORNING }.isCustomOverride)
         assertEquals("1", med.schedules.first { it.slot == DoseSlot.MORNING }.doseAmount)
         assertEquals(FoodRule.AFTER, med.schedules.first { it.slot == DoseSlot.MORNING }.foodRule)
 
-        // Tap "একই করুন" -> resets NIGHT back to common defaults
+        // Tap "একই করুন" inside NIGHT -> resets ONLY NIGHT back to common defaults without changing expansion or siblings
         composeTestRule.onNodeWithTag("medicine_form_0_slot_reset_common_button_night").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         med = viewModel.draftPrescription.value.medicines[0]
+        assertTrue(med.schedules.all { !it.isCustomOverride })
         val nightReset = med.schedules.first { it.slot == DoseSlot.NIGHT }
-        assertFalse(nightReset.isCustomOverride)
         assertEquals("1", nightReset.doseAmount)
         assertEquals(FoodRule.AFTER, nightReset.foodRule)
+        assertTrue(nightReset.isExpanded)
+        composeTestRule.onNodeWithTag("medicine_form_0_per_slot_mode_bar").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("medicine_form_0_common_dose_section").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_night").assertDoesNotExist()
         composeTestRule.onNodeWithTag("medicine_form_0_slot_override_button_night")
             .performScrollTo()
@@ -496,5 +505,291 @@ class CommonDefaultAndOverrideCoverageTest {
         viewModel.setSlotOverrideAt(0, DoseSlot.NIGHT, false)
         assertEquals(FoodRule.ANY, viewModel.draftPrescription.value.medicines[0].schedules.first { it.slot == DoseSlot.NIGHT }.foodRule)
         assertTrue(hasPrescriptionChanged(savedRelation, viewModel.draftPrescription.value))
+    }
+
+    @Test
+    fun segmentedModeSwitcher_togglesCommonAndPerSlotModesCleanly() {
+        val todayIso = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
+        viewModel.updateDate(todayIso)
+
+        composeTestRule.setContent {
+            MediciTheme {
+                AddPrescriptionListScreen(
+                    viewModel = viewModel,
+                    onDismiss = {}
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("create_manually_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("manual_details_continue_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("add_prescription_add_medicine_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_morning").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_night").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+
+        // Default Mode A: switcher visible, common option selected, separate option unselected & tappable
+        composeTestRule.onNodeWithTag("medicine_form_0_dose_mode_switcher")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithTag("medicine_form_0_slots_reset_common_all_button")
+            .assertIsDisplayed()
+            .assertIsSelected()
+        composeTestRule.onNodeWithTag("medicine_form_0_slots_override_all_button")
+            .assertIsDisplayed()
+            .assertIsNotSelected()
+        composeTestRule.onNodeWithTag("medicine_form_0_common_dose_section")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithTag("medicine_form_0_per_slot_mode_bar").assertDoesNotExist()
+
+        // Tap "আলাদা করুন" -> Mode B: common_dose_section hidden, separate option selected
+        composeTestRule.onNodeWithTag("medicine_form_0_slots_override_all_button")
+            .performScrollTo()
+            .performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("medicine_form_0_slots_override_all_button").assertIsSelected()
+        composeTestRule.onNodeWithTag("medicine_form_0_slots_reset_common_all_button").assertIsNotSelected()
+        composeTestRule.onNodeWithTag("medicine_form_0_common_dose_section").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("medicine_form_0_per_slot_mode_bar")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_morning")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_override_button_morning").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_reset_common_button_morning").assertDoesNotExist()
+
+        // Tap "সব স্লটে একই নিয়ম" -> back to Mode A: common_dose_section shown again
+        composeTestRule.onNodeWithTag("medicine_form_0_slots_reset_common_all_button")
+            .performScrollTo()
+            .performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("medicine_form_0_slots_reset_common_all_button").assertIsSelected()
+        composeTestRule.onNodeWithTag("medicine_form_0_slots_override_all_button").assertIsNotSelected()
+        composeTestRule.onNodeWithTag("medicine_form_0_per_slot_mode_bar").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("medicine_form_0_common_dose_section")
+            .performScrollTo()
+            .assertIsDisplayed()
+
+        // Override only NIGHT via per-slot control -> mixed state keeps common_dose_section visible
+        viewModel.setSlotOverrideAt(0, DoseSlot.NIGHT, true)
+        composeTestRule.waitForIdle()
+        assertFalse(viewModel.draftPrescription.value.medicines[0].schedules.first { it.slot == DoseSlot.MORNING }.isCustomOverride)
+        assertTrue(viewModel.draftPrescription.value.medicines[0].schedules.first { it.slot == DoseSlot.NIGHT }.isCustomOverride)
+        composeTestRule.onNodeWithTag("medicine_form_0_common_dose_section").performScrollTo().assertIsDisplayed()
+
+        // Bulk "সব স্লটে একই নিয়ম" button also resets the remaining overridden NIGHT slot in mixed state
+        composeTestRule.onNodeWithTag("medicine_form_0_slots_reset_common_all_button")
+            .performScrollTo()
+            .performClick()
+        composeTestRule.waitForIdle()
+        assertTrue(viewModel.draftPrescription.value.medicines[0].schedules.all { !it.isCustomOverride })
+    }
+
+    @Test
+    fun decoupledPerSlotMode_overridingSoleOrLastSlot_keepsCommonModeAndResetVisible() {
+        val todayIso = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
+        viewModel.updateDate(todayIso)
+
+        composeTestRule.setContent {
+            MediciTheme {
+                AddPrescriptionListScreen(
+                    viewModel = viewModel,
+                    onDismiss = {}
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("create_manually_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("manual_details_continue_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("add_prescription_add_medicine_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_morning").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+
+        // Expand sole MORNING slot and override it per-slot -> global mode switcher MUST remain common
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_header_morning").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_override_button_morning").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+
+        val med = viewModel.draftPrescription.value.medicines[0]
+        assertFalse(med.isPerSlotMode)
+        assertTrue(med.schedules.single().isCustomOverride)
+        composeTestRule.onNodeWithTag("medicine_form_0_slots_reset_common_all_button")
+            .performScrollTo()
+            .assertIsSelected()
+        composeTestRule.onNodeWithTag("medicine_form_0_common_dose_section")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithTag("medicine_form_0_per_slot_mode_bar").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_reset_common_button_morning")
+            .performScrollTo()
+            .assertIsDisplayed()
+
+        // Resetting sole slot via per-slot "একই করুন" brings it cleanly back to inherited
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_reset_common_button_morning").performClick()
+        composeTestRule.waitForIdle()
+        assertFalse(viewModel.draftPrescription.value.medicines[0].schedules.single().isCustomOverride)
+    }
+
+    @Test
+    fun savedStateHandleRestore_isPerSlotModeInferenceAndExplicitFalsePreserved() {
+        val legacyAllOverrideJson = """
+            {
+              "id": "p-legacy-mode",
+              "date": "2026-12-20",
+              "medicines": [
+                {
+                  "name": "Napa",
+                  "type": "TABLET",
+                  "commonDoseAmount": "1",
+                  "commonDoseUnit": "টি",
+                  "schedules": [
+                    { "slot": "MORNING", "time": "08:00", "doseAmount": "1", "doseUnit": "টি", "isExpanded": true, "foodRule": "AFTER", "isCustomOverride": true },
+                    { "slot": "NIGHT", "time": "22:00", "doseAmount": "2", "doseUnit": "টি", "isExpanded": false, "foodRule": "BEFORE", "isCustomOverride": true }
+                  ],
+                  "durationDays": "5",
+                  "intervalDays": 1,
+                  "isAsNeeded": false,
+                  "isOngoing": false
+                }
+              ]
+            }
+        """.trimIndent()
+        val legacyVm = PrescriptionCarouselViewModel(
+            prescriptionRepository,
+            reminderRepository,
+            savedStateHandle = SavedStateHandle(mapOf("draft_prescription_json" to legacyAllOverrideJson))
+        )
+        assertTrue(legacyVm.draftPrescription.value.medicines.single().isPerSlotMode)
+
+        val explicitCommonJson = legacyAllOverrideJson.replace(
+            """"isOngoing": false""",
+            """"isOngoing": false, "isPerSlotMode": false"""
+        )
+        val explicitVm = PrescriptionCarouselViewModel(
+            prescriptionRepository,
+            reminderRepository,
+            savedStateHandle = SavedStateHandle(mapOf("draft_prescription_json" to explicitCommonJson))
+        )
+        val restored = explicitVm.draftPrescription.value.medicines.single()
+        assertFalse(restored.isPerSlotMode)
+        assertTrue(restored.schedules.all { it.isCustomOverride })
+    }
+
+    @Test
+    fun updateScheduleTimeAt_clampsStandardSlotsAndLeavesCustomUnclamped() {
+        val idx = viewModel.addEmptyDraftMedicine()
+        viewModel.toggleSlotAt(idx, DoseSlot.MORNING)
+        viewModel.toggleSlotAt(idx, DoseSlot.NOON)
+        viewModel.toggleSlotAt(idx, DoseSlot.NIGHT)
+        viewModel.toggleSlotAt(idx, DoseSlot.CUSTOM)
+
+        viewModel.updateScheduleTimeAt(idx, DoseSlot.MORNING, "04:15")
+        viewModel.updateScheduleTimeAt(idx, DoseSlot.NOON, "16:45")
+        viewModel.updateScheduleTimeAt(idx, DoseSlot.NIGHT, "23:55")
+        viewModel.updateScheduleTimeAt(idx, DoseSlot.CUSTOM, "03:30")
+
+        val scheds = viewModel.draftPrescription.value.medicines[idx].schedules.associateBy { it.slot }
+        assertEquals("06:00", scheds[DoseSlot.MORNING]?.time)
+        assertEquals("15:00", scheds[DoseSlot.NOON]?.time)
+        assertEquals("23:00", scheds[DoseSlot.NIGHT]?.time)
+        assertEquals("03:30", scheds[DoseSlot.CUSTOM]?.time)
+    }
+
+    @Test
+    fun prnStaleFoodRule_doesNotTriggerFalseDirtyState_andDurationBoundaryMatchesReminders() = runTest {
+        val today = LocalDate.now()
+        val presDate = today.minusDays(3) // duration=3 -> active days: -3, -2, -1; NOT active on today!
+        val prnPres = com.mediciplanner.app.data.local.entity.PrescriptionEntity(
+            id = "p-prn-dirty",
+            parentId = "p-prn-dirty",
+            date = presDate.format(DateTimeFormatter.ISO_LOCAL_DATE),
+            createdAt = "${presDate}T08:00:00"
+        )
+        val prnMed = com.mediciplanner.app.data.local.entity.MedicineEntity(
+            id = "m-prn-dirty",
+            prescriptionId = prnPres.id,
+            name = "Alatrol",
+            type = MedicineType.TABLET,
+            foodRule = FoodRule.BEFORE,
+            durationDays = null,
+            createdAt = "${presDate}T08:00:00",
+            isAsNeeded = true
+        )
+        val fixedExpiredPresMed = com.mediciplanner.app.data.local.entity.MedicineEntity(
+            id = "m-dur-3",
+            prescriptionId = prnPres.id,
+            name = "Napa",
+            type = MedicineType.TABLET,
+            foodRule = FoodRule.AFTER,
+            durationDays = 3,
+            createdAt = "${presDate}T08:00:00",
+            stockCount = 10,
+            initialStock = 10,
+            isAsNeeded = false
+        )
+        val sched = com.mediciplanner.app.data.local.entity.DoseScheduleEntity(
+            id = "s-dur-3",
+            medicineId = fixedExpiredPresMed.id,
+            slot = DoseSlot.MORNING,
+            time = "08:00",
+            doseAmount = 1.0,
+            doseUnit = "টি",
+            foodRule = FoodRule.AFTER
+        )
+        prescriptionRepository.saveFullPrescription(
+            prnPres,
+            listOf(prnMed, fixedExpiredPresMed),
+            listOf(sched)
+        )
+
+        val savedRelation = database.prescriptionDao().getAllPrescriptionsWithMedicines().first().single()
+        viewModel.loadPrescriptionForEditing(savedRelation)
+        // Simulate stale foodRule on PRN draft medicine
+        val staleDraft = viewModel.draftPrescription.value.copy(
+            medicines = viewModel.draftPrescription.value.medicines.map { m ->
+                if (m.isAsNeeded) m.copy(foodRule = FoodRule.AFTER) else m
+            }
+        )
+        assertFalse(hasPrescriptionChanged(savedRelation, staleDraft))
+
+        // Remaining quantity: day 0 of 10-day course (1/day), after taking 1 today -> 9 remaining
+        val activeMed = fixedExpiredPresMed.copy(durationDays = 10)
+        val remaining = com.mediciplanner.app.ui.screens.prescription.computeRemainingMedicineQuantity(
+            medicine = activeMed,
+            schedules = listOf(sched),
+            prescriptionDate = today,
+            referenceDate = today,
+            alreadyTakenTodayQuantity = 1.0
+        )
+        assertEquals(9.0, remaining!!.first, 1e-6)
+        assertEquals("টি", remaining.second)
+
+        // Duration=3 starting 3 days ago -> day 3 (today) MUST be inactive on Home & Track
+        val homeVm = com.mediciplanner.app.ui.screens.home.HomeViewModel(
+            prescriptionRepository,
+            reminderRepository,
+            com.mediciplanner.app.data.preferences.ThemePreferences(context)
+        )
+        val homeState = homeVm.uiState.first { !it.isLoading && it.hasPrescriptions }
+        assertTrue(homeState.todayScheduleInfoList.isEmpty())
+        homeVm.viewModelScope.cancel()
+
+        val trackVm = com.mediciplanner.app.ui.screens.track.TrackViewModel(prescriptionRepository, reminderRepository)
+        val trackState = trackVm.uiState.first { !it.isLoading && it.selectedDate == today }
+        assertTrue(trackState.trackedDoses.isEmpty())
+        trackVm.viewModelScope.cancel()
     }
 }

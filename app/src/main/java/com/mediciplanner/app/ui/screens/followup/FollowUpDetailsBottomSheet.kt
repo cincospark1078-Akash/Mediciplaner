@@ -49,6 +49,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -74,6 +75,8 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.ui.components.ApplyModalWindowBlurBehind
+import com.mediciplanner.app.ui.components.modalBackdropScrimColor
 import com.mediciplanner.app.core.util.formatTime
 import com.mediciplanner.app.data.local.entity.FollowUpEntity
 import com.mediciplanner.app.data.local.entity.FollowUpType
@@ -117,9 +120,19 @@ fun FollowUpDetailsBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MediciTheme.colors.card,
+        scrimColor = modalBackdropScrimColor(
+            isDark = MediciTheme.colors.isDark,
+            useRealBlur = MediciTheme.capabilities.useRealBlur
+        ),
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+        dragHandle = {
+            BottomSheetDefaults.DragHandle(
+                color = MediciTheme.colors.textSecondary.copy(alpha = if (MediciTheme.colors.isDark) 0.48f else 0.32f)
+            )
+        },
         modifier = modifier.testTag("followup_details_bottom_sheet")
     ) {
+        ApplyModalWindowBlurBehind(dimAmount = 0f)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -550,6 +563,7 @@ fun FollowUpDetailsBottomSheet(
             containerColor = MediciTheme.colors.card,
             shape = RoundedCornerShape(20.dp),
             title = {
+                ApplyModalWindowBlurBehind()
                 Text(
                     text = stringResource(R.string.followup_delete_confirm_title),
                     style = MaterialTheme.typography.titleMedium,

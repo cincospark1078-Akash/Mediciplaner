@@ -294,12 +294,17 @@ private fun NotificationToggleCard(
                 }
             }
 
+            val isDark = MediciTheme.colors.isDark
             Switch(
                 checked = checked,
                 onCheckedChange = onCheckedChange,
                 colors = SwitchDefaults.colors(
-                    checkedThumbColor = MediciTheme.colors.onPrimary,
-                    checkedTrackColor = MediciTheme.colors.primary
+                    checkedThumbColor = if (isDark) MediciTheme.colors.surface else MediciTheme.colors.onPrimary,
+                    checkedTrackColor = MediciTheme.colors.primary,
+                    checkedBorderColor = MediciTheme.colors.primary,
+                    uncheckedThumbColor = if (isDark) MediciTheme.colors.textPrimary.copy(alpha = 0.85f) else MediciTheme.colors.textSecondary,
+                    uncheckedTrackColor = if (isDark) MediciTheme.colors.surface else MediciTheme.colors.primaryContainer.copy(alpha = 0.5f),
+                    uncheckedBorderColor = if (isDark) MediciTheme.colors.textSecondary.copy(alpha = 0.65f) else MediciTheme.colors.outline
                 ),
                 modifier = Modifier.testTag(testTag)
             )

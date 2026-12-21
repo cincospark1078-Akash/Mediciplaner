@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -131,7 +132,7 @@ fun PrescriptionListScreen(
                 .mediciBackdrop()
                 .statusBarsPadding()
                 .testTag("prescription_list_screen"),
-            containerColor = MediciTheme.colors.surface,
+            containerColor = MediciTheme.colors.surface.copy(alpha = 0f),
             floatingActionButton = {
                 // Extended FAB at the bottom right with text "নতুন প্রেসক্রিপশন"
                 // When tapped, resets DraftPrescription state in ViewModel to empty
@@ -143,7 +144,10 @@ fun PrescriptionListScreen(
                     containerColor = MediciTheme.colors.primary,
                     contentColor = MediciTheme.colors.onPrimary,
                     shape = CircleShape,
-                    modifier = Modifier.testTag("add_prescription_fab")
+                    modifier = Modifier
+                        .navigationBarsPadding()
+                        .padding(bottom = 88.dp)
+                        .testTag("add_prescription_fab")
                 ) {
                     Icon(
                         imageVector = Icons.Default.Add,
@@ -221,7 +225,7 @@ fun PrescriptionListScreen(
                             .weight(1f)
                             .testTag("prescriptions_list"),
                         verticalArrangement = Arrangement.spacedBy(MediciTheme.spacing.small),
-                        contentPadding = PaddingValues(bottom = 100.dp)
+                        contentPadding = PaddingValues(top = 4.dp, bottom = 128.dp)
                     ) {
                         items(prescriptionsWithMedicines, key = { it.prescription.id }) { item ->
                             PrescriptionCardItem(

@@ -24,13 +24,15 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.outlined.AccessTime
+import androidx.compose.material.icons.outlined.Medication
+import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -103,6 +105,7 @@ fun MedicineFormSlotItem(
     isExpanded: Boolean = schedule.isExpanded,
     onToggleExpanded: () -> Unit = {},
     onOverrideChanged: (Boolean) -> Unit = {},
+    showPerSlotOverrideControls: Boolean = true,
     jumpRequest: ValidationFieldJumpRequest? = null,
     onJumpRequestConsumed: (Long) -> Unit = {},
     modifier: Modifier = Modifier
@@ -123,7 +126,8 @@ fun MedicineFormSlotItem(
     val effectiveDoseUnit = resolveScheduleDoseUnit(schedule.doseUnit, medicineType)
     val isUnitEmpty = showError && effectiveDoseUnit.isBlank()
     val isFoodRuleMissing = showError && schedule.foodRule == null
-    val isIncomplete = isDraftScheduleIncomplete(schedule, medicineType)
+    val isIncomplete = schedule.isCustomOverride &&
+        isDraftScheduleIncomplete(schedule, medicineType)
     val displayDoseUnit = resolveDisplayDoseUnit(effectiveDoseUnit, medicineType)
     val fieldShape = RoundedCornerShape(16.dp)
 
@@ -309,36 +313,40 @@ fun MedicineFormSlotItem(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = stringResource(R.string.field_time_picker),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (isTimeMissing) MediciTheme.colors.warning else MediciTheme.colors.textSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Default.AccessTime,
-                                contentDescription = stringResource(R.string.field_time_picker),
-                                tint = if (isTimeMissing) MediciTheme.colors.warning else MediciTheme.colors.primary,
+                                imageVector = Icons.Outlined.AccessTime,
+                                contentDescription = null,
+                                tint = if (isTimeMissing) {
+                                    MediciTheme.colors.warning
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
-                                text = formattedTime.ifBlank { stringResource(R.string.field_select_time) },
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (formattedTime.isBlank()) {
-                                    if (isTimeMissing) MediciTheme.colors.warning else MediciTheme.colors.textSecondary
-                                } else {
-                                    MediciTheme.colors.textPrimary
-                                },
+                                text = stringResource(R.string.field_time_picker),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (isTimeMissing) MediciTheme.colors.warning else MediciTheme.colors.textSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
+                        Text(
+                            text = formattedTime.ifBlank { stringResource(R.string.field_select_time) },
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (formattedTime.isBlank()) {
+                                if (isTimeMissing) MediciTheme.colors.warning else MediciTheme.colors.textSecondary
+                            } else {
+                                MediciTheme.colors.textPrimary
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
 
                     if (isTimeMissing) {
@@ -357,40 +365,42 @@ fun MedicineFormSlotItem(
                     }
 
                     if (!schedule.isCustomOverride) {
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End
-                        ) {
-                            OutlinedButton(
-                                onClick = {
-                                    focusManager.clearFocus()
-                                    onOverrideChanged(true)
-                                },
-                                shape = RoundedCornerShape(14.dp),
-                                border = BorderStroke(
-                                    width = 1.dp,
-                                    color = MediciTheme.colors.primary.copy(alpha = 0.45f)
-                                ),
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("medicine_form_${medicineIndex}_slot_override_button_$slotTag")
+                        if (showPerSlotOverrideControls) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.Tune,
-                                    contentDescription = null,
-                                    tint = MediciTheme.colors.primary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.size(6.dp))
-                                Text(
-                                    text = stringResource(R.string.slot_override_button),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MediciTheme.colors.primary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                OutlinedButton(
+                                    onClick = {
+                                        focusManager.clearFocus()
+                                        onOverrideChanged(true)
+                                    },
+                                    shape = RoundedCornerShape(14.dp),
+                                    border = BorderStroke(
+                                        width = 1.dp,
+                                        color = MediciTheme.colors.primary.copy(alpha = 0.45f)
+                                    ),
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("medicine_form_${medicineIndex}_slot_override_button_$slotTag")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Tune,
+                                        contentDescription = null,
+                                        tint = MediciTheme.colors.primary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.size(6.dp))
+                                    Text(
+                                        text = stringResource(R.string.slot_override_button),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MediciTheme.colors.primary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
                     } else {
@@ -424,6 +434,18 @@ fun MedicineFormSlotItem(
                                 text = stringResource(getDoseAmountPlaceholderResId(medicineType)),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Outlined.Medication,
+                                contentDescription = null,
+                                tint = if (hasAmountError) {
+                                    MediciTheme.colors.warning
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier.size(18.dp)
                             )
                         },
                         trailingIcon = if (displayDoseUnit.isNotBlank()) {
@@ -483,8 +505,8 @@ fun MedicineFormSlotItem(
                                                         )
                                                     },
                                                     onClick = {
-                                                        onDoseUnitChanged(unit)
                                                         unitMenuExpanded = false
+                                                        onDoseUnitChanged(unit)
                                                     },
                                                     modifier = Modifier.testTag(
                                                         "medicine_form_${medicineIndex}_dose_unit_option_${slotTag}_${unit.lowercase()}"
@@ -644,6 +666,18 @@ fun MedicineFormSlotItem(
                                     overflow = TextOverflow.Ellipsis
                                 )
                             },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.Restaurant,
+                                    contentDescription = null,
+                                    tint = if (isFoodRuleMissing) {
+                                        MediciTheme.colors.warning
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
                             trailingIcon = {
                                 ExposedDropdownMenuDefaults.TrailingIcon(expanded = foodRuleDropdownExpanded)
                             },
@@ -709,8 +743,8 @@ fun MedicineFormSlotItem(
                                         null
                                     },
                                     onClick = {
-                                        onFoodRuleChanged(rule)
                                         foodRuleDropdownExpanded = false
+                                        onFoodRuleChanged(rule)
                                     },
                                     contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
                                     modifier = Modifier
@@ -754,28 +788,30 @@ fun MedicineFormSlotItem(
                     }
                     }
 
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End
-                    ) {
-                        TextButton(
-                            onClick = {
-                                focusManager.clearFocus()
-                                onOverrideChanged(false)
-                            },
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .testTag("medicine_form_${medicineIndex}_slot_reset_common_button_$slotTag")
+                    if (showPerSlotOverrideControls) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End
                         ) {
-                            Text(
-                                text = stringResource(R.string.slot_reset_common_button),
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MediciTheme.colors.primary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            TextButton(
+                                onClick = {
+                                    focusManager.clearFocus()
+                                    onOverrideChanged(false)
+                                },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("medicine_form_${medicineIndex}_slot_reset_common_button_$slotTag")
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.slot_reset_common_button),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MediciTheme.colors.primary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                     }

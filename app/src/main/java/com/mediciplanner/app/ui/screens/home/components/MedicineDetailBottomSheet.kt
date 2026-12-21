@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Medication
 import androidx.compose.material.icons.filled.Note
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -61,6 +62,8 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.ui.components.ApplyModalWindowBlurBehind
+import com.mediciplanner.app.ui.components.modalBackdropScrimColor
 import com.mediciplanner.app.core.util.DoseAmountHelper
 import com.mediciplanner.app.core.util.OngoingStockCalculator
 import com.mediciplanner.app.core.util.SlotActivationHelper
@@ -180,9 +183,19 @@ fun MedicineDetailBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MediciTheme.colors.card,
+        scrimColor = modalBackdropScrimColor(
+            isDark = MediciTheme.colors.isDark,
+            useRealBlur = MediciTheme.capabilities.useRealBlur
+        ),
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        dragHandle = {
+            BottomSheetDefaults.DragHandle(
+                color = MediciTheme.colors.textSecondary.copy(alpha = if (MediciTheme.colors.isDark) 0.48f else 0.32f)
+            )
+        },
         modifier = modifier.testTag("medicine_detail_sheet")
     ) {
+        ApplyModalWindowBlurBehind(dimAmount = 0f)
         val activePage = pages.getOrNull(pagerState.currentPage) ?: pages.first()
         val activeSlot = activePage.slot
         val showTopSlotHeader = activeSlot != null || pages.size > 1
@@ -241,27 +254,29 @@ fun MedicineDetailBottomSheet(
                         }
                     }
 
-                    // Dot Indicator below slot name showing total count & current position
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState())
-                            .testTag("detail_pager_dot_indicator"),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        repeat(pages.size) { idx ->
-                            val isSelected = idx == pagerState.currentPage
-                            Box(
-                                modifier = Modifier
-                                    .height(8.dp)
-                                    .width(if (isSelected) 18.dp else 8.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (isSelected) MediciTheme.colors.primary
-                                        else MediciTheme.colors.outline
-                                    )
-                            )
+                    // Dot Indicator below slot name showing total count & current position when swipeable
+                    if (pages.size > 1) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .testTag("detail_pager_dot_indicator"),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            repeat(pages.size) { idx ->
+                                val isSelected = idx == pagerState.currentPage
+                                Box(
+                                    modifier = Modifier
+                                        .height(8.dp)
+                                        .width(if (isSelected) 18.dp else 8.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (isSelected) MediciTheme.colors.primary
+                                            else MediciTheme.colors.outline
+                                        )
+                                )
+                            }
                         }
                     }
 

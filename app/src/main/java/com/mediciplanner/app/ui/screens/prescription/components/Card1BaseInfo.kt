@@ -44,6 +44,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -72,6 +73,8 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.ui.components.ApplyModalWindowBlurBehind
+import com.mediciplanner.app.ui.components.modalBackdropScrimColor
 import com.mediciplanner.app.core.util.ParsedMedicine
 import com.mediciplanner.app.ui.screens.prescription.DraftPrescription
 import java.io.File
@@ -227,8 +230,18 @@ fun Card1BaseInfo(
             sheetState = sheetState,
             shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
             containerColor = MediciTheme.colors.card,
+            scrimColor = modalBackdropScrimColor(
+                isDark = MediciTheme.colors.isDark,
+                useRealBlur = MediciTheme.capabilities.useRealBlur
+            ),
+            dragHandle = {
+                BottomSheetDefaults.DragHandle(
+                    color = MediciTheme.colors.textSecondary.copy(alpha = if (MediciTheme.colors.isDark) 0.48f else 0.32f)
+                )
+            },
             modifier = Modifier.testTag("add_prescription_options_sheet")
         ) {
+            ApplyModalWindowBlurBehind(dimAmount = 0f)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()

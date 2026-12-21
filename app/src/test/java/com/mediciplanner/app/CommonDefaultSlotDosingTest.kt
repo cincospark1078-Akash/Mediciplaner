@@ -123,39 +123,58 @@ class CommonDefaultSlotDosingTest {
         assertEquals(FoodRule.AFTER, med.commonFoodRule)
         assertTrue(med.schedules.all { !it.isCustomOverride && it.doseAmount == "1" && it.doseUnit == "টি" && it.foodRule == FoodRule.AFTER })
 
-        // Enable override on NIGHT: should expand NIGHT, collapse MORNING, and keep copied values
+        // Per-slot override ("আলাদা করুন" inside NIGHT): ONLY NIGHT becomes overridden; MORNING stays inherited
         viewModel.setSlotOverrideAt(idx, DoseSlot.NIGHT, true)
         med = viewModel.draftPrescription.value.medicines[idx]
         val nightAfterOverride = med.schedules.first { it.slot == DoseSlot.NIGHT }
         val morningAfterOverride = med.schedules.first { it.slot == DoseSlot.MORNING }
         assertTrue(nightAfterOverride.isCustomOverride)
-        assertTrue(nightAfterOverride.isExpanded)
-        assertFalse(morningAfterOverride.isExpanded)
+        assertFalse(morningAfterOverride.isCustomOverride)
         assertEquals("1", nightAfterOverride.doseAmount)
         assertEquals(FoodRule.AFTER, nightAfterOverride.foodRule)
 
-        // Edit NIGHT override and then change common values
+        // Adding another slot while at least one slot is inherited keeps new slot inherited
+        viewModel.toggleSlotAt(idx, DoseSlot.NOON)
+        med = viewModel.draftPrescription.value.medicines[idx]
+        assertFalse(med.schedules.first { it.slot == DoseSlot.NOON }.isCustomOverride)
+        assertTrue(med.schedules.first { it.slot == DoseSlot.NIGHT }.isCustomOverride)
+
+        // Edit NIGHT override and NOON override independently; common update affects only inherited MORNING
         viewModel.updateScheduleDoseAmountAt(idx, DoseSlot.NIGHT, "2")
         viewModel.updateSlotFoodRuleAt(idx, DoseSlot.NIGHT, FoodRule.BEFORE)
+        viewModel.setSlotOverrideAt(idx, DoseSlot.NOON, true)
+        viewModel.updateScheduleDoseAmountAt(idx, DoseSlot.NOON, "3")
         viewModel.updateCommonDoseAmountAt(idx, "0.5")
         viewModel.updateCommonFoodRuleAt(idx, FoodRule.WITH)
 
         med = viewModel.draftPrescription.value.medicines[idx]
-        val morningAfterCommonUpdate = med.schedules.first { it.slot == DoseSlot.MORNING }
-        val nightAfterCommonUpdate = med.schedules.first { it.slot == DoseSlot.NIGHT }
-        assertEquals("0.5", morningAfterCommonUpdate.doseAmount)
-        assertEquals(FoodRule.WITH, morningAfterCommonUpdate.foodRule)
-        assertEquals("2", nightAfterCommonUpdate.doseAmount)
-        assertEquals(FoodRule.BEFORE, nightAfterCommonUpdate.foodRule)
+        assertEquals("0.5", med.schedules.first { it.slot == DoseSlot.MORNING }.doseAmount)
+        assertEquals(FoodRule.WITH, med.schedules.first { it.slot == DoseSlot.MORNING }.foodRule)
+        assertEquals("2", med.schedules.first { it.slot == DoseSlot.NIGHT }.doseAmount)
+        assertEquals(FoodRule.BEFORE, med.schedules.first { it.slot == DoseSlot.NIGHT }.foodRule)
+        assertEquals("3", med.schedules.first { it.slot == DoseSlot.NOON }.doseAmount)
 
-        // Reset NIGHT back to common: copies common values back
+        // Resetting ONLY NIGHT ("একই করুন") restores NIGHT to common defaults while leaving NOON overridden
         viewModel.setSlotOverrideAt(idx, DoseSlot.NIGHT, false)
         med = viewModel.draftPrescription.value.medicines[idx]
-        val nightAfterReset = med.schedules.first { it.slot == DoseSlot.NIGHT }
-        assertFalse(nightAfterReset.isCustomOverride)
-        assertEquals("0.5", nightAfterReset.doseAmount)
-        assertEquals("টি", nightAfterReset.doseUnit)
-        assertEquals(FoodRule.WITH, nightAfterReset.foodRule)
+        val nightReset = med.schedules.first { it.slot == DoseSlot.NIGHT }
+        val noonStillOverridden = med.schedules.first { it.slot == DoseSlot.NOON }
+        assertFalse(nightReset.isCustomOverride)
+        assertEquals("0.5", nightReset.doseAmount)
+        assertEquals(FoodRule.WITH, nightReset.foodRule)
+        assertTrue(noonStillOverridden.isCustomOverride)
+        assertEquals("3", noonStillOverridden.doseAmount)
+
+        // Bulk top mode switcher: setAllSlotsOverrideAt(true) switches all slots to Mode B; toggleSlotAt preserves Mode B
+        viewModel.setAllSlotsOverrideAt(idx, true)
+        med = viewModel.draftPrescription.value.medicines[idx]
+        assertTrue(med.schedules.all { it.isCustomOverride })
+
+        // Bulk top mode switcher: setAllSlotsOverrideAt(false) resets all slots to common values and collapses non-CUSTOM
+        viewModel.setAllSlotsOverrideAt(idx, false)
+        med = viewModel.draftPrescription.value.medicines[idx]
+        assertTrue(med.schedules.all { !it.isCustomOverride && !it.isExpanded })
+        assertTrue(med.schedules.all { it.doseAmount == "0.5" && it.doseUnit == "টি" && it.foodRule == FoodRule.WITH })
     }
 
     @Test

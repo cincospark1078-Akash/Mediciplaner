@@ -60,7 +60,8 @@ data class MedicineScheduleInfo(
         customStartTime = SlotActivationHelper.parseScheduledTime(schedule.time)
     ),
     val patientId: Long? = null,
-    val allSchedules: List<DoseScheduleEntity> = listOf(schedule)
+    val allSchedules: List<DoseScheduleEntity> = listOf(schedule),
+    val remainingNeededQuantity: Double? = null
 )
 
 enum class HomeEmptyState {
@@ -269,6 +270,7 @@ class HomeViewModel(
 
         // Filter active prescriptions & medicines strictly for TODAY using java.time.LocalDate
         val activeMedicinesWithSchedules = mutableListOf<Triple<MedicineEntity, List<DoseScheduleEntity>, Long?>>()
+        val prescriptionDateByMedicineId = mutableMapOf<String, LocalDate>()
         val asNeededMedicinesList = mutableListOf<MedicineEntity>()
         val seenAsNeededMedicineIds = mutableSetOf<String>()
 
@@ -300,7 +302,7 @@ class HomeViewModel(
                 val isActiveToday = if (duration == null || duration <= 0) {
                     !today.isBefore(prescriptionDate) && isIntervalDay
                 } else {
-                    val endDate = prescriptionDate.plusDays(duration.toLong())
+                    val endDate = prescriptionDate.plusDays((duration - 1).toLong())
                     !today.isBefore(prescriptionDate) && !today.isAfter(endDate) && isIntervalDay
                 }
 
@@ -308,6 +310,7 @@ class HomeViewModel(
                     val schedules = medWithScheds.doseSchedules.map { it.doseSchedule }
                     if (schedules.isNotEmpty()) {
                         activeMedicinesWithSchedules.add(Triple(med, schedules, presPatientId))
+                        prescriptionDateByMedicineId[med.id] = prescriptionDate
                     }
                 }
             }
@@ -349,6 +352,25 @@ class HomeViewModel(
                 )
             }
 
+            val medAllSchedules = schedulesByMedicineId[med.id] ?: listOf(schedule)
+            val medPresDate = prescriptionDateByMedicineId[med.id]
+            val alreadyTakenTodayQty = medAllSchedules.sumOf { sched ->
+                if (todayRemindersByScheduleId[sched.id]?.status == ReminderStatus.TAKEN) {
+                    UnitHelper.toStockQuantity(sched.doseAmount, sched.doseUnit)
+                } else {
+                    0.0
+                }
+            }
+            val remainingQty = medPresDate?.let { pDate ->
+                com.mediciplanner.app.ui.screens.prescription.computeRemainingMedicineQuantity(
+                    medicine = med,
+                    schedules = medAllSchedules,
+                    prescriptionDate = pDate,
+                    referenceDate = today,
+                    alreadyTakenTodayQuantity = alreadyTakenTodayQty
+                )?.first
+            }
+
             scheduleInfoList.add(
                 MedicineScheduleInfo(
                     medicine = med,
@@ -360,7 +382,8 @@ class HomeViewModel(
                         customStartTime = SlotActivationHelper.parseScheduledTime(schedule.time)
                     ),
                     patientId = presPatientId,
-                    allSchedules = schedulesByMedicineId[med.id] ?: listOf(schedule)
+                    allSchedules = medAllSchedules,
+                    remainingNeededQuantity = remainingQty
                 )
             )
         }
@@ -418,6 +441,7 @@ class HomeViewModel(
 
                             for (m in pwm.medicines) {
                                 val med = m.medicine
+                                if (med.isAsNeeded) continue
                                 val dur = med.durationDays
                                 val db = java.time.temporal.ChronoUnit.DAYS.between(pDate, candidate)
                                 val intv = maxOf(1, med.intervalDays)
@@ -425,7 +449,7 @@ class HomeViewModel(
                                 val isAct = if (dur == null || dur <= 0) {
                                     !candidate.isBefore(pDate) && isIntv
                                 } else {
-                                    val endD = pDate.plusDays(dur.toLong())
+                                    val endD = pDate.plusDays((dur - 1).toLong())
                                     !candidate.isBefore(pDate) && !candidate.isAfter(endD) && isIntv
                                 }
                                 if (isAct && m.doseSchedules.isNotEmpty()) {

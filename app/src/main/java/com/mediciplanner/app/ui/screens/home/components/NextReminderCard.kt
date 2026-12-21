@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -66,6 +68,7 @@ fun NextReminderCard(
     medicine: MedicineEntity?,
     schedule: DoseScheduleEntity?,
     hasMedicinesToday: Boolean = true,
+    missedCount: Int = 0,
     onMarkAsTaken: (String) -> Unit,
     onNavigateToTrack: () -> Unit = {},
     is24Hour: Boolean = false,
@@ -85,20 +88,34 @@ fun NextReminderCard(
         // === 2. EMPTY STATE (When All Doses are Taken) ===
         // Design: A Mint Green (MediciTheme.colors.success with 0.15f alpha) background card
         // Content: CheckCircle icon (Mint Green) + "আজকের সব ডোজ সম্পন্ন!" + "আপনি সময়মতো সব ওষুধ খেয়েছেন।"
+        val hasMissed = missedCount > 0
+        val cardAccent = if (hasMissed) MediciTheme.colors.warning else MediciTheme.colors.success
+        val cardTitle = if (hasMissed) {
+            stringResource(R.string.track_missed_doses_summary, toBengaliDigits(missedCount.toString()))
+        } else {
+            stringResource(R.string.empty_state_c_title)
+        }
+        val cardDesc = if (hasMissed) {
+            stringResource(R.string.missed_sheet_subtitle)
+        } else {
+            stringResource(R.string.empty_state_c_desc)
+        }
         AnimatedVisibility(
             visible = true,
             enter = fadeIn(tween(400)) + slideInVertically(tween(400)) { it / 3 },
             exit = fadeOut(tween(300))
         ) {
+            val isDark = MediciTheme.colors.isDark
             Card(
                 modifier = modifier
                     .fillMaxWidth()
                     .testTag("next_reminder_empty_card"),
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = MediciTheme.colors.success.copy(alpha = 0.15f)
+                    containerColor = cardAccent.copy(alpha = if (isDark) 0.14f else 0.10f)
                 ),
-                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+                border = BorderStroke(1.dp, cardAccent.copy(alpha = if (isDark) 0.30f else 0.24f)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
                 Column(
                     modifier = Modifier
@@ -109,22 +126,22 @@ fun NextReminderCard(
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(48.dp)
+                                .size(44.dp)
                                 .background(
-                                    color = MediciTheme.colors.success.copy(alpha = 0.2f),
+                                    color = cardAccent.copy(alpha = if (isDark) 0.18f else 0.14f),
                                     shape = CircleShape
                                 ),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Default.CheckCircle,
+                                imageVector = if (hasMissed) Icons.Default.WarningAmber else Icons.Default.CheckCircle,
                                 contentDescription = null,
-                                tint = MediciTheme.colors.success,
-                                modifier = Modifier.size(28.dp)
+                                tint = cardAccent,
+                                modifier = Modifier.size(26.dp)
                             )
                         }
                         Column(
@@ -132,7 +149,7 @@ fun NextReminderCard(
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
-                                text = stringResource(R.string.empty_state_c_title),
+                                text = cardTitle,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MediciTheme.colors.textPrimary,
@@ -140,7 +157,7 @@ fun NextReminderCard(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = stringResource(R.string.empty_state_c_desc),
+                                text = cardDesc,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MediciTheme.colors.textSecondary,
                                 maxLines = 2,
@@ -153,9 +170,10 @@ fun NextReminderCard(
                         onClick = onNavigateToTrack,
                         shape = RoundedCornerShape(50),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MediciTheme.colors.success.copy(alpha = 0.25f),
+                            containerColor = cardAccent.copy(alpha = if (isDark) 0.24f else 0.18f),
                             contentColor = MediciTheme.colors.textPrimary
                         ),
+                        shadowElevation = 0.dp,
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 48.dp)

@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.ui.components.ApplyModalWindowBlurBehind
 import com.mediciplanner.app.core.util.DoseAmountHelper
 import com.mediciplanner.app.core.util.OngoingStockCalculator
 import com.mediciplanner.app.ui.components.BouncingButton
@@ -990,6 +991,7 @@ fun Card4DurationNotes(
         AlertDialog(
             onDismissRequest = { showCustomIntervalDialog = false },
             title = {
+                ApplyModalWindowBlurBehind()
                 Text(
                     text = stringResource(R.string.interval_custom_dialog_title),
                     style = MaterialTheme.typography.titleMedium,

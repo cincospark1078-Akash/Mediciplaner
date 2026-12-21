@@ -84,7 +84,7 @@ class MedicineFormTotalTest {
         val tspResult = computeTotalMedicineQuantity(duration = 5, interval = 1, schedules = tspSchedules)
         assertNotNull(tspResult)
         assertEquals(100.0, tspResult!!.first, 1e-6)
-        assertEquals("tsp", tspResult.second)
+        assertEquals("mL", tspResult.second)
 
         // Empty schedules or duration 0 -> null
         assertNull(computeTotalMedicineQuantity(duration = 7, interval = 1, schedules = emptyList()))

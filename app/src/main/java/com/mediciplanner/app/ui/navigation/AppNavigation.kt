@@ -89,7 +89,9 @@ fun AppNavigation(
         NavHost(
             navController = navController,
             startDestination = startDestination,
-            modifier = Modifier.padding(innerPadding),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
             enterTransition = {
                 androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(300)) +
                         androidx.compose.animation.slideInHorizontally(

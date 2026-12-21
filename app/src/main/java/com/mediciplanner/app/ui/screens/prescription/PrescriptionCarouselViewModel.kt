@@ -18,7 +18,9 @@ import com.mediciplanner.app.core.util.OcrHelper
 import com.mediciplanner.app.core.util.OcrParser
 import com.mediciplanner.app.core.util.OngoingStockCalculator
 import com.mediciplanner.app.core.util.ParsedMedicine
+import com.mediciplanner.app.core.util.SlotActivationHelper
 import com.mediciplanner.app.core.util.UnitHelper
+import com.mediciplanner.app.core.util.slotWindowTimes
 import com.mediciplanner.app.data.local.entity.DoseScheduleEntity
 import com.mediciplanner.app.data.local.entity.DoseSlot
 import com.mediciplanner.app.data.local.entity.FoodRule
@@ -100,6 +102,7 @@ data class DraftMedicine(
     val stockCount: Int = 0,
     val isAsNeeded: Boolean = false,
     val isOngoing: Boolean = false,
+    val isPerSlotMode: Boolean = false,
     val draftId: String = UUID.randomUUID().toString()
 )
 
@@ -494,11 +497,45 @@ private fun computeTotalMedicineQuantityFromPairs(
         }
         else -> amountsWithUnits.sumOf { (amt, _) -> amt }
     }
+    val resolvedUnit = if (primaryUnit == "tsp") "mL" else primaryUnit
 
     val totalQuantity = activeDays * perDayTotal
     if (totalQuantity <= 0.0) return null
 
-    return totalQuantity to primaryUnit
+    return totalQuantity to resolvedUnit
+}
+
+fun computeRemainingMedicineQuantity(
+    medicine: MedicineEntity,
+    schedules: List<DoseScheduleEntity>,
+    prescriptionDate: LocalDate,
+    referenceDate: LocalDate = LocalDate.now(),
+    alreadyTakenTodayQuantity: Double = 0.0
+): Pair<Double, String>? {
+    if (medicine.isAsNeeded) return null
+    val duration = medicine.durationDays ?: return null
+    if (duration <= 0 || schedules.isEmpty()) return null
+    val safeInterval = maxOf(1, medicine.intervalDays)
+    val endDate = prescriptionDate.plusDays((duration - 1).toLong())
+    val startDate = if (referenceDate.isAfter(prescriptionDate)) referenceDate else prescriptionDate
+    if (startDate.isAfter(endDate)) return null
+
+    val remainingActiveDays = generateSequence(startDate) { it.plusDays(1) }
+        .takeWhile { !it.isAfter(endDate) }
+        .count { date ->
+            val offset = java.time.temporal.ChronoUnit.DAYS.between(prescriptionDate, date)
+            offset >= 0 && offset % safeInterval == 0L
+        }
+    if (remainingActiveDays <= 0) return null
+
+    val totalRemaining = computeTotalMedicineQuantityFromPairs(
+        duration = remainingActiveDays,
+        interval = 1,
+        amountsWithUnits = schedules.map { it.doseAmount to it.doseUnit }
+    ) ?: return null
+
+    val netRemaining = (totalRemaining.first - alreadyTakenTodayQuantity).coerceAtLeast(0.0)
+    return netRemaining to totalRemaining.second
 }
 
 fun computeTotalMedicineSummary(
@@ -611,10 +648,10 @@ fun hasPrescriptionChanged(
         val draftStrengthUnit = draftMed.strengthUnit.trim()
         if (origStrengthUnit != draftStrengthUnit) return true
 
-        // Food Rule: when schedules exist on non-as-needed medicines, per-schedule comparison
-        // below is the source of truth (MedicineEntity.foodRule is derived from schedules on save),
-        // preventing false-positive/false-negative dirty state on all-overridden or legacy edits.
-        if (draftMed.isAsNeeded || draftMed.schedules.isEmpty()) {
+        // Food Rule: ignore stale foodRule on PRN medicines; otherwise compare medicine-level
+        // foodRule (updateCommonFoodRuleAt only updates draftMed.foodRule when at least one slot
+        // inherits common defaults, so all-overridden commonFoodRule edits stay clean).
+        if (!draftMed.isAsNeeded) {
             if (origMed.foodRule != draftMed.foodRule) return true
         }
 
@@ -944,6 +981,12 @@ class PrescriptionCarouselViewModel(
             )
         }
 
+        val inferredIsPerSlotMode = if (rawJson != null && rawJson.isMissingOrNull("isPerSlotMode")) {
+            normalizedSchedules.isNotEmpty() && normalizedSchedules.all { it.isCustomOverride }
+        } else {
+            med.isPerSlotMode
+        }
+
         val normalized = med.copy(
             name = (med.name as String?).orEmpty(),
             strength = (med.strength as String?).orEmpty(),
@@ -954,6 +997,7 @@ class PrescriptionCarouselViewModel(
             foodRule = (med.foodRule as FoodRule?) ?: FoodRule.AFTER,
             durationDays = (med.durationDays as String?).orEmpty(),
             note = (med.note as String?).orEmpty(),
+            isPerSlotMode = inferredIsPerSlotMode,
             draftId = (med.draftId as String?)?.takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString()
         )
 
@@ -962,7 +1006,9 @@ class PrescriptionCarouselViewModel(
                 schedules = emptyList(),
                 commonDoseAmount = "",
                 commonDoseUnit = "",
-                commonFoodRule = null
+                commonFoodRule = null,
+                foodRule = FoodRule.AFTER,
+                isPerSlotMode = false
             )
         }
 
@@ -1911,9 +1957,10 @@ class PrescriptionCarouselViewModel(
     fun toggleSlotAt(index: Int, slot: DoseSlot) {
         updateMedicineAt(index) { current ->
             val existing = current.schedules.find { it.slot == slot }
+            val isPerSlotMode = current.isPerSlotMode
             val updatedSchedules = if (existing != null) {
                 val remaining = current.schedules.filterNot { it.slot == slot }
-                if (remaining.isNotEmpty() && remaining.none { it.isExpanded }) {
+                if (isPerSlotMode && remaining.isNotEmpty() && remaining.none { it.isExpanded }) {
                     remaining.mapIndexed { idx, sched ->
                         if (idx == 0) sched.copy(isExpanded = true) else sched
                     }
@@ -1928,14 +1975,24 @@ class PrescriptionCarouselViewModel(
                     DoseSlot.CUSTOM -> ""
                 }
                 val defaultDoseUnit = UnitHelper.getDoseUnitsForType(current.type).firstOrNull() ?: ""
-                current.schedules.map { it.copy(isExpanded = false) } + DraftSchedule(
+                val shouldExpand = isPerSlotMode || slot == DoseSlot.CUSTOM
+                val existingUpdated = if (shouldExpand) {
+                    current.schedules.map { it.copy(isExpanded = false) }
+                } else {
+                    current.schedules
+                }
+                existingUpdated + DraftSchedule(
                     slot = slot,
                     time = defaultTime,
                     doseUnit = defaultDoseUnit,
-                    isExpanded = true
+                    isExpanded = shouldExpand,
+                    isCustomOverride = isPerSlotMode
                 )
             }
-            current.copy(schedules = updatedSchedules)
+            current.copy(
+                schedules = updatedSchedules,
+                isPerSlotMode = if (updatedSchedules.isEmpty()) false else current.isPerSlotMode
+            )
         }
     }
 
@@ -1975,13 +2032,26 @@ class PrescriptionCarouselViewModel(
     }
 
     fun updateScheduleTimeAt(index: Int, slot: DoseSlot, newTime: String) {
+        val clampedTime = clampTimeForSlot(slot, newTime)
         updateMedicineAt(index) { current ->
             current.copy(
                 schedules = current.schedules.map {
-                    if (it.slot == slot) it.copy(time = newTime) else it
+                    if (it.slot == slot) it.copy(time = clampedTime) else it
                 }
             )
         }
+    }
+
+    private fun clampTimeForSlot(slot: DoseSlot, rawTime: String): String {
+        if (slot == DoseSlot.CUSTOM || rawTime.isBlank()) return rawTime
+        val parsed = SlotActivationHelper.parseScheduledTime(rawTime) ?: return rawTime
+        val (minTime, maxTime) = slotWindowTimes(slot) ?: return rawTime
+        val clamped = when {
+            parsed.isBefore(minTime) -> minTime
+            parsed.isAfter(maxTime) -> maxTime
+            else -> parsed
+        }
+        return String.format(Locale.US, "%02d:%02d", clamped.hour, clamped.minute)
     }
 
     fun updateCommonDoseAmountAt(index: Int, amount: String) {
@@ -2013,15 +2083,19 @@ class PrescriptionCarouselViewModel(
             if (current.schedules.none { it.slot == slot }) {
                 current
             } else {
+                val resolvedCommonUnit = resolveScheduleDoseUnit(current.commonDoseUnit, current.type)
                 val updatedSchedules = current.schedules.map { sched ->
-                    when {
-                        sched.slot == slot && isOverride -> sched.copy(
-                            isCustomOverride = true,
-                            isExpanded = true
+                    if (sched.slot != slot) {
+                        sched
+                    } else if (isOverride) {
+                        sched.copy(isCustomOverride = true)
+                    } else {
+                        sched.copy(
+                            isCustomOverride = false,
+                            doseAmount = current.commonDoseAmount,
+                            doseUnit = resolvedCommonUnit,
+                            foodRule = current.commonFoodRule
                         )
-                        sched.slot == slot -> sched.copy(isCustomOverride = false)
-                        isOverride -> sched.copy(isExpanded = false)
-                        else -> sched
                     }
                 }
                 val updatedFoodRule = if (!isOverride && current.commonFoodRule != null) {
@@ -2032,6 +2106,45 @@ class PrescriptionCarouselViewModel(
                 current.copy(
                     schedules = updatedSchedules,
                     foodRule = updatedFoodRule
+                )
+            }
+        }
+    }
+
+    fun setAllSlotsOverrideAt(index: Int, isOverride: Boolean) {
+        updateMedicineAt(index) { current ->
+            if (current.schedules.isEmpty()) {
+                current
+            } else {
+                val resolvedCommonUnit = resolveScheduleDoseUnit(current.commonDoseUnit, current.type)
+                val hasExpandedSlot = current.schedules.any { it.isExpanded }
+                val updatedSchedules = if (isOverride) {
+                    current.schedules.mapIndexed { idx, sched ->
+                        sched.copy(
+                            isCustomOverride = true,
+                            isExpanded = if (hasExpandedSlot) sched.isExpanded else idx == 0
+                        )
+                    }
+                } else {
+                    current.schedules.map { sched ->
+                        sched.copy(
+                            isCustomOverride = false,
+                            doseAmount = current.commonDoseAmount,
+                            doseUnit = resolvedCommonUnit,
+                            foodRule = current.commonFoodRule,
+                            isExpanded = sched.slot == DoseSlot.CUSTOM
+                        )
+                    }
+                }
+                val updatedFoodRule = if (!isOverride && current.commonFoodRule != null) {
+                    current.commonFoodRule
+                } else {
+                    current.foodRule
+                }
+                current.copy(
+                    schedules = updatedSchedules,
+                    foodRule = updatedFoodRule,
+                    isPerSlotMode = isOverride
                 )
             }
         }
@@ -2105,10 +2218,12 @@ class PrescriptionCarouselViewModel(
                 current.copy(
                     isAsNeeded = true,
                     isOngoing = false,
+                    isPerSlotMode = false,
                     schedules = emptyList(),
                     commonDoseAmount = "",
                     commonDoseUnit = "",
                     commonFoodRule = null,
+                    foodRule = FoodRule.AFTER,
                     durationDays = "",
                     intervalDays = 1,
                     stockCount = 0

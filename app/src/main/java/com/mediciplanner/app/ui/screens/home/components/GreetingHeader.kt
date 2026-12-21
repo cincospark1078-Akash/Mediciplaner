@@ -29,6 +29,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -128,6 +130,11 @@ fun GreetingHeader(
                     contentAlignment = Alignment.Center
                 ) {
                     val profileFile = if (userProfilePicPath.isNotBlank()) File(userProfilePicPath) else null
+                    val avatarForeground = if (MediciTheme.colors.isDark) {
+                        MediciTheme.colors.surface
+                    } else {
+                        MediciTheme.colors.onPrimary
+                    }
                     if (profileFile != null && profileFile.exists()) {
                         AsyncImage(
                             model = profileFile,
@@ -143,7 +150,7 @@ fun GreetingHeader(
                             text = avatarInitial,
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
-                            color = MediciTheme.colors.onPrimary,
+                            color = avatarForeground,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.testTag("user_avatar_initial")
@@ -152,7 +159,7 @@ fun GreetingHeader(
                         Icon(
                             imageVector = Icons.Default.Person,
                             contentDescription = avatarDesc,
-                            tint = MediciTheme.colors.onPrimary,
+                            tint = avatarForeground,
                             modifier = Modifier
                                 .size(24.dp)
                                 .testTag("user_avatar_icon")
@@ -161,21 +168,30 @@ fun GreetingHeader(
                 }
 
                 if (!activePatientInitial.isNullOrEmpty()) {
+                    val isDark = MediciTheme.colors.isDark
                     Box(
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
-                            .size(18.dp)
+                            .size(20.dp)
                             .clip(CircleShape)
                             .background(MediciTheme.colors.primaryContainer, CircleShape)
-                            .border(1.5.dp, MediciTheme.colors.card, CircleShape)
+                            .border(
+                                width = 1.5.dp,
+                                color = if (isDark) MediciTheme.colors.surface else MediciTheme.colors.card,
+                                shape = CircleShape
+                            )
                             .testTag("active_patient_badge"),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = activePatientInitial,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MediciTheme.colors.primary,
+                            style = TextStyle(
+                                fontSize = 10.sp,
+                                lineHeight = 12.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (isDark) MediciTheme.colors.textPrimary else MediciTheme.colors.primary,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false)
+                            ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -191,7 +207,7 @@ fun GreetingHeader(
         Text(
             text = finalGreeting,
             fontSize = 24.sp,
-            lineHeight = 30.sp,
+            lineHeight = 32.sp,
             fontWeight = FontWeight.Bold,
             color = MediciTheme.colors.textPrimary,
             maxLines = 2,

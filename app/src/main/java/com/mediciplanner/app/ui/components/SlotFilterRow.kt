@@ -118,8 +118,8 @@ fun SlotFilterRow(
                     },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = MediciTheme.colors.primary,
-                        selectedLabelColor = MediciTheme.colors.onPrimary,
-                        selectedLeadingIconColor = MediciTheme.colors.onPrimary,
+                        selectedLabelColor = if (MediciTheme.colors.isDark) MediciTheme.colors.surface else MediciTheme.colors.onPrimary,
+                        selectedLeadingIconColor = if (MediciTheme.colors.isDark) MediciTheme.colors.surface else MediciTheme.colors.onPrimary,
                         containerColor = MediciTheme.colors.surface,
                         labelColor = MediciTheme.colors.textPrimary
                     ),

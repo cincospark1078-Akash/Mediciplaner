@@ -115,7 +115,7 @@ class MedicineCardStep3RefinementTest {
         composeTestRule.onNodeWithTag("medicine_form_0_type_option_tablet").performClick()
         composeTestRule.waitForIdle()
 
-        // 1. Select Morning -> expanded with override button and common default section showing auto-synced unit badge "টি"
+        // 1. Select Morning in Mode A -> collapsed to summary by default; common default section shows auto-synced unit badge "টি"
         composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_morning").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_common_dose_section").performScrollTo().assertIsDisplayed()
@@ -123,7 +123,7 @@ class MedicineCardStep3RefinementTest {
         composeTestRule.onNodeWithTag("medicine_form_0_common_dose_unit_badge", useUnmergedTree = true)
             .assertIsDisplayed()
             .assertTextEquals("টি")
-        composeTestRule.onNodeWithTag("medicine_form_0_slot_override_button_morning").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_override_button_morning").assertDoesNotExist()
         composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_morning").assertDoesNotExist()
         composeTestRule.onNodeWithText("ডোজের একক *").assertDoesNotExist()
 
@@ -133,7 +133,7 @@ class MedicineCardStep3RefinementTest {
         composeTestRule.onNodeWithTag("medicine_form_0_common_food_rule_option_after").performScrollTo().performClick()
         composeTestRule.waitForIdle()
 
-        // 2. Select Night -> Morning auto-collapses with concise Bengali summary, Night is expanded (inheriting common defaults)
+        // 2. Select Night -> both Morning & Night stay collapsed with concise Bengali summaries in Mode A
         composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_night").performScrollTo().performClick()
         composeTestRule.waitForIdle()
 
@@ -145,17 +145,22 @@ class MedicineCardStep3RefinementTest {
             .assertTextContains("সকাল", substring = true)
             .assertTextContains("১ টি", substring = true)
             .assertTextContains("খাবারের পরে", substring = true)
-        composeTestRule.onNodeWithTag("medicine_form_0_slot_override_button_night").performScrollTo().assertIsDisplayed()
 
-        // 3. Override Night and clear its dose so Night becomes incomplete, then tap Morning collapsed header
+        // 3. Expand Night, tap "আলাদা করুন" -> ONLY Night becomes overridden; common section stays shown for inherited Morning
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_header_night").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_slot_override_button_night").performScrollTo().performClick()
         composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_common_dose_section").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("medicine_form_0_per_slot_mode_bar").assertDoesNotExist()
         composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_night").performScrollTo().performTextClearance()
         composeTestRule.waitForIdle()
 
+        // Tap Morning header -> Morning is still inherited (no dose_amount_morning input, shows override button)
         composeTestRule.onNodeWithTag("medicine_form_0_slot_header_morning").performScrollTo().performClick()
         composeTestRule.waitForIdle()
 
+        composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_morning").assertDoesNotExist()
         composeTestRule.onNodeWithTag("medicine_form_0_slot_override_button_morning").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_night").assertDoesNotExist()
         composeTestRule.onNodeWithTag("medicine_form_0_slot_incomplete_night", useUnmergedTree = true)
@@ -193,25 +198,16 @@ class MedicineCardStep3RefinementTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_duration_input").performScrollTo().performTextInput("5")
 
-        // Leave Morning inherited & incomplete (blank common dose & food rule) and override Night (complete)
+        // Select Morning & Night in Mode A with blank common dose & food rule
         composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_morning").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_night").performScrollTo().performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("medicine_form_0_slot_override_button_night").performScrollTo().performClick()
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("medicine_form_0_dose_amount_night").performScrollTo().performTextInput("1")
-        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_dropdown_night").performScrollTo().performClick()
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("medicine_form_0_food_rule_option_night_after").performScrollTo().performClick()
-        composeTestRule.waitForIdle()
 
-        // Morning is currently collapsed and incomplete
+        // Morning is currently collapsed and inherited from incomplete common section -> no per-slot badge
         composeTestRule.onNodeWithTag("medicine_form_0_slot_override_button_morning").assertDoesNotExist()
-        composeTestRule.onNodeWithTag("medicine_form_0_slot_incomplete_morning", useUnmergedTree = true)
-            .performScrollTo()
-            .assertIsDisplayed()
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_incomplete_morning").assertDoesNotExist()
 
-        // Click Save -> Morning automatically expands and common error is shown, Night collapses
+        // Click Save -> Morning automatically expands and common error is shown
         composeTestRule.onNodeWithTag("add_prescription_save_button").performClick()
         composeTestRule.waitForIdle()
 
@@ -363,15 +359,10 @@ class MedicineCardStep3RefinementTest {
         composeTestRule.onNodeWithTag("medicine_form_0_common_food_rule_option_after").performScrollTo().performClick()
         composeTestRule.waitForIdle()
 
-        // Collapse Morning while type is still null -> doseUnit is blank so "অসম্পূর্ণ" is shown
-        composeTestRule.onNodeWithTag("medicine_form_0_slot_header_morning").performScrollTo().performClick()
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("medicine_form_0_slot_incomplete_morning", useUnmergedTree = true)
-            .performScrollTo()
-            .assertIsDisplayed()
-            .assertTextEquals("অসম্পূর্ণ")
+        // Morning starts collapsed in Mode A -> inherited slot must NOT show per-slot "অসম্পূর্ণ" badge
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_incomplete_morning").assertDoesNotExist()
 
-        // 2. Select MedicineType.TABLET -> Morning doseUnit syncs to "টি" and "অসম্পূর্ণ" disappears
+        // 2. Select MedicineType.TABLET -> Morning doseUnit syncs to "টি" and summary shows "১ টি"
         composeTestRule.onNodeWithTag("medicine_form_0_name_input").performScrollTo()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_type_dropdown").performScrollTo().performClick()
@@ -400,7 +391,8 @@ class MedicineCardStep3RefinementTest {
                         doseAmount = "1",
                         doseUnit = "",
                         isExpanded = false,
-                        foodRule = FoodRule.AFTER
+                        foodRule = FoodRule.AFTER,
+                        isCustomOverride = true
                     )
                 ),
                 durationDays = "5"
@@ -455,6 +447,62 @@ class MedicineCardStep3RefinementTest {
         )
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_slot_incomplete_morning", useUnmergedTree = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextEquals("অসম্পূর্ণ")
+    }
+
+    @Test
+    fun medicineFormCard_inheritedCollapsedSlotHidesIncompleteWhileOverrideShowsIt() {
+        val medicine = DraftMedicine(
+            name = "Napa",
+            type = MedicineType.TABLET,
+            commonDoseAmount = "",
+            commonDoseUnit = "টি",
+            commonFoodRule = null,
+            schedules = listOf(
+                DraftSchedule(
+                    slot = DoseSlot.MORNING,
+                    time = "08:00",
+                    doseAmount = "",
+                    doseUnit = "টি",
+                    isExpanded = false,
+                    foodRule = null,
+                    isCustomOverride = false
+                ),
+                DraftSchedule(
+                    slot = DoseSlot.NIGHT,
+                    time = "22:00",
+                    doseAmount = "",
+                    doseUnit = "টি",
+                    isExpanded = false,
+                    foodRule = FoodRule.AFTER,
+                    isCustomOverride = true
+                )
+            ),
+            durationDays = "5"
+        )
+
+        composeTestRule.setContent {
+            MediciTheme {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    MedicineFormCard(
+                        index = 0,
+                        medicine = medicine,
+                        isExpanded = true,
+                        onToggleExpand = {},
+                        onDelete = {}
+                    )
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        // Inherited collapsed slot must NOT show per-slot "অসম্পূর্ণ" badge even though common section is incomplete
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_incomplete_morning").assertDoesNotExist()
+
+        // Explicitly overridden collapsed slot with blank doseAmount MUST still show "অসম্পূর্ণ"
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_incomplete_night", useUnmergedTree = true)
             .performScrollTo()
             .assertIsDisplayed()
             .assertTextEquals("অসম্পূর্ণ")

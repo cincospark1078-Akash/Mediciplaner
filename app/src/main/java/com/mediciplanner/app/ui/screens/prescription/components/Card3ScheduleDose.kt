@@ -66,6 +66,7 @@ import com.mediciplanner.app.core.theme.SlotNoonColor
 import com.mediciplanner.app.core.util.DoseAmountHelper
 import com.mediciplanner.app.core.util.UnitHelper
 import com.mediciplanner.app.core.util.formatTime
+import com.mediciplanner.app.core.util.slotWindowTimes
 import com.mediciplanner.app.data.local.entity.DoseSlot
 import com.mediciplanner.app.data.local.entity.FoodRule
 import com.mediciplanner.app.data.local.entity.MedicineType
@@ -267,10 +268,18 @@ fun Card3ScheduleDose(
         val parts = editingSchedule.time.split(":")
         val hour = parts.getOrNull(0)?.toIntOrNull() ?: 8
         val minute = parts.getOrNull(1)?.toIntOrNull() ?: 0
+        val slotWindow = if (editingSchedule.slot != DoseSlot.CUSTOM) {
+            slotWindowTimes(editingSchedule.slot)
+        } else {
+            null
+        }
         AccessibleTimeInputDialog(
             initialHour = hour,
             initialMinute = minute,
             is24Hour = is24Hour,
+            minTime = slotWindow?.first,
+            maxTime = slotWindow?.second,
+            slotLabel = if (slotWindow != null) stringResource(getDoseSlotResId(editingSchedule.slot)) else null,
             onConfirm = { h, m ->
                 val formatted = String.format(Locale.US, "%02d:%02d", h, m)
                 onTimeChanged(editingSchedule.slot, formatted)

@@ -418,10 +418,13 @@ class AddPrescriptionListScreenTest {
         composeTestRule.waitForIdle()
         assertEquals(MedicineType.TABLET, viewModel.draftPrescription.value.medicines[0].type)
 
-        // 3. Slot Chips (MORNING) -> Time Picker + Decimal Dose + Auto-synced Dose Unit + Food Rule Chips
+        // 3. Slot Chips (MORNING) -> collapsed to summary by default in Mode A; tap header to expand
         composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_morning").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_slot_section_morning").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_time_morning").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_header_morning").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_slot_time_morning").performScrollTo().assertIsDisplayed()
 
         // Fractional / decimal common dose amount
@@ -1500,5 +1503,63 @@ class AddPrescriptionListScreenTest {
 
         composeTestRule.onNodeWithTag("medicine_form_card_content_0").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("medicine_form_card_content_1").assertDoesNotExist()
+    }
+
+    @Test
+    fun testSlotTimePickerClampsMorningAndLeavesCustomUnclamped() {
+        viewModel.updateDate("2026-11-25")
+        composeTestRule.setContent {
+            MediciTheme {
+                AddPrescriptionListScreen(
+                    viewModel = viewModel,
+                    onDismiss = {}
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("create_manually_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("manual_details_continue_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("add_prescription_add_medicine_button").performClick()
+        composeTestRule.waitForIdle()
+
+        // Toggle MORNING slot (collapsed by default in Mode A), expand it, and set an out-of-range time (23:00)
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_morning").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_header_morning").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        viewModel.updateScheduleTimeAt(0, DoseSlot.MORNING, "23:00")
+        composeTestRule.waitForIdle()
+
+        // Confirming MORNING at 23:00 clamps to 11:00 and displays allowed-range helper
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_time_morning").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("time_input_dialog").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("time_input_allowed_range").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("time_input_confirm_button").performClick()
+        composeTestRule.waitForIdle()
+
+        val morningTime = viewModel.draftPrescription.value.medicines[0].schedules
+            .first { it.slot == DoseSlot.MORNING }.time
+        assertEquals("11:00", morningTime)
+
+        // Toggle CUSTOM slot and confirm an unrestricted late-night time (23:45)
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_custom").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        viewModel.updateScheduleTimeAt(0, DoseSlot.CUSTOM, "23:45")
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("medicine_form_0_slot_time_custom").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("time_input_dialog").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("time_input_allowed_range").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("time_input_confirm_button").performClick()
+        composeTestRule.waitForIdle()
+
+        val customTime = viewModel.draftPrescription.value.medicines[0].schedules
+            .first { it.slot == DoseSlot.CUSTOM }.time
+        assertEquals("23:45", customTime)
     }
 }

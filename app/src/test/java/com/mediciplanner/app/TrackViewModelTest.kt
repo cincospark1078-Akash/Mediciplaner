@@ -516,4 +516,94 @@ class TrackViewModelTest {
         }
         assertEquals("${todayIso}T14:30:00", savedPmReminder.scheduledAt)
     }
+
+    @Test
+    fun futureDate_forcesPendingEvenWithStaleDbStatus_andComputesDateFlags() = kotlinx.coroutines.runBlocking {
+        val fixedToday = LocalDate.of(2026, 12, 10)
+        val pastDate = fixedToday.minusDays(1)
+        val futureDate = fixedToday.plusDays(1)
+        val prescId = UUID.randomUUID().toString()
+        val medId = UUID.randomUUID().toString()
+        val schedId = "sched-date-flags"
+
+        prescriptionDao.insertPrescription(
+            PrescriptionEntity(
+                id = prescId,
+                date = pastDate.format(DateTimeFormatter.ISO_LOCAL_DATE),
+                doctorName = "ডা. নাফিসা",
+                createdAt = "${pastDate}T08:00:00"
+            )
+        )
+        prescriptionDao.insertMedicine(
+            MedicineEntity(
+                id = medId,
+                prescriptionId = prescId,
+                name = "নাপা",
+                type = MedicineType.TABLET,
+                durationDays = 5,
+                foodRule = FoodRule.AFTER,
+                createdAt = "${pastDate}T08:00:00"
+            )
+        )
+        prescriptionDao.insertDoseSchedule(
+            DoseScheduleEntity(
+                id = schedId,
+                medicineId = medId,
+                slot = DoseSlot.MORNING,
+                time = "08:00",
+                doseAmount = 1.0,
+                doseUnit = "টি"
+            )
+        )
+        // Stale MISSED row on future date and MISSED row on past date
+        reminderDao.insertReminder(
+            ReminderEntity(
+                id = "rem-future-stale",
+                doseScheduleId = schedId,
+                scheduledAt = "${futureDate}T08:00:00",
+                status = ReminderStatus.MISSED
+            )
+        )
+        reminderDao.insertReminder(
+            ReminderEntity(
+                id = "rem-past-missed",
+                doseScheduleId = schedId,
+                scheduledAt = "${pastDate}T08:00:00",
+                status = ReminderStatus.MISSED
+            )
+        )
+
+        val vm = TrackViewModel(
+            prescriptionRepository = prescriptionRepository,
+            reminderRepository = reminderRepository,
+            nowProvider = { LocalDateTime.of(fixedToday, LocalTime.of(9, 0)) }
+        ).also { createdViewModels.add(it) }
+
+        val todayState = vm.uiState.first {
+            !it.isLoading && it.selectedDate == fixedToday && it.trackedDoses.size == 1
+        }
+        assertFalse(todayState.isFutureDate)
+        assertFalse(todayState.isPastDate)
+        assertEquals(1, todayState.pendingDosesForDate)
+
+        vm.selectDate(pastDate)
+        val pastState = vm.uiState.first {
+            !it.isLoading && it.selectedDate == pastDate && it.trackedDoses.size == 1
+        }
+        assertTrue(pastState.isPastDate)
+        assertFalse(pastState.isFutureDate)
+        assertEquals(1, pastState.missedCount)
+        assertEquals(0, pastState.pendingDosesForDate)
+
+        vm.selectDate(futureDate)
+        val futureState = vm.uiState.first {
+            !it.isLoading && it.selectedDate == futureDate && it.trackedDoses.size == 1
+        }
+        assertTrue(futureState.isFutureDate)
+        assertFalse(futureState.isPastDate)
+        assertEquals(0, futureState.missedCount)
+        assertEquals(1, futureState.pendingDosesForDate)
+        assertEquals(ReminderStatus.PENDING, futureState.trackedDoses.first().status)
+    }
 }
+

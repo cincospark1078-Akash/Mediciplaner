@@ -11,6 +11,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -31,7 +32,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,6 +40,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -63,26 +65,27 @@ fun AppShell(
     modifier: Modifier = Modifier,
     content: @Composable (PaddingValues) -> Unit
 ) {
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = MediciTheme.colors.surface,
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        bottomBar = {
-            if (shouldShowBottomBar) {
-                FloatingBottomNavBar(
-                    currentRoute = currentRoute,
-                    onNavigateToDestination = onNavigateToDestination
-                )
-            }
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MediciTheme.colors.surface)
+    ) {
+        content(PaddingValues(0.dp))
+
+        if (shouldShowBottomBar) {
+            FloatingBottomNavBar(
+                currentRoute = currentRoute,
+                onNavigateToDestination = onNavigateToDestination,
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
         }
-    ) { innerPadding ->
-        content(innerPadding)
     }
 }
 
 /**
  * Floating Pill Bottom Navigation Bar:
- * - Outer capsule: 24.dp horizontal & 16.dp vertical padding, RoundedCornerShape(50), 8.dp shadow, card background
+ * - Outer capsule: transparent container with a subtle vertical bottom fade scrim, no rectangular frame
+ * - Inner pill: 24.dp horizontal & 16.dp vertical padding, RoundedCornerShape(50), soft shadow & hairline rim
  * - Selected item: Expands smoothly into a pill (RoundedCornerShape(50)) with primary background,
  *   horizontal = 16.dp, vertical = 8.dp padding, showing Icon + Label side-by-side
  * - Unselected items: 48.dp circular box with surface background and textSecondary icon tint (no text)
@@ -94,9 +97,20 @@ fun FloatingBottomNavBar(
     onNavigateToDestination: (BottomNavDestination) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val isDark = MediciTheme.colors.isDark
+    val bottomFadeScrim = Brush.verticalGradient(
+        colors = listOf(
+            Color.Transparent,
+            MediciTheme.colors.surface.copy(alpha = if (isDark) 0.55f else 0.45f),
+            MediciTheme.colors.surface.copy(alpha = if (isDark) 0.88f else 0.78f)
+        )
+    )
+    val pillShape = RoundedCornerShape(50)
+
     Box(
         modifier = modifier
             .fillMaxWidth()
+            .background(bottomFadeScrim)
             .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(horizontal = 24.dp, vertical = 16.dp),
         contentAlignment = Alignment.Center
@@ -105,11 +119,21 @@ fun FloatingBottomNavBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = 600.dp)
-                .shadow(elevation = 8.dp, shape = RoundedCornerShape(50))
-                .clip(RoundedCornerShape(50))
+                .shadow(
+                    elevation = 6.dp,
+                    shape = pillShape,
+                    ambientColor = Color.Black.copy(alpha = if (isDark) 0.22f else 0.08f),
+                    spotColor = MediciTheme.colors.primary.copy(alpha = if (isDark) 0.18f else 0.12f)
+                )
+                .clip(pillShape)
                 .testTag("bottom_nav_bar"),
-            shape = RoundedCornerShape(50),
-            color = MediciTheme.colors.card,
+            shape = pillShape,
+            color = MediciTheme.colors.card.copy(alpha = if (isDark) 0.94f else 0.96f),
+            border = BorderStroke(
+                width = 0.75.dp,
+                color = if (isDark) Color.White.copy(alpha = 0.12f)
+                else MediciTheme.colors.outline.copy(alpha = 0.18f)
+            ),
             tonalElevation = 0.dp
         ) {
             Row(

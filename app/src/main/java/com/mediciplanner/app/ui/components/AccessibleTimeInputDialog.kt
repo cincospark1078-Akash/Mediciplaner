@@ -2,11 +2,16 @@ package com.mediciplanner.app.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccessTime
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -19,10 +24,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.ui.components.ApplyModalWindowBlurBehind
+import com.mediciplanner.app.core.util.formatTime
+import com.mediciplanner.app.ui.screens.home.toBengaliDigits
+import java.time.LocalTime
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -32,7 +43,10 @@ fun AccessibleTimeInputDialog(
     is24Hour: Boolean,
     onConfirm: (hour: Int, minute: Int) -> Unit,
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    minTime: LocalTime? = null,
+    maxTime: LocalTime? = null,
+    slotLabel: String? = null
 ) {
     val timePickerState = rememberTimePickerState(
         initialHour = initialHour.coerceIn(0, 23),
@@ -54,11 +68,23 @@ fun AccessibleTimeInputDialog(
         containerColor = MediciTheme.colors.card,
         shape = RoundedCornerShape(24.dp),
         title = {
-            Text(
-                text = stringResource(R.string.time_input_dialog_title),
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                color = MediciTheme.colors.textPrimary
-            )
+            ApplyModalWindowBlurBehind()
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.AccessTime,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
+                Text(
+                    text = stringResource(R.string.time_input_dialog_title),
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    color = MediciTheme.colors.textPrimary
+                )
+            }
         },
         text = {
             Column(
@@ -90,11 +116,58 @@ fun AccessibleTimeInputDialog(
                         )
                     )
                 }
+
+                if (minTime != null && maxTime != null) {
+                    val startText = toBengaliDigits(
+                        formatTime(
+                            String.format(Locale.US, "%02d:%02d", minTime.hour, minTime.minute),
+                            is24Hour
+                        )
+                    )
+                    val endText = toBengaliDigits(
+                        formatTime(
+                            String.format(Locale.US, "%02d:%02d", maxTime.hour, maxTime.minute),
+                            is24Hour
+                        )
+                    )
+                    val rangeText = if (!slotLabel.isNullOrBlank()) {
+                        stringResource(
+                            R.string.time_input_allowed_range_with_slot,
+                            slotLabel,
+                            startText,
+                            endText
+                        )
+                    } else {
+                        stringResource(R.string.time_input_allowed_range, startText, endText)
+                    }
+                    Text(
+                        text = rangeText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MediciTheme.colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("time_input_allowed_range")
+                    )
+                }
             }
         },
         confirmButton = {
             TextButton(
-                onClick = { onConfirm(timePickerState.hour, timePickerState.minute) },
+                onClick = {
+                    val selectedTime = LocalTime.of(timePickerState.hour, timePickerState.minute)
+                    val clampedTime = if (minTime != null && maxTime != null) {
+                        when {
+                            selectedTime.isBefore(minTime) -> minTime
+                            selectedTime.isAfter(maxTime) -> maxTime
+                            else -> selectedTime
+                        }
+                    } else {
+                        selectedTime
+                    }
+                    onConfirm(clampedTime.hour, clampedTime.minute)
+                },
                 modifier = Modifier
                     .heightIn(min = 48.dp)
                     .testTag("time_input_confirm_button")
