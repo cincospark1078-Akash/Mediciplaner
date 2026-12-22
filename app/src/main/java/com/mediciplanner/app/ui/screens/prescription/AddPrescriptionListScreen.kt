@@ -1179,6 +1179,42 @@ fun AddPrescriptionListScreen(
                                 else -> issues.first()
                             }
                             handleChecklistIssueJump(targetIssue)
+
+                            // Restore pre-remix behaviour that the jump alone dropped: on a failed Save the
+                            // first invalid medicine card must expand, and its collapsed incomplete slot must
+                            // auto-expand (also for common-mode errors where the issue carries no slot, and
+                            // when a blank date made the date the jump target).
+                            val firstMedTarget = firstMedIssue?.target as? PrescriptionValidationTarget.MedicineField
+                            if (firstMedTarget != null) {
+                                val med = draftPrescription.medicines.getOrNull(firstMedTarget.medicineIndex)
+                                if (med != null && targetIssue !== firstMedIssue) {
+                                    expandedMedicineDraftId = med.draftId
+                                    lastAutoSelectedDraftId = med.draftId
+                                }
+                                val isSlotIssue = firstMedTarget.field in setOf(
+                                    MedicineErrorField.SLOTS,
+                                    MedicineErrorField.COMMON_DOSE_AMOUNT,
+                                    MedicineErrorField.COMMON_DOSE_UNIT,
+                                    MedicineErrorField.COMMON_FOOD_RULE,
+                                    MedicineErrorField.SLOT_TIME,
+                                    MedicineErrorField.SLOT_DOSE_AMOUNT,
+                                    MedicineErrorField.SLOT_DOSE_UNIT,
+                                    MedicineErrorField.SLOT_FOOD_RULE
+                                )
+                                if (isSlotIssue) {
+                                    val slot = firstMedTarget.slot
+                                    val isCommon = firstMedTarget.field in setOf(
+                                        MedicineErrorField.COMMON_DOSE_AMOUNT,
+                                        MedicineErrorField.COMMON_DOSE_UNIT,
+                                        MedicineErrorField.COMMON_FOOD_RULE
+                                    )
+                                    if (slot != null && !isCommon) {
+                                        viewModel.expandSlotAt(firstMedTarget.medicineIndex, slot)
+                                    } else {
+                                        viewModel.expandFirstInvalidSlotAt(firstMedTarget.medicineIndex)
+                                    }
+                                }
+                            }
                             return@Button
                         }
 
