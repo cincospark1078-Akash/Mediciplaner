@@ -7,8 +7,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.core.theme.backdrop
 
 /**
  * Screen backdrop for the glass look: the existing primaryContainer -> surface vertical gradient,
@@ -21,11 +21,9 @@ import com.mediciplanner.app.core.theme.MediciTheme
 @Composable
 fun Modifier.mediciBackdrop(): Modifier {
     val colors = MediciTheme.colors
-    // Light mode: pale container/surface are almost identical, so tint the top with primary and
-    // use stronger blobs; otherwise translucent cards have nothing to "sit on".
-    val top = if (colors.isDark) colors.primaryContainer else lerp(colors.primaryContainer, colors.primary, 0.30f)
-    val base = Brush.verticalGradient(listOf(top, colors.surface))
-    val blobAlpha = if (colors.isDark) 0.16f else 0.40f
+    val t = colors.backdrop
+    val base = Brush.verticalGradient(listOf(t.topColor, colors.surface))
+    val blobAlpha = t.blobAlpha
     val primary = colors.primary
     return this
         .background(brush = base)

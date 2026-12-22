@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.core.theme.frostedCard
 
 /**
  * Premium Frosted Glass Card for Glassmorphic medical UI:
@@ -38,15 +39,11 @@ fun FrostedCard(
     elevation: Dp = 4.dp,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val colors = MediciTheme.colors
-    // Light mode: let the tinted backdrop show through (acrylic). Callers often pass an opaque
-    // card colour, which flattened the glass; dark mode keeps the caller's alpha unchanged.
-    val fill = if (colors.isDark) backgroundColor else backgroundColor.copy(alpha = backgroundColor.alpha * 0.78f)
+    val t = MediciTheme.colors.frostedCard
+    val primary = MediciTheme.colors.primary
+    val fill = backgroundColor.copy(alpha = backgroundColor.alpha * t.fillAlphaFactor)
     val sheen = Brush.linearGradient(
-        colors = listOf(
-            Color.White.copy(alpha = if (colors.isDark) 0.07f else 0.55f),
-            Color.Transparent
-        ),
+        colors = listOf(Color.White.copy(alpha = t.sheenAlpha), Color.Transparent),
         start = Offset.Zero,
         end = Offset(600f, 600f)
     )
@@ -54,10 +51,7 @@ fun FrostedCard(
         Brush.linearGradient(listOf(borderColor, borderColor))
     } else {
         Brush.linearGradient(
-            colors = listOf(
-                Color.White.copy(alpha = if (colors.isDark) 0.28f else 0.95f),
-                if (colors.isDark) Color.White.copy(alpha = 0.05f) else colors.primary.copy(alpha = 0.38f)
-            ),
+            colors = listOf(t.rimStart, t.rimEnd),
             start = Offset.Zero,
             end = Offset(600f, 600f)
         )
@@ -68,15 +62,15 @@ fun FrostedCard(
             .shadow(
                 elevation = elevation * 3,
                 shape = shape,
-                spotColor = colors.primary.copy(alpha = if (colors.isDark) 0.18f else 0.32f),
-                ambientColor = colors.primary.copy(alpha = if (colors.isDark) 0.08f else 0.16f)
+                spotColor = t.liftSpot,
+                ambientColor = t.liftAmbient
             )
             // Tight contact shadow
             .shadow(
                 elevation = elevation,
                 shape = shape,
-                spotColor = colors.textPrimary.copy(alpha = if (colors.isDark) 0.12f else 0.20f),
-                ambientColor = colors.textPrimary.copy(alpha = if (colors.isDark) 0.08f else 0.12f)
+                spotColor = t.contactSpot,
+                ambientColor = t.contactAmbient
             )
             .clip(shape)
             .background(fill)

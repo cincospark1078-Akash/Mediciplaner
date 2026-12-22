@@ -53,6 +53,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.core.theme.floatingNav
 
 /**
  * AppShell composable that wraps the primary layout Scaffold with the Floating Pill Navigation Bar.
@@ -97,13 +98,9 @@ fun FloatingBottomNavBar(
     onNavigateToDestination: (BottomNavDestination) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val isDark = MediciTheme.colors.isDark
+    val nav = MediciTheme.colors.floatingNav
     val bottomFadeScrim = Brush.verticalGradient(
-        colors = listOf(
-            Color.Transparent,
-            MediciTheme.colors.surface.copy(alpha = if (isDark) 0.55f else 0.08f),
-            MediciTheme.colors.surface.copy(alpha = if (isDark) 0.88f else 0.22f)
-        )
+        colors = listOf(Color.Transparent, nav.fadeMid, nav.fadeEnd)
     )
     val pillShape = RoundedCornerShape(50)
 
@@ -120,20 +117,16 @@ fun FloatingBottomNavBar(
                 .fillMaxWidth()
                 .widthIn(max = 600.dp)
                 .shadow(
-                    elevation = if (isDark) 6.dp else 14.dp,
+                    elevation = nav.elevation,
                     shape = pillShape,
-                    ambientColor = Color.Black.copy(alpha = if (isDark) 0.22f else 0.20f),
-                    spotColor = if (isDark) MediciTheme.colors.primary.copy(alpha = 0.18f) else MediciTheme.colors.textPrimary.copy(alpha = 0.34f)
+                    ambientColor = nav.shadowAmbient,
+                    spotColor = nav.shadowSpot
                 )
                 .clip(pillShape)
                 .testTag("bottom_nav_bar"),
             shape = pillShape,
-            color = MediciTheme.colors.card.copy(alpha = if (isDark) 0.94f else 0.97f),
-            border = BorderStroke(
-                width = if (isDark) 0.75.dp else 1.dp,
-                color = if (isDark) Color.White.copy(alpha = 0.12f)
-                else MediciTheme.colors.primary.copy(alpha = 0.55f)
-            ),
+            color = nav.pillColor,
+            border = BorderStroke(width = nav.borderWidth, color = nav.borderColor),
             tonalElevation = 0.dp
         ) {
             Row(
