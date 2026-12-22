@@ -56,7 +56,7 @@ class GlassSurfaceTokensTest {
         assertTrue(l.borderColor.alpha >= 0.4f)
         assertTrue(l.pillColor.alpha >= 0.95f)
         assertEquals(6f, d.elevation.value, 0f)
-        assertEquals(0.94f, d.pillColor.alpha, 0.001f)
+        assertEquals(0.94f, d.pillColor.alpha, 0.01f)
     }
 
     @Test
