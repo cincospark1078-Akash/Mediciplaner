@@ -70,7 +70,9 @@ import com.mediciplanner.app.core.util.DoseAmountHelper
 import com.mediciplanner.app.core.util.OngoingStockCalculator
 import com.mediciplanner.app.core.util.SlotActivationHelper
 import com.mediciplanner.app.core.util.StockEscalationLevel
+import com.mediciplanner.app.core.util.SlotTimeState
 import com.mediciplanner.app.core.util.isSlotEnabled
+import com.mediciplanner.app.core.util.slotTimeState
 import com.mediciplanner.app.data.local.entity.DoseScheduleEntity
 import com.mediciplanner.app.data.local.entity.DoseSlot
 import com.mediciplanner.app.data.local.entity.MedicineEntity
@@ -105,6 +107,14 @@ fun MedicineCard(
             customStartTime = SlotActivationHelper.parseScheduledTime(it.time)
         )
     } ?: true,
+    // True when the slot's window is already over (label says "time passed" instead of "not yet").
+    isSlotPast: Boolean = schedule?.let {
+        slotTimeState(
+            now = LocalTime.now(),
+            slot = it.slot,
+            customStartTime = SlotActivationHelper.parseScheduledTime(it.time)
+        ) == SlotTimeState.PAST
+    } ?: false,
     showTakeButton: Boolean = !isReadOnly,
     allSchedules: List<DoseScheduleEntity> = listOfNotNull(schedule),
     remainingNeededQuantity: Double? = null,
@@ -916,7 +926,9 @@ fun MedicineCard(
 
                         if (!isSlotActive) {
                             Text(
-                                text = stringResource(R.string.slot_not_time_yet),
+                                text = stringResource(
+                                    if (isSlotPast) R.string.slot_time_passed else R.string.slot_not_time_yet
+                                ),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MediciTheme.colors.textSecondary,
                                 textAlign = TextAlign.Center,

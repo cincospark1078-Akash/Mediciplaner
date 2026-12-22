@@ -51,3 +51,28 @@ fun isSlotEnabled(
 
     return !nowDateTime.isBefore(startDateTime) && !nowDateTime.isAfter(endDateTime)
 }
+
+/** Where [now] sits relative to a slot's enable window. */
+enum class SlotTimeState { NOT_YET, ACTIVE, PAST }
+
+/**
+ * Same window as [isSlotEnabled], but distinguishes "not started yet" from "window already over",
+ * so the UI does not tell the user "time has not come" for a slot that has already passed.
+ */
+fun slotTimeState(
+    now: LocalTime,
+    slot: DoseSlot,
+    customStartTime: LocalTime? = null
+): SlotTimeState {
+    if (isSlotEnabled(now, slot, customStartTime)) return SlotTimeState.ACTIVE
+    val (windowStart, windowEnd) = slotWindowTimes(slot, customStartTime) ?: return SlotTimeState.ACTIVE
+    val referenceDate = LocalDate.of(2026, 1, 1)
+    val nowDateTime = LocalDateTime.of(referenceDate, now)
+    val startDateTime = LocalDateTime.of(referenceDate, windowStart).minusMinutes(SLOT_ENABLE_LEAD_MINUTES)
+    val endDateTime = LocalDateTime.of(referenceDate, windowEnd)
+    return when {
+        nowDateTime.isBefore(startDateTime) -> SlotTimeState.NOT_YET
+        nowDateTime.isAfter(endDateTime) -> SlotTimeState.PAST
+        else -> SlotTimeState.ACTIVE
+    }
+}
