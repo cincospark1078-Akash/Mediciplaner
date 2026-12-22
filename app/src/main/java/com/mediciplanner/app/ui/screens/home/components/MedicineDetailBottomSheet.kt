@@ -102,6 +102,13 @@ data class MedicineDetailPage(
             slot = it.slot,
             customStartTime = SlotActivationHelper.parseScheduledTime(it.time)
         )
+    },
+    val isSlotPast: Boolean = if (schedules.isEmpty()) false else schedules.all {
+        slotTimeState(
+            now = LocalTime.now(),
+            slot = it.slot,
+            customStartTime = SlotActivationHelper.parseScheduledTime(it.time)
+        ) == SlotTimeState.PAST
     }
 )
 
@@ -120,6 +127,13 @@ fun MedicineDetailBottomSheet(
             customStartTime = SlotActivationHelper.parseScheduledTime(it.time)
         )
     },
+    isSlotPast: Boolean = if (schedules.isEmpty()) false else schedules.all {
+        slotTimeState(
+            now = LocalTime.now(),
+            slot = it.slot,
+            customStartTime = SlotActivationHelper.parseScheduledTime(it.time)
+        ) == SlotTimeState.PAST
+    },
     onTakeNowClick: () -> Unit = {},
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
@@ -131,7 +145,8 @@ fun MedicineDetailBottomSheet(
                 schedules = schedules,
                 slot = null,
                 isTaken = isTaken,
-                isSlotActive = isSlotActive
+                isSlotActive = isSlotActive,
+                isSlotPast = isSlotPast
             )
         ),
         initialIndex = 0,
@@ -796,12 +811,14 @@ private fun MedicineDetailPageContent(
                         overflow = TextOverflow.Ellipsis
                     )
                 } else {
-                    Icon(
-                        imageVector = Icons.Default.Check,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.size(MediciTheme.spacing.small))
+                    if (isButtonEnabled) {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.size(MediciTheme.spacing.small))
+                    }
                     Text(
                         text = stringResource(R.string.action_mark_taken),
                         style = MaterialTheme.typography.titleMedium,
@@ -815,14 +832,7 @@ private fun MedicineDetailPageContent(
             if (!isTaken && !isSlotActive) {
                 Text(
                     text = stringResource(
-                        if (schedules.isNotEmpty() && schedules.all {
-                                slotTimeState(
-                                    now = LocalTime.now(),
-                                    slot = it.slot,
-                                    customStartTime = SlotActivationHelper.parseScheduledTime(it.time)
-                                ) == SlotTimeState.PAST
-                            }
-                        ) R.string.slot_time_passed else R.string.slot_not_time_yet
+                        if (page.isSlotPast) R.string.slot_time_passed else R.string.slot_not_time_yet
                     ),
                     style = MaterialTheme.typography.labelMedium,
                     color = MediciTheme.colors.textSecondary,

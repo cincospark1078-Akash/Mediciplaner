@@ -909,12 +909,14 @@ fun MedicineCard(
                                 .heightIn(min = 48.dp)
                                 .testTag("medicine_card_take_button_${medicine.id}")
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Check,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
+                            if (isSlotActive) {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                            }
                             Text(
                                 text = stringResource(R.string.action_mark_taken),
                                 style = MaterialTheme.typography.labelLarge,
