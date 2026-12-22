@@ -67,7 +67,7 @@ class AppBarBrandingTest {
 
         // 1. App Logo and App Name in GreetingHeader
         composeTestRule.onNodeWithTag("app_logo_icon").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("app_name_text").assertIsDisplayed().assertTextContains("মেডিসিপ্ল্যানার")
+        composeTestRule.onNodeWithTag("app_name_text").assertIsDisplayed().assertTextContains("মেডিকেয়ার")
         composeTestRule.onNodeWithTag("settings_gear_button").assertDoesNotExist()
         composeTestRule.onNodeWithTag("notifications_bell_button").assertDoesNotExist()
         composeTestRule.onNodeWithTag("active_patient_chip").assertDoesNotExist()
@@ -189,7 +189,7 @@ class AppBarBrandingTest {
         assertFalse(showSheet)
         assertTrue(showAbout)
         composeTestRule.onNodeWithTag("about_dialog").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("about_app_name").assertIsDisplayed().assertTextContains("মেডিসিপ্ল্যানার")
+        composeTestRule.onNodeWithTag("about_app_name").assertIsDisplayed().assertTextContains("মেডিকেয়ার")
         composeTestRule.onNodeWithTag("about_app_version").assertIsDisplayed().assertTextContains("সংস্করণ ১.০.০")
         composeTestRule.onNodeWithTag("about_privacy_button").assertIsDisplayed().performClick()
         composeTestRule.waitForIdle()

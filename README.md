@@ -1,4 +1,4 @@
-# MediciPlanner (মেডিসিপ্ল্যানার)
+# Medicare (মেডিকেয়ার)
 
 A Bengali-first, offline-first Android app for managing prescriptions and medicine reminders for a family. Built with Kotlin and Jetpack Compose.
 
