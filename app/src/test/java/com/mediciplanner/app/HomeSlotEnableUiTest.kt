@@ -68,6 +68,7 @@ class HomeSlotEnableUiTest {
                     schedule = sched,
                     isTaken = false,
                     isSlotActive = enabledAt0529,
+                    isSlotPast = false,
                     onMarkAsTaken = { takenClicks++ },
                     onClick = { detailCardClicks++ }
                 )
@@ -94,6 +95,32 @@ class HomeSlotEnableUiTest {
         composeTestRule.onNodeWithTag("medicine_card_med-slot-ui")
             .performTouchInput { click(percentOffset(0.5f, 0.2f)) }
         assertEquals(1, detailCardClicks)
+    }
+
+    @Test
+    fun pastSlot_disablesTakeButton_showsTimePassed_notNotTimeYet() {
+        val med = sampleMedicine()
+        val sched = morningSchedule()
+
+        composeTestRule.setContent {
+            MediciTheme {
+                MedicineCard(
+                    medicine = med,
+                    schedule = sched,
+                    isTaken = false,
+                    isSlotActive = false,
+                    isSlotPast = true,
+                    onMarkAsTaken = {},
+                    onClick = {}
+                )
+            }
+        }
+        composeTestRule.mainClock.advanceTimeBy(300)
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("medicine_card_take_button_med-slot-ui").assertIsNotEnabled()
+        composeTestRule.onNodeWithText("সময় পেরিয়ে গেছে").assertIsDisplayed()
+        composeTestRule.onNodeWithText("সময় হয়নি").assertDoesNotExist()
     }
 
     @Test
