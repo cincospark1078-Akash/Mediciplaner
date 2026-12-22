@@ -117,6 +117,7 @@ class Bug20SlotActivationTest {
                     schedule = sched,
                     isTaken = false,
                     isSlotActive = false,
+                    isSlotPast = false,
                     onMarkAsTaken = { clickedCount++ }
                 )
             }
@@ -175,6 +176,7 @@ class Bug20SlotActivationTest {
                     schedules = listOf(sched),
                     isTaken = false,
                     isSlotActive = false,
+                    isSlotPast = false,
                     onTakeNowClick = { clickedCount++ },
                     onDismiss = {}
                 )
@@ -239,7 +241,8 @@ class Bug20SlotActivationTest {
                     medicine = med,
                     schedule = sched,
                     onMarkAsTaken = {},
-                    isSlotActive = activeState.value
+                    isSlotActive = activeState.value,
+                    isSlotPast = false
                 )
             }
         }
@@ -256,6 +259,52 @@ class Bug20SlotActivationTest {
         composeTestRule.onNodeWithTag("mark_as_taken_button")
             .assertIsDisplayed()
             .assertIsEnabled()
+        composeTestRule.onNodeWithText("সময় হয়নি").assertDoesNotExist()
+    }
+
+    @Test
+    fun testNextReminderCardPastWindowShowsTimePassedNotNotYet() {
+        val med = sampleMedicine()
+        val sched = sampleSchedule("20:00")
+        val reminder = ReminderEntity(
+            id = "rem-20-past",
+            doseScheduleId = sched.id,
+            scheduledAt = "2026-11-18T20:00:00",
+            status = ReminderStatus.PENDING
+        )
+        composeTestRule.setContent {
+            MediciTheme {
+                NextReminderCard(
+                    reminder = reminder,
+                    medicine = med,
+                    schedule = sched,
+                    onMarkAsTaken = {},
+                    isSlotActive = false,
+                    isSlotPast = true
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("mark_as_taken_button").assertIsNotEnabled()
+        composeTestRule.onNodeWithText("সময় পেরিয়ে গেছে").assertIsDisplayed()
+        composeTestRule.onNodeWithText("সময় হয়নি").assertDoesNotExist()
+    }
+
+    @Test
+    fun testDetailSheetPastWindowShowsTimePassedNotNotYet() {
+        composeTestRule.setContent {
+            MediciTheme {
+                MedicineDetailBottomSheet(
+                    medicine = sampleMedicine(),
+                    schedules = listOf(sampleSchedule("08:00")),
+                    isSlotActive = false,
+                    isSlotPast = true,
+                    onDismiss = {}
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("সময় পেরিয়ে গেছে").assertIsDisplayed()
         composeTestRule.onNodeWithText("সময় হয়নি").assertDoesNotExist()
     }
 }

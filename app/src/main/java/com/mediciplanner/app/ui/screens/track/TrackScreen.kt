@@ -2294,7 +2294,9 @@ private fun HistoryDoseCard(
                     )
                 } else if (isPending && !doseItem.isSlotActive) {
                     Text(
-                        text = stringResource(R.string.slot_not_time_yet),
+                        text = stringResource(
+                            if (doseItem.isSlotPast) R.string.slot_time_passed else R.string.slot_not_time_yet
+                        ),
                         style = MaterialTheme.typography.labelMedium,
                         color = MediciTheme.colors.textSecondary,
                         maxLines = 1,

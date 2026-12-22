@@ -52,6 +52,8 @@ import com.mediciplanner.app.core.theme.MediciTheme
 import com.mediciplanner.app.core.util.SlotActivationHelper
 import com.mediciplanner.app.core.util.formatTime
 import com.mediciplanner.app.core.util.isSlotEnabled
+import com.mediciplanner.app.core.util.SlotTimeState
+import com.mediciplanner.app.core.util.slotTimeState
 import com.mediciplanner.app.data.local.entity.DoseScheduleEntity
 import com.mediciplanner.app.data.local.entity.MedicineEntity
 import com.mediciplanner.app.data.local.entity.ReminderEntity
@@ -79,6 +81,13 @@ fun NextReminderCard(
             customStartTime = SlotActivationHelper.parseScheduledTime(it.time)
         )
     } ?: true,
+    isSlotPast: Boolean = schedule?.let {
+        slotTimeState(
+            now = LocalTime.now(),
+            slot = it.slot,
+            customStartTime = SlotActivationHelper.parseScheduledTime(it.time)
+        ) == SlotTimeState.PAST
+    } ?: false,
     modifier: Modifier = Modifier
 ) {
     if (reminder == null || medicine == null || schedule == null) {
@@ -364,14 +373,17 @@ fun NextReminderCard(
                                     horizontalArrangement = Arrangement.Center,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Check,
-                                        contentDescription = null,
-                                        tint = buttonTextColor,
-                                        modifier = Modifier
-                                            .padding(end = MediciTheme.spacing.small)
-                                            .size(18.dp)
-                                    )
+                                    // A greyed-out button must not show a tick (reads as "already taken").
+                                    if (isSlotActive) {
+                                        Icon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = null,
+                                            tint = buttonTextColor,
+                                            modifier = Modifier
+                                                .padding(end = MediciTheme.spacing.small)
+                                                .size(18.dp)
+                                        )
+                                    }
                                     Text(
                                         text = stringResource(R.string.action_mark_taken),
                                         style = MaterialTheme.typography.titleMedium,
@@ -386,7 +398,9 @@ fun NextReminderCard(
 
                             if (!isSlotActive) {
                                 Text(
-                                    text = stringResource(R.string.slot_not_time_yet),
+                                    text = stringResource(
+                                        if (isSlotPast) R.string.slot_time_passed else R.string.slot_not_time_yet
+                                    ),
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Medium,
                                     color = MediciTheme.colors.onPrimary.copy(alpha = 0.9f),

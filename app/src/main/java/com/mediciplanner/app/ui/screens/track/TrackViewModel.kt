@@ -8,6 +8,8 @@ import com.mediciplanner.app.R
 import com.mediciplanner.app.core.util.SlotActivationHelper
 import com.mediciplanner.app.core.util.UnitHelper
 import com.mediciplanner.app.core.util.isSlotEnabled
+import com.mediciplanner.app.core.util.SlotTimeState
+import com.mediciplanner.app.core.util.slotTimeState
 import com.mediciplanner.app.core.util.parsePrescriptionDateToLocalDate
 import com.mediciplanner.app.data.local.entity.DoseScheduleEntity
 import com.mediciplanner.app.data.local.entity.DoseSlot
@@ -57,7 +59,9 @@ data class TrackDoseItem(
     val scheduledTime: String,
     val takenAt: String? = null,
     val patientId: Long? = null,
-    val isSlotActive: Boolean = true
+    val isSlotActive: Boolean = true,
+    /** Today's slot whose window is already over (label: time passed, not 'not yet'). */
+    val isSlotPast: Boolean = false
 )
 
 data class TrackUiState(
@@ -272,7 +276,12 @@ class TrackViewModel(
                                 scheduledTime = sched.time,
                                 takenAt = matchingReminder?.takenAt,
                                 patientId = prescWithMeds.prescription.patientId,
-                                isSlotActive = isSlotActive
+                                isSlotActive = isSlotActive,
+                                isSlotPast = date == today && slotTimeState(
+                                    now = now.toLocalTime(),
+                                    slot = sched.slot,
+                                    customStartTime = SlotActivationHelper.parseScheduledTime(sched.time)
+                                ) == SlotTimeState.PAST
                             )
                         )
                     }
