@@ -1,6 +1,6 @@
 <resources>
-    <string name="app_name">MediciPlanner</string>
-    <string name="app_name_bengali">মেডিসিপ্ল্যানার</string>
+    <string name="app_name">Medicare</string>
+    <string name="app_name_bengali">মেডিকেয়ার</string>
 
     <!-- Navigation -->
     <string name="nav_home">হোম</string>
@@ -550,7 +550,7 @@
     <string name="settings_restore_confirm_btn">হ্যাঁ, রিস্টোর করুন</string>
     <string name="settings_cancel_btn">বাতিল</string>
     <string name="settings_ok_btn">ঠিক আছে</string>
-    <string name="settings_app_name">MediciPlanner</string>
+    <string name="settings_app_name">Medicare</string>
     <string name="settings_app_version">সংস্করণ ১.০.০</string>
     <string name="settings_backup_success_toast">ডেটা ব্যাকআপ হয়েছে। \'Downloads\' ফোল্ডারে দেখুন।</string>
     <string name="settings_backup_error_toast">ব্যাকআপ তৈরি করা সম্ভব হয়নি</string>
@@ -648,9 +648,9 @@
     <string name="notification_setting_sound_title">নোটিফিকেশন সাউন্ড</string>
     <string name="notification_setting_sound_desc">রিমাইন্ডারের সাথে অ্যালার্ট সাউন্ড বাজবে</string>
     <string name="notification_system_settings_btn">সিস্টেম নোটিফিকেশন সেটিংস খুলুন</string>
-    <string name="about_app_name">মেডিসিপ্ল্যানার</string>
+    <string name="about_app_name">মেডিকেয়ার</string>
     <string name="about_app_version">সংস্করণ ১.০.০</string>
-    <string name="about_app_desc">মেডিসিপ্ল্যানার আপনার দৈনিক ওষুধের সময়সূচী, প্রেসক্রিপশন এবং ডাক্তারের ফলো-আপ সহজে পরিচালনা করার জন্য তৈরি একটি নিরাপদ ও অফলাইন-বান্ধব স্বাস্থ্য সহায়ক অ্যাপ।</string>
+    <string name="about_app_desc">মেডিকেয়ার আপনার দৈনিক ওষুধের সময়সূচী, প্রেসক্রিপশন এবং ডাক্তারের ফলো-আপ সহজে পরিচালনা করার জন্য তৈরি একটি নিরাপদ ও অফলাইন-বান্ধব স্বাস্থ্য সহায়ক অ্যাপ।</string>
     <string name="about_privacy_policy">Privacy Policy</string>
     <string name="about_terms">Terms</string>
     <string name="about_privacy_summary">আপনার সমস্ত প্রেসক্রিপশন, ওষুধ ও স্বাস্থ্য সংক্রান্ত তথ্য সম্পূর্ণরূপে আপনার ডিভাইসেই সংরক্ষিত থাকে। কোনো ব্যক্তিগত তথ্য বাইরে পাঠানো হয় না।</string>
