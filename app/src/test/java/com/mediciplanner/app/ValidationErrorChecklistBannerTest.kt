@@ -298,6 +298,10 @@ class ValidationErrorChecklistBannerTest {
             .assertIsDisplayed()
             .assertTextEquals("মাত্রার একক: ওষুধের ধরন অনুযায়ী সঠিক মাত্রার একক নির্বাচন করুন (ওষুধের নামে যেমন 500 mg লিখুন)")
 
+        // A failed Save now routes through the same jump hook (handleChecklistIssueJump), so the hook
+        // fires once for Save itself. Reset so the assertions below count only Next/row-tap jumps.
+        jumpedIssues.clear()
+
         // Tap "পরবর্তী" twice -> cycles Med 0 STRENGTH_UNIT then Med 1 STRENGTH_UNIT
         composeTestRule.onNodeWithTag("validation_checklist_next_button").performClick()
         composeTestRule.onNodeWithTag("validation_checklist_next_button").performClick()
