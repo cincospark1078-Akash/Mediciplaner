@@ -310,9 +310,10 @@ class ValidationErrorChecklistBannerTest {
         assertEquals(2, jumpedIssues.size)
         val firstJump = jumpedIssues[0].target as PrescriptionValidationTarget.MedicineField
         val secondJump = jumpedIssues[1].target as PrescriptionValidationTarget.MedicineField
-        assertEquals(0, firstJump.medicineIndex)
+        // The failed Save already jumped to Med 0's issue, so Next continues from there: Med 1, then wraps to Med 0.
+        assertEquals(1, firstJump.medicineIndex)
         assertEquals(MedicineErrorField.STRENGTH_UNIT, firstJump.field)
-        assertEquals(1, secondJump.medicineIndex)
+        assertEquals(0, secondJump.medicineIndex)
         assertEquals(MedicineErrorField.STRENGTH_UNIT, secondJump.field)
 
         // Tap Med 0 row directly -> invokes hook with Med 0 STRENGTH_UNIT
