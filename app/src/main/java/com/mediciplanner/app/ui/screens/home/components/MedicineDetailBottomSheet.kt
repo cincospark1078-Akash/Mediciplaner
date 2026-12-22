@@ -69,7 +69,9 @@ import com.mediciplanner.app.core.util.OngoingStockCalculator
 import com.mediciplanner.app.core.util.SlotActivationHelper
 import com.mediciplanner.app.core.util.StockEscalationLevel
 import com.mediciplanner.app.core.util.formatTime
+import com.mediciplanner.app.core.util.SlotTimeState
 import com.mediciplanner.app.core.util.isSlotEnabled
+import com.mediciplanner.app.core.util.slotTimeState
 import com.mediciplanner.app.data.local.entity.DoseScheduleEntity
 import com.mediciplanner.app.data.local.entity.DoseSlot
 import com.mediciplanner.app.data.local.entity.MedicineEntity
@@ -500,15 +502,13 @@ private fun MedicineDetailPageContent(
                         val amountStr = DoseAmountHelper.formatDoseAmount(sched.doseAmount, useBengaliDigits = true)
                         val timeStr = toBengaliDigits(formatTime(sched.time, is24Hour))
                         val unitStr = resolveDisplayDoseUnit(sched.doseUnit, medicine.type)
-                        val slotFoodRule = sched.foodRuleOverride ?: sched.foodRule
-                        val foodRuleStr = stringResource(getFoodRuleResId(slotFoodRule))
+                        // Food rule is shown once, in its own row below (not repeated per slot line).
                         val rowText = stringResource(
                             R.string.medicine_detail_time_slot,
                             slotName,
                             timeStr,
                             amountStr,
-                            unitStr,
-                            foodRuleStr
+                            unitStr
                         ).removePrefix("• ").trim()
 
                         Row(
@@ -814,7 +814,16 @@ private fun MedicineDetailPageContent(
 
             if (!isTaken && !isSlotActive) {
                 Text(
-                    text = stringResource(R.string.slot_not_time_yet),
+                    text = stringResource(
+                        if (schedules.isNotEmpty() && schedules.all {
+                                slotTimeState(
+                                    now = LocalTime.now(),
+                                    slot = it.slot,
+                                    customStartTime = SlotActivationHelper.parseScheduledTime(it.time)
+                                ) == SlotTimeState.PAST
+                            }
+                        ) R.string.slot_time_passed else R.string.slot_not_time_yet
+                    ),
                     style = MaterialTheme.typography.labelMedium,
                     color = MediciTheme.colors.textSecondary,
                     textAlign = TextAlign.Center,
