@@ -58,6 +58,21 @@ class FollowUpAndSettingsTest {
         followUpViewModel = FollowUpViewModel(followUpRepository, reminderScheduler)
     }
 
+    /**
+     * addFollowUp() inserts and then schedules inside viewModelScope, while uiState can emit as soon as
+     * the row is visible, so the alarm may not exist yet when the test looks. Poll instead of racing.
+     */
+    private fun awaitScheduledAlarm(timeoutMs: Long = 5_000): org.robolectric.shadows.ShadowAlarmManager.ScheduledAlarm? {
+        val shadow = Shadows.shadowOf(alarmManager)
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            val alarm = shadow.nextScheduledAlarm ?: shadow.scheduledAlarms.firstOrNull()
+            if (alarm != null) return alarm
+            Thread.sleep(25)
+        }
+        return null
+    }
+
     @After
     fun tearDown() {
         Dispatchers.resetMain()
@@ -84,8 +99,7 @@ class FollowUpAndSettingsTest {
         testScheduler.advanceUntilIdle()
 
         // Verify alarm scheduled via Robolectric ShadowAlarmManager
-        val shadowAlarmManager = Shadows.shadowOf(alarmManager)
-        val nextScheduledAlarm = shadowAlarmManager.nextScheduledAlarm ?: shadowAlarmManager.scheduledAlarms.firstOrNull()
+        val nextScheduledAlarm = awaitScheduledAlarm()
         assertNotNull(nextScheduledAlarm)
 
         // Verify the trigger time is approximately 9:00 AM on that future date
@@ -136,8 +150,7 @@ class FollowUpAndSettingsTest {
 
         testScheduler.advanceUntilIdle()
 
-        val shadowAlarmManager = Shadows.shadowOf(alarmManager)
-        val nextScheduledAlarm = shadowAlarmManager.nextScheduledAlarm ?: shadowAlarmManager.scheduledAlarms.firstOrNull()
+        val nextScheduledAlarm = awaitScheduledAlarm()
         assertNotNull(nextScheduledAlarm)
 
         // Verify the trigger time is exactly 15:30 (3:30 PM) on that future date
