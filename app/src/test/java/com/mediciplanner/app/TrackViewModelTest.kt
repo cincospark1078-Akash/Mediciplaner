@@ -511,7 +511,7 @@ class TrackViewModelTest {
         vm.markAsTaken(pmDose)
         val savedPmReminder = withTimeout(5000) {
             reminderDao.getAllReminders().first { list ->
-                list.any { it.doseScheduleId == "sched-pm" && it.status == ReminderStatus.TAKEN }
+                list.any { it.doseScheduleId == "sched-pm" && it.status == ReminderStatus.TAKEN && it.takenAt != null }
             }.first { it.doseScheduleId == "sched-pm" }
         }
         assertEquals("${todayIso}T14:30:00", savedPmReminder.scheduledAt)
@@ -529,7 +529,7 @@ class TrackViewModelTest {
         vm.markAsTaken(amDose)
         val savedAmReminder = withTimeout(5000) {
             reminderDao.getAllReminders().first { list ->
-                list.any { it.doseScheduleId == "sched-am" && it.status == ReminderStatus.TAKEN }
+                list.any { it.doseScheduleId == "sched-am" && it.status == ReminderStatus.TAKEN && it.takenAt != null }
             }.first { it.doseScheduleId == "sched-am" }
         }
         assertEquals("${todayIso}T08:00:00", savedAmReminder.scheduledAt)
