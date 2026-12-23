@@ -136,7 +136,8 @@ class TimeFormatTest {
                     carouselVm.timeFormat.value != ThemePreferences.TIME_FORMAT_24H) &&
             System.currentTimeMillis() < deadline
         ) {
-            kotlinx.coroutines.delay(25)
+            // Real wait: a virtual delay() inside runTest spins without letting DataStore IO progress.
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { kotlinx.coroutines.delay(25) }
         }
 
         assertTrue(homeVm.uiState.value.is24Hour)
@@ -152,7 +153,8 @@ class TimeFormatTest {
                     carouselVm.timeFormat.value != ThemePreferences.TIME_FORMAT_12H) &&
             System.currentTimeMillis() < deadline2
         ) {
-            kotlinx.coroutines.delay(25)
+            // Real wait: a virtual delay() inside runTest spins without letting DataStore IO progress.
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { kotlinx.coroutines.delay(25) }
         }
 
         assertFalse(homeVm.uiState.value.is24Hour)
@@ -336,7 +338,8 @@ class TimeFormatTest {
         val job = backgroundScope.launch { followUpVm.uiState.collect {} }
         val deadline = System.currentTimeMillis() + 3000L
         while (!followUpVm.uiState.value.is24Hour && System.currentTimeMillis() < deadline) {
-            kotlinx.coroutines.delay(25)
+            // Real wait: a virtual delay() inside runTest spins without letting DataStore IO progress.
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { kotlinx.coroutines.delay(25) }
         }
         assertTrue(followUpVm.uiState.value.is24Hour)
 
