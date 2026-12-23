@@ -44,7 +44,9 @@ import com.mediciplanner.app.ui.screens.prescription.components.MedicineFormCard
 import com.mediciplanner.app.ui.screens.prescription.components.PrescriptionDetailBottomSheet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -424,12 +426,22 @@ class AsNeededMedicineUiTest {
                 val patients = app.database.patientDao().getAllPatients().first().map { it.id }
                 "patientId=$patientId activeFlow=$active patients=$patients allLatest=${all.map { it.prescription.id + '/' + it.prescription.patientId }} forPatient=${forPatient.size}"
             }
+            val lifecycleState = "n/a"
+            val chainResult = runBlocking {
+                try {
+                    kotlinx.coroutines.withTimeout(5_000) {
+                        app.activePatientRepository.activePatientId
+                            .flatMapLatest { id -> app.prescriptionRepository.prescriptionsWithMedicinesForPatient(id) }
+                            .first { it.isNotEmpty() }.size.toString()
+                    }
+                } catch (t: Throwable) { "chain-failed:" + t::class.simpleName }
+            }
             val merged = composeTestRule.onAllNodesWithTag("prescription_card_$presId").fetchSemanticsNodes().size
             val unmerged = composeTestRule.onAllNodesWithTag("prescription_card_$presId", useUnmergedTree = true).fetchSemanticsNodes().size
             val listNodes = composeTestRule.onAllNodesWithTag("prescriptions_list", useUnmergedTree = true).fetchSemanticsNodes().size
             val tree = composeTestRule.onRoot(useUnmergedTree = true).printToString(maxDepth = 14)
             val texts = tree.lines().filter { it.contains("Text =") || it.contains("Tag:") }.joinToString(" || ") { it.trim().take(90) }
-            throw AssertionError("DIAG2: $dbInfo merged=$merged unmerged=$unmerged listNodes=$listNodes\nTEXTS: " + texts.take(2200), e)
+            throw AssertionError("DIAG3: lifecycle=$lifecycleState chain=$chainResult $dbInfo merged=$merged unmerged=$unmerged listNodes=$listNodes\nTEXTS: " + texts.take(2200), e)
         }
         composeTestRule.onNodeWithTag("prescription_card_$presId").performClick()
 
