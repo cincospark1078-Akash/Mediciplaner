@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.ui.components.LateDoseConfirmDialog
 import com.mediciplanner.app.ui.components.ApplyModalWindowBlurBehind
 import com.mediciplanner.app.ui.components.modalBackdropScrimColor
 import com.mediciplanner.app.core.util.DoseAmountHelper
@@ -762,7 +763,25 @@ private fun MedicineDetailPageContent(
         if (!isReadOnly && !medicine.isAsNeeded) {
             Spacer(modifier = Modifier.height(MediciTheme.spacing.small))
 
-            val isButtonEnabled = !isTaken && isSlotActive
+            // A passed window stays actionable; late take asks for confirmation first.
+            val isLateTake = page.isSlotPast && !isSlotActive
+            val isButtonEnabled = !isTaken && (isSlotActive || page.isSlotPast)
+            var showLateConfirm by remember { mutableStateOf(false) }
+            val doTake = {
+                onTakeNowClick()
+                if (dismissOnTake) {
+                    onDismiss()
+                }
+            }
+            if (showLateConfirm) {
+                LateDoseConfirmDialog(
+                    onConfirm = {
+                        showLateConfirm = false
+                        doTake()
+                    },
+                    onDismiss = { showLateConfirm = false }
+                )
+            }
             val disabledBgColor = if (isTaken) {
                 MediciTheme.colors.success
             } else {
@@ -776,12 +795,7 @@ private fun MedicineDetailPageContent(
 
             // Prominent "গ্রহণ করেছি" (Take Now) or "সম্পন্ন" (Already Completed) button
             BouncingButton(
-                onClick = {
-                    onTakeNowClick()
-                    if (dismissOnTake) {
-                        onDismiss()
-                    }
-                },
+                onClick = { if (isLateTake) showLateConfirm = true else doTake() },
                 enabled = isButtonEnabled,
                 shape = RoundedCornerShape(20.dp),
                 colors = ButtonDefaults.buttonColors(
@@ -829,7 +843,7 @@ private fun MedicineDetailPageContent(
                 }
             }
 
-            if (!isTaken && !isSlotActive) {
+            if (!isTaken && (!isSlotActive || page.isSlotPast)) {
                 Text(
                     text = stringResource(
                         if (page.isSlotPast) R.string.slot_time_passed else R.string.slot_not_time_yet

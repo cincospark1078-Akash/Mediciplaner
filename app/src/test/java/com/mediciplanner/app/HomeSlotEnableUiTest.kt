@@ -98,9 +98,10 @@ class HomeSlotEnableUiTest {
     }
 
     @Test
-    fun pastSlot_disablesTakeButton_showsTimePassed_notNotTimeYet() {
+    fun pastSlot_staysActionable_showsTimePassed_andLateTakeNeedsConfirmation() {
         val med = sampleMedicine()
         val sched = morningSchedule()
+        var takenClicks = 0
 
         composeTestRule.setContent {
             MediciTheme {
@@ -110,7 +111,7 @@ class HomeSlotEnableUiTest {
                     isTaken = false,
                     isSlotActive = false,
                     isSlotPast = true,
-                    onMarkAsTaken = {},
+                    onMarkAsTaken = { takenClicks++ },
                     onClick = {}
                 )
             }
@@ -118,9 +119,25 @@ class HomeSlotEnableUiTest {
         composeTestRule.mainClock.advanceTimeBy(300)
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithTag("medicine_card_take_button_med-slot-ui").assertIsNotEnabled()
+        // Both choices stay available: the app cannot know if the dose was taken but not logged.
+        composeTestRule.onNodeWithTag("medicine_card_take_button_med-slot-ui").assertIsEnabled()
+        composeTestRule.onNodeWithTag("medicine_card_miss_button_med-slot-ui").assertIsDisplayed()
         composeTestRule.onNodeWithText("সময় পেরিয়ে গেছে").assertIsDisplayed()
         composeTestRule.onNodeWithText("সময় হয়নি").assertDoesNotExist()
+
+        // Late take: nothing is recorded until the user confirms.
+        composeTestRule.onNodeWithTag("medicine_card_take_button_med-slot-ui").performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(0, takenClicks)
+        composeTestRule.onNodeWithTag("late_dose_confirm_cancel").performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(0, takenClicks)
+
+        composeTestRule.onNodeWithTag("medicine_card_take_button_med-slot-ui").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("late_dose_confirm_action").performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(1, takenClicks)
     }
 
     @Test

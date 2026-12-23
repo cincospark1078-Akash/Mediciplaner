@@ -515,6 +515,25 @@ class TrackViewModelTest {
             }.first { it.doseScheduleId == "sched-pm" }
         }
         assertEquals("${todayIso}T14:30:00", savedPmReminder.scheduledAt)
+
+        // takenAt is the real clock time of the tap (injected "now" = 14:00), never the scheduled time.
+        val clockNow = LocalDateTime.of(fixedToday, LocalTime.of(14, 0))
+        assertEquals(clockNow, LocalDateTime.parse(savedPmReminder.takenAt))
+
+        // A slot whose window already passed (08:00 AM at 14:00) is "past" (not "not yet") and can still be
+        // logged late: the record keeps the 08:00 schedule and stores the real tap time as takenAt.
+        val amDose = byId.getValue("sched-am")
+        assertTrue(amDose.isSlotPast)
+        assertFalse(byId.getValue("sched-pm").isSlotPast)
+        assertFalse(byId.getValue("sched-seconds").isSlotPast)
+        vm.markAsTaken(amDose)
+        val savedAmReminder = withTimeout(5000) {
+            reminderDao.getAllReminders().first { list ->
+                list.any { it.doseScheduleId == "sched-am" && it.status == ReminderStatus.TAKEN }
+            }.first { it.doseScheduleId == "sched-am" }
+        }
+        assertEquals("${todayIso}T08:00:00", savedAmReminder.scheduledAt)
+        assertEquals(clockNow, LocalDateTime.parse(savedAmReminder.takenAt))
     }
 
     @Test

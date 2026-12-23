@@ -686,6 +686,9 @@
 
     <!-- Slot Activation Window -->
     <string name="slot_not_time_yet">সময় হয়নি</string>
+    <string name="late_dose_confirm_title">দেরিতে ওষুধ নেওয়া</string>
+    <string name="late_dose_confirm_body">এই স্লটের সময় পেরিয়ে গেছে। এখনকার সময়টাই আসল গ্রহণের সময় হিসেবে রেকর্ড হবে। পরের ডোজের সময় কাছাকাছি হলে বা সন্দেহ থাকলে ডাক্তার বা ফার্মাসিস্টের পরামর্শ নিন।</string>
+    <string name="late_dose_confirm_action">রেকর্ড করুন</string>
     <string name="slot_time_passed">সময় পেরিয়ে গেছে</string>
     <string name="track_future_date_disabled">তারিখ এখনো আসেনি</string>
 

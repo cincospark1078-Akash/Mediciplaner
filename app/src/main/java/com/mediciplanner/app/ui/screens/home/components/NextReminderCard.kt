@@ -57,6 +57,7 @@ import com.mediciplanner.app.core.util.slotTimeState
 import com.mediciplanner.app.data.local.entity.DoseScheduleEntity
 import com.mediciplanner.app.data.local.entity.MedicineEntity
 import com.mediciplanner.app.data.local.entity.ReminderEntity
+import com.mediciplanner.app.ui.components.LateDoseConfirmDialog
 import com.mediciplanner.app.ui.components.BouncingButton
 import com.mediciplanner.app.ui.screens.home.toBengaliDigits
 import com.mediciplanner.app.ui.screens.prescription.getDoseSlotResId
@@ -329,7 +330,32 @@ fun NextReminderCard(
                         }
 
                         // Bottom: CTA Button "গ্রহণ করেছি"
-                        val buttonTextColor = if (isSlotActive) {
+                        // A passed window stays actionable; late take asks for confirmation first.
+                        val canAct = isSlotActive || isSlotPast
+                        var showLateConfirm by remember { mutableStateOf(false) }
+                        val doMark = {
+                            isMarkedCompleted = true
+                            try {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            } catch (_: Exception) {}
+                            coroutineScope.launch {
+                                // Animate smoothly out before triggering state update
+                                isCardVisible = false
+                                delay(250)
+                                onMarkAsTaken(reminder.id)
+                            }
+                            Unit
+                        }
+                        if (showLateConfirm) {
+                            LateDoseConfirmDialog(
+                                onConfirm = {
+                                    showLateConfirm = false
+                                    if (!isMarkedCompleted) doMark()
+                                },
+                                onDismiss = { showLateConfirm = false }
+                            )
+                        }
+                        val buttonTextColor = if (canAct) {
                             MediciTheme.colors.primary
                         } else {
                             MediciTheme.colors.textSecondary.copy(alpha = 0.7f)
@@ -341,20 +367,11 @@ fun NextReminderCard(
                         ) {
                             BouncingButton(
                                 onClick = {
-                                    if (!isMarkedCompleted && isSlotActive) {
-                                        isMarkedCompleted = true
-                                        try {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        } catch (_: Exception) {}
-                                        coroutineScope.launch {
-                                            // Animate smoothly out before triggering state update
-                                            isCardVisible = false
-                                            delay(250)
-                                            onMarkAsTaken(reminder.id)
-                                        }
+                                    if (!isMarkedCompleted && canAct) {
+                                        if (isSlotPast && !isSlotActive) showLateConfirm = true else doMark()
                                     }
                                 },
-                                enabled = isSlotActive && !isMarkedCompleted,
+                                enabled = canAct && !isMarkedCompleted,
                                 shape = RoundedCornerShape(50),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = MediciTheme.colors.cardBackground,
@@ -362,7 +379,7 @@ fun NextReminderCard(
                                     disabledContainerColor = MediciTheme.colors.surface.copy(alpha = 0.55f),
                                     disabledContentColor = MediciTheme.colors.textSecondary.copy(alpha = 0.7f)
                                 ),
-                                shadowElevation = if (isSlotActive) 3.dp else 0.dp,
+                                shadowElevation = if (canAct) 3.dp else 0.dp,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = 48.dp)
@@ -374,7 +391,7 @@ fun NextReminderCard(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     // A greyed-out button must not show a tick (reads as "already taken").
-                                    if (isSlotActive) {
+                                    if (canAct) {
                                         Icon(
                                             imageVector = Icons.Default.Check,
                                             contentDescription = null,
@@ -396,7 +413,7 @@ fun NextReminderCard(
                                 }
                             }
 
-                            if (!isSlotActive) {
+                            if (!isSlotActive || isSlotPast) {
                                 Text(
                                     text = stringResource(
                                         if (isSlotPast) R.string.slot_time_passed else R.string.slot_not_time_yet
