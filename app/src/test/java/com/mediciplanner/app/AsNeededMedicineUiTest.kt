@@ -18,6 +18,8 @@ import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
@@ -408,8 +410,22 @@ class AsNeededMedicineUiTest {
             }
         }
 
-        composeTestRule.waitUntil(timeoutMillis = 20_000) {
-            composeTestRule.hasTag("prescription_card_$presId")
+        try {
+            composeTestRule.waitUntil(timeoutMillis = 20_000) {
+                composeTestRule.hasTag("prescription_card_$presId")
+            }
+        } catch (e: androidx.compose.ui.test.ComposeTimeoutException) {
+            // DIAGNOSTIC: explain why the list is empty.
+            val dbInfo = runBlocking {
+                val dao = app.database.prescriptionDao()
+                val all = dao.getAllPrescriptionsWithMedicines().first()
+                val forPatient = dao.getPrescriptionsWithMedicinesForPatient(patientId).first()
+                val active = app.activePatientRepository.activePatientId.first()
+                val patients = app.database.patientDao().getAllPatients().first().map { it.id }
+                "patientId=$patientId activeFlow=$active patients=$patients allLatest=${all.map { it.prescription.id + '/' + it.prescription.patientId }} forPatient=${forPatient.size}"
+            }
+            val tree = composeTestRule.onRoot().printToString(maxDepth = 6)
+            throw AssertionError("DIAG: $dbInfo\nTREE:\n" + tree.take(1800), e)
         }
         composeTestRule.onNodeWithTag("prescription_card_$presId").performClick()
 
