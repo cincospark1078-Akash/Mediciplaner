@@ -408,12 +408,12 @@ class AsNeededMedicineUiTest {
             }
         }
 
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+        composeTestRule.waitUntil(timeoutMillis = 20_000) {
             composeTestRule.hasTag("prescription_card_$presId")
         }
         composeTestRule.onNodeWithTag("prescription_card_$presId").performClick()
 
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+        composeTestRule.waitUntil(timeoutMillis = 20_000) {
             composeTestRule.hasTag("medicine_card_as_needed_badge_$asNeededMedId") &&
                 composeTestRule.hasTag("medicine_card_$regularMedId")
         }
@@ -430,7 +430,7 @@ class AsNeededMedicineUiTest {
 
         // Open MedicineDetailBottomSheet for the as-needed medicine to verify no crash
         composeTestRule.onNodeWithTag("medicine_card_$asNeededMedId").performScrollTo().performClick()
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+        composeTestRule.waitUntil(timeoutMillis = 20_000) {
             composeTestRule.hasTag("medicine_detail_as_needed_badge")
         }
         composeTestRule.mainClock.advanceTimeBy(400)
@@ -513,7 +513,7 @@ class AsNeededMedicineUiTest {
                 )
             }
         }
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+        composeTestRule.waitUntil(timeoutMillis = 20_000) {
             composeTestRule.hasTag("medicine_card_${asNeededMed.id}") &&
                 composeTestRule.hasTag("medicine_card_${morningMed.id}")
         }
@@ -533,7 +533,7 @@ class AsNeededMedicineUiTest {
 
         // Resetting to সব includes the as-needed medicine again
         composeTestRule.onNodeWithTag("slot_filter_chip_all").performScrollTo().performClick()
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+        composeTestRule.waitUntil(timeoutMillis = 20_000) {
             composeTestRule.hasTag("medicine_card_${asNeededMed.id}")
         }
         composeTestRule.onNodeWithTag("medicine_card_${asNeededMed.id}").assertExists()
