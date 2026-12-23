@@ -285,7 +285,8 @@ class Bug20SlotActivationTest {
             }
         }
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("mark_as_taken_button").assertIsNotEnabled()
+        // Past window stays actionable (late take asks for confirmation first).
+        composeTestRule.onNodeWithTag("mark_as_taken_button").assertIsEnabled()
         composeTestRule.onNodeWithText("সময় পেরিয়ে গেছে").assertIsDisplayed()
         composeTestRule.onNodeWithText("সময় হয়নি").assertDoesNotExist()
     }

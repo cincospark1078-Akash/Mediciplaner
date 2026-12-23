@@ -119,6 +119,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mediciplanner.app.MediciApplication
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.ui.components.LateDoseConfirmDialog
 import com.mediciplanner.app.ui.components.ApplyModalWindowBlurBehind
 import com.mediciplanner.app.ui.components.modalBackdropScrimColor
 import com.mediciplanner.app.core.util.formatTime
@@ -2292,7 +2293,7 @@ private fun HistoryDoseCard(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.testTag("track_future_date_disabled_${doseItem.schedule.id}")
                     )
-                } else if (isPending && !doseItem.isSlotActive) {
+                } else if (isPending && (!doseItem.isSlotActive || doseItem.isSlotPast)) {
                     Text(
                         text = stringResource(
                             if (doseItem.isSlotPast) R.string.slot_time_passed else R.string.slot_not_time_yet
@@ -2402,12 +2403,28 @@ private fun HistoryDoseCard(
                 else -> {
                     // Pending state
                     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-                    val canMarkPending = !isFutureDate && doseItem.isSlotActive
+                    // A passed window (today) stays actionable; late take asks for confirmation first.
+                    val canMarkPending = !isFutureDate && (doseItem.isSlotActive || doseItem.isSlotPast)
+                    var showLateConfirm by remember { mutableStateOf(false) }
+                    if (showLateConfirm) {
+                        LateDoseConfirmDialog(
+                            onConfirm = {
+                                showLateConfirm = false
+                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                onMarkTaken()
+                            },
+                            onDismiss = { showLateConfirm = false }
+                        )
+                    }
                     IconButton(
                         onClick = {
                             if (canMarkPending) {
-                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                                onMarkTaken()
+                                if (doseItem.isSlotPast && !doseItem.isSlotActive) {
+                                    showLateConfirm = true
+                                } else {
+                                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                    onMarkTaken()
+                                }
                             }
                         },
                         enabled = canMarkPending,

@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.ui.components.LateDoseConfirmDialog
 import com.mediciplanner.app.ui.components.ApplyModalWindowBlurBehind
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
@@ -889,14 +890,27 @@ fun MedicineCard(
 
                 // === 4. TAKE ACTION BUTTON WITH 30-MIN SLOT ACTIVATION ===
                 if (showTakeButton && !isReadOnly && !isTaken && !medicine.isAsNeeded) {
+                    // A passed window stays actionable: the app can't know if the dose was taken or just
+                    // not logged, so the user decides (late take asks for confirmation first).
+                    val canAct = isSlotActive || isSlotPast
+                    var showLateConfirm by remember { mutableStateOf(false) }
+                    if (showLateConfirm) {
+                        LateDoseConfirmDialog(
+                            onConfirm = {
+                                showLateConfirm = false
+                                onMarkAsTaken()
+                            },
+                            onDismiss = { showLateConfirm = false }
+                        )
+                    }
                     Spacer(modifier = Modifier.height(10.dp))
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         BouncingButton(
-                            onClick = onMarkAsTaken,
-                            enabled = isSlotActive,
+                            onClick = { if (isSlotPast && !isSlotActive) showLateConfirm = true else onMarkAsTaken() },
+                            enabled = canAct,
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MediciTheme.colors.primary,
@@ -909,7 +923,7 @@ fun MedicineCard(
                                 .heightIn(min = 48.dp)
                                 .testTag("medicine_card_take_button_${medicine.id}")
                         ) {
-                            if (isSlotActive) {
+                            if (canAct) {
                                 Icon(
                                     imageVector = Icons.Default.Check,
                                     contentDescription = null,
@@ -926,7 +940,7 @@ fun MedicineCard(
                             )
                         }
 
-                        if (!isSlotActive) {
+                        if (!isSlotActive || isSlotPast) {
                             Text(
                                 text = stringResource(
                                     if (isSlotPast) R.string.slot_time_passed else R.string.slot_not_time_yet
@@ -943,7 +957,7 @@ fun MedicineCard(
                             )
                         }
 
-                        if (isSlotActive) {
+                        if (canAct) {
                             TextButton(
                                 onClick = onMarkAsMissed,
                                 shape = RoundedCornerShape(20.dp),
