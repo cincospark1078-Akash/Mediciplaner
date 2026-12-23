@@ -44,7 +44,6 @@ import com.mediciplanner.app.ui.screens.prescription.components.MedicineFormCard
 import com.mediciplanner.app.ui.screens.prescription.components.PrescriptionDetailBottomSheet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.runBlocking
