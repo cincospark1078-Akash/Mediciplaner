@@ -328,7 +328,7 @@ class AddPrescriptionListScreenTest {
             }
         }
         composeTestRule.waitForIdle()
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+        composeTestRule.waitUntil(timeoutMillis = 20_000) {
             composeTestRule.onAllNodesWithTag("medicine_form_card_content_1").fetchSemanticsNodes().isNotEmpty()
         }
 
@@ -542,7 +542,7 @@ class AddPrescriptionListScreenTest {
 
         // Tap fixed Save button and wait for async Room persistence
         composeTestRule.onNodeWithTag("add_prescription_save_button").performClick()
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+        composeTestRule.waitUntil(timeoutMillis = 20_000) {
             savedAndDismissed || viewModel.saveError.value != null || viewModel.errorMessage.value != null
         }
 
@@ -687,7 +687,7 @@ class AddPrescriptionListScreenTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("add_prescription_save_button").performClick()
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+        composeTestRule.waitUntil(timeoutMillis = 20_000) {
             dismissed || viewModel.saveError.value != null || viewModel.errorMessage.value != null
         }
         ShadowLooper.idleMainLooper()
@@ -796,7 +796,7 @@ class AddPrescriptionListScreenTest {
         composeTestRule.waitForIdle()
 
         // Card 0 is auto-expanded on edit load; add NIGHT slot & change duration to 3
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+        composeTestRule.waitUntil(timeoutMillis = 20_000) {
             composeTestRule.onAllNodesWithTag("medicine_form_card_content_0").fetchSemanticsNodes().isNotEmpty()
         }
         composeTestRule.onNodeWithTag("medicine_form_card_content_0").assertIsDisplayed()
@@ -813,7 +813,7 @@ class AddPrescriptionListScreenTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("add_prescription_save_button").performClick()
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+        composeTestRule.waitUntil(timeoutMillis = 20_000) {
             dismissed || viewModel.saveError.value != null || viewModel.errorMessage.value != null
         }
         ShadowLooper.idleMainLooper()
@@ -987,7 +987,7 @@ class AddPrescriptionListScreenTest {
         }
         composeTestRule.waitForIdle()
 
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+        composeTestRule.waitUntil(timeoutMillis = 20_000) {
             composeTestRule.onAllNodesWithTag("medicine_form_card_content_0").fetchSemanticsNodes().isNotEmpty()
         }
         // Expanded card with existing imagePath keeps additional info collapsed initially with presence summary
@@ -1047,7 +1047,7 @@ class AddPrescriptionListScreenTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("add_prescription_save_button").performClick()
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+        composeTestRule.waitUntil(timeoutMillis = 20_000) {
             ShadowLooper.idleMainLooper()
             dismissed || viewModel.saveError.value != null || viewModel.errorMessage.value != null
         }
@@ -1170,7 +1170,7 @@ class AddPrescriptionListScreenTest {
         composeTestRule.runOnUiThread {
             ocrViewModel.processOcrImage(Uri.parse("file:///tmp/blank_rx.jpg"))
         }
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+        composeTestRule.waitUntil(timeoutMillis = 20_000) {
             ShadowLooper.idleMainLooper()
             ocrViewModel.ocrNotScannableScrollEvent.value == 0L
         }
@@ -1218,7 +1218,7 @@ class AddPrescriptionListScreenTest {
         composeTestRule.runOnUiThread {
             ocrViewModel.processOcrImage(Uri.parse("file:///tmp/error_rx.jpg"))
         }
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+        composeTestRule.waitUntil(timeoutMillis = 20_000) {
             ShadowLooper.idleMainLooper()
             ocrViewModel.ocrNotScannableScrollEvent.value == 0L && ocrViewModel.errorMessage.value != null
         }

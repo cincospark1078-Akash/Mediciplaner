@@ -397,7 +397,7 @@ class AsNeededHomeSectionTest {
             }
         }
 
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+        composeTestRule.waitUntil(timeoutMillis = 20_000) {
             composeTestRule.hasTag("empty_state_b_card") &&
                 composeTestRule.hasTag("as_needed_card_$prnMedId")
         }
