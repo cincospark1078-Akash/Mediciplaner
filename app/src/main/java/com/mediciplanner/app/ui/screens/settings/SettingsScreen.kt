@@ -1,5 +1,11 @@
 package com.mediciplanner.app.ui.screens.settings
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import com.mediciplanner.app.core.util.AppLanguage
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -434,56 +440,51 @@ fun SettingsScreen(
                             }
                         }
 
-                        // Language chips: Bengali active, English with "শীঘ্রই আসছে"
+                        // Language chips: tap to switch. The choice is saved and the screen is recreated
+                        // so every string (and number/date format) is rebuilt in the new language.
+                        val languageContext = androidx.compose.ui.platform.LocalContext.current
+                        var selectedLanguage by remember { mutableStateOf(AppLanguage.current(languageContext)) }
+                        val onLanguageSelected: (String) -> Unit = { code ->
+                            if (code != selectedLanguage) {
+                                selectedLanguage = code
+                                AppLanguage.set(languageContext, code)
+                                AppLanguage.apply(languageContext.applicationContext)
+                                var ctx: android.content.Context = languageContext
+                                while (ctx is android.content.ContextWrapper && ctx !is android.app.Activity) {
+                                    ctx = ctx.baseContext
+                                }
+                                (ctx as? android.app.Activity)?.recreate()
+                            }
+                        }
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .background(
-                                        color = MediciTheme.colors.primary.copy(alpha = 0.15f),
-                                        shape = RoundedCornerShape(20.dp)
-                                    )
-                                    .padding(horizontal = 12.dp, vertical = 6.dp)
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.settings_language_bn),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MediciTheme.colors.primary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.settings_language_en),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MediciTheme.colors.textSecondary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                            listOf(
+                                AppLanguage.BENGALI to R.string.settings_language_bn,
+                                AppLanguage.ENGLISH to R.string.settings_language_en
+                            ).forEach { (code, labelRes) ->
+                                val isSelected = selectedLanguage == code
                                 Box(
                                     modifier = Modifier
+                                        .clip(RoundedCornerShape(20.dp))
                                         .background(
-                                            color = MediciTheme.colors.warning.copy(alpha = 0.18f),
+                                            color = if (isSelected) {
+                                                MediciTheme.colors.primary.copy(alpha = 0.15f)
+                                            } else {
+                                                Color.Transparent
+                                            },
                                             shape = RoundedCornerShape(20.dp)
                                         )
-                                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                                        .clickable { onLanguageSelected(code) }
+                                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                                        .testTag("language_chip_$code")
                                 ) {
                                     Text(
-                                        text = stringResource(R.string.settings_coming_soon),
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontSize = 10.sp,
-                                            lineHeight = 14.sp
-                                        ),
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MediciTheme.colors.warning,
+                                        text = stringResource(labelRes),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                        color = if (isSelected) MediciTheme.colors.primary else MediciTheme.colors.textSecondary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )

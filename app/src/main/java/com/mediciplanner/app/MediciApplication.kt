@@ -69,12 +69,7 @@ class MediciApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        val locale = java.util.Locale("bn")
-        java.util.Locale.setDefault(locale)
-        val config = resources.configuration
-        config.setLocale(locale)
-        @Suppress("DEPRECATION")
-        resources.updateConfiguration(config, resources.displayMetrics)
+        com.mediciplanner.app.core.util.AppLanguage.apply(this)
 
         themePreferences = ThemePreferences(this)
         NotificationHelper.createNotificationChannel(this)
