@@ -65,15 +65,18 @@ class EnglishLanguageTest {
     }
 
     @Test
-    @Config(qualifiers = "en")
-    fun englishLocale_resolvesEnglishStrings() {
+    fun englishChoice_resolvesEnglishStrings_andBengaliChoiceResolvesBengali() {
+        // MediciApplication re-applies the saved language, so drive the test through the preference.
+        assertEquals("হোম", context.getString(R.string.nav_home))
+
+        AppLanguage.set(context, AppLanguage.ENGLISH)
+        AppLanguage.apply(context)
         assertEquals("Home", context.getString(R.string.nav_home))
         assertEquals("Settings", context.getString(R.string.menu_settings))
-    }
+        assertEquals("Mark as taken", context.getString(R.string.action_mark_taken))
 
-    @Test
-    @Config(qualifiers = "bn")
-    fun bengaliLocale_resolvesBengaliStrings() {
+        AppLanguage.set(context, AppLanguage.BENGALI)
+        AppLanguage.apply(context)
         assertEquals("হোম", context.getString(R.string.nav_home))
     }
 
