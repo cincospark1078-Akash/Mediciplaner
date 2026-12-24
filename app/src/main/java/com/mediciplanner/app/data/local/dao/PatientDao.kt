@@ -27,6 +27,12 @@ interface PatientDao {
     @Query("SELECT isArchived FROM patients WHERE id = :id LIMIT 1")
     suspend fun isPatientArchived(id: Long): Boolean?
 
+    @Query("SELECT * FROM patients WHERE isArchived = 1 ORDER BY createdAt ASC")
+    fun getArchivedPatients(): Flow<List<PatientEntity>>
+
+    @Query("UPDATE patients SET isArchived = 0 WHERE id = :id")
+    suspend fun unarchivePatient(id: Long)
+
     @Query("SELECT id FROM patients WHERE isArchived = 1")
     suspend fun getArchivedPatientIds(): List<Long>
 

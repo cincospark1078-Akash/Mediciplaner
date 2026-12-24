@@ -7,7 +7,15 @@ import com.mediciplanner.app.data.local.entity.PatientEntity
 import com.mediciplanner.app.data.repository.ActivePatientRepository
 import com.mediciplanner.app.data.repository.AddPatientResult
 import com.mediciplanner.app.data.repository.ArchivePatientResult
+import com.mediciplanner.app.data.local.dao.PatientDayCounts
 import com.mediciplanner.app.data.repository.PatientRepository
+import com.mediciplanner.app.data.repository.RestorePatientResult
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -21,19 +29,32 @@ data class PatientSwitcherUiState(
     val hasMultiplePatients: Boolean = false,
     val lastAddResult: AddPatientResult? = null,
     val lastUpdateResult: AddPatientResult? = null,
-    val lastArchiveResult: ArchivePatientResult? = null
+    val lastArchiveResult: ArchivePatientResult? = null,
+    /** Removed (archived) profiles that can be brought back. */
+    val archivedPatients: List<PatientEntity> = emptyList(),
+    /** Today's dose counts per patient id (pending / missed / taken). */
+    val dayCounts: Map<Long?, PatientDayCounts> = emptyMap(),
+    val lastRestoreResult: RestorePatientResult? = null
 )
 
 class PatientSwitcherViewModel(
     private val patientRepository: PatientRepository,
-    private val activePatientRepository: ActivePatientRepository
+    private val activePatientRepository: ActivePatientRepository,
+    private val todayProvider: () -> LocalDate = { LocalDate.now() }
 ) : ViewModel() {
 
     private val _lastAddResult = MutableStateFlow<AddPatientResult?>(null)
     private val _lastUpdateResult = MutableStateFlow<AddPatientResult?>(null)
     private val _lastArchiveResult = MutableStateFlow<ArchivePatientResult?>(null)
+    private val _lastRestoreResult = MutableStateFlow<RestorePatientResult?>(null)
 
-    val uiState: StateFlow<PatientSwitcherUiState> = combine(
+    // The date is read each time the flow (re)starts, i.e. whenever the sheet is opened again.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val dayCountsFlow: Flow<Map<Long?, PatientDayCounts>> =
+        flow { emit(todayProvider().format(DateTimeFormatter.ISO_LOCAL_DATE)) }
+            .flatMapLatest { date -> patientRepository.dayCountsByPatient(date) }
+
+    private val baseState: Flow<PatientSwitcherUiState> = combine(
         patientRepository.allPatients,
         activePatientRepository.activePatientId,
         _lastAddResult,
@@ -47,6 +68,19 @@ class PatientSwitcherViewModel(
             lastAddResult = lastAddResult,
             lastUpdateResult = lastUpdateResult,
             lastArchiveResult = lastArchiveResult
+        )
+    }
+
+    val uiState: StateFlow<PatientSwitcherUiState> = combine(
+        baseState,
+        patientRepository.archivedPatients,
+        dayCountsFlow,
+        _lastRestoreResult
+    ) { base, archived, dayCounts, lastRestoreResult ->
+        base.copy(
+            archivedPatients = archived,
+            dayCounts = dayCounts,
+            lastRestoreResult = lastRestoreResult
         )
     }.stateIn(
         scope = viewModelScope,
@@ -94,6 +128,16 @@ class PatientSwitcherViewModel(
 
     fun consumeArchiveResult() {
         _lastArchiveResult.value = null
+    }
+
+    fun restorePatient(id: Long) {
+        viewModelScope.launch {
+            _lastRestoreResult.value = patientRepository.restorePatient(id)
+        }
+    }
+
+    fun consumeRestoreResult() {
+        _lastRestoreResult.value = null
     }
 }
 

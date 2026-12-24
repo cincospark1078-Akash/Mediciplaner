@@ -90,6 +90,7 @@ import com.mediciplanner.app.ui.screens.home.components.ProgressRing
 import com.mediciplanner.app.ui.screens.home.components.SlotHeader
 import com.mediciplanner.app.data.repository.AddPatientResult
 import com.mediciplanner.app.data.repository.ArchivePatientResult
+import com.mediciplanner.app.data.repository.RestorePatientResult
 import com.mediciplanner.app.ui.screens.patient.AddPatientDialog
 import com.mediciplanner.app.ui.screens.patient.PatientSwitcherSheet
 import com.mediciplanner.app.ui.screens.patient.PatientSwitcherViewModel
@@ -148,6 +149,7 @@ fun HomeScreen(
     var editingPatient by remember { mutableStateOf<PatientEntity?>(null) }
     var pendingUpdatedPatientName by remember { mutableStateOf("") }
     var pendingArchivedPatientName by remember { mutableStateOf("") }
+    var pendingRestoredPatientName by remember { mutableStateOf("") }
 
     LaunchedEffect(patientUiState.lastAddResult, patientUiState.patients) {
         val result = patientUiState.lastAddResult
@@ -214,6 +216,34 @@ fun HomeScreen(
             ArchivePatientResult.NotFound -> {
                 pendingArchivedPatientName = ""
                 patientSwitcherViewModel.consumeArchiveResult()
+            }
+            null -> Unit
+        }
+    }
+
+    LaunchedEffect(patientUiState.lastRestoreResult) {
+        when (patientUiState.lastRestoreResult) {
+            RestorePatientResult.Success -> {
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.msg_patient_restored, pendingRestoredPatientName),
+                    Toast.LENGTH_SHORT
+                ).show()
+                pendingRestoredPatientName = ""
+                patientSwitcherViewModel.consumeRestoreResult()
+            }
+            RestorePatientResult.DuplicateName -> {
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.error_patient_restore_duplicate),
+                    Toast.LENGTH_LONG
+                ).show()
+                pendingRestoredPatientName = ""
+                patientSwitcherViewModel.consumeRestoreResult()
+            }
+            RestorePatientResult.NotFound -> {
+                pendingRestoredPatientName = ""
+                patientSwitcherViewModel.consumeRestoreResult()
             }
             null -> Unit
         }
@@ -868,6 +898,16 @@ fun HomeScreen(
                     onSettingsClick = onNavigateToSettings,
                     onNotificationsClick = onNavigateToNotificationSettings,
                     onAboutClick = { showAboutDialog = true },
+                    dayCounts = patientUiState.dayCounts,
+                    archivedPatients = patientUiState.archivedPatients,
+                    onRestorePatientClick = { patientId ->
+                        pendingRestoredPatientName = patientUiState.archivedPatients
+                            .firstOrNull { it.id == patientId }
+                            ?.name
+                            .orEmpty()
+                        patientSwitcherViewModel.consumeRestoreResult()
+                        patientSwitcherViewModel.restorePatient(patientId)
+                    },
                     onDismiss = { showPatientSwitcherSheet = false }
                 )
             }
