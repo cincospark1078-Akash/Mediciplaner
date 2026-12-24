@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import com.mediciplanner.app.R
+import com.mediciplanner.app.core.util.AppLanguage
 import com.mediciplanner.app.data.local.MediciDatabase
 import com.mediciplanner.app.data.local.entity.DoseSlot
 import kotlinx.coroutines.CoroutineScope
@@ -21,7 +22,8 @@ class BootReceiver : BroadcastReceiver() {
         if (action == Intent.ACTION_BOOT_COMPLETED || action == "android.intent.action.QUICKBOOT_POWERON") {
             Log.d("BootReceiver", "Boot completed received. Re-scheduling pending reminders.")
 
-            NotificationHelper.createNotificationChannel(context)
+            val localizedContext = AppLanguage.localizedContext(context)
+            NotificationHelper.createNotificationChannel(localizedContext)
 
             val pendingResult = goAsync()
             CoroutineScope(Dispatchers.IO).launch {
@@ -34,7 +36,7 @@ class BootReceiver : BroadcastReceiver() {
 
                     for (reminder in pendingReminders) {
                         val medicineName = db.prescriptionDao().getMedicineNameByScheduleId(reminder.doseScheduleId)
-                            ?: context.getString(R.string.today_medicines_header)
+                            ?: localizedContext.getString(R.string.today_medicines_header)
 
                         scheduler.scheduleReminder(reminder, medicineName)
                     }

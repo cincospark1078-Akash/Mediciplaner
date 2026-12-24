@@ -193,7 +193,7 @@ fun AddPrescriptionListScreen(
     val validationGroups by remember {
         derivedStateOf {
             if (showFormErrors) {
-                validatePrescriptionDraftGrouped(draftPrescription)
+                validatePrescriptionDraftGrouped(draftPrescription, context)
             } else {
                 emptyList()
             }
@@ -1159,7 +1159,7 @@ fun AddPrescriptionListScreen(
                     onClick = {
                         focusManager.clearFocus()
                         showFormErrors = true
-                        val issues = validatePrescriptionDraft(draftPrescription)
+                        val issues = validatePrescriptionDraft(draftPrescription, context)
                         val isDateBlank = issues.any {
                             it.target is PrescriptionValidationTarget.PrescriptionDate
                         }
@@ -1295,10 +1295,11 @@ fun AddPrescriptionListScreen(
     }
 }
 
+@Composable
 private fun formatChecklistIssueMessage(issue: PrescriptionValidationIssue): String {
     val medTarget = issue.target as? PrescriptionValidationTarget.MedicineField
     return if (medTarget?.field == MedicineErrorField.STRENGTH_UNIT) {
-        "মাত্রার একক: ${issue.message} (ওষুধের নামে যেমন 500 mg লিখুন)"
+        stringResource(R.string.validation_banner_strength_unit_hint, issue.message)
     } else {
         issue.message
     }
@@ -1338,7 +1339,7 @@ private fun ValidationErrorChecklistBanner(
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
-                    text = "${toBengaliDigits(issues.size.toString())}টি ত্রুটি সংশোধন বাকি",
+                    text = stringResource(R.string.validation_banner_summary, toBengaliDigits(issues.size.toString())),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = MediciTheme.colors.warning,
@@ -1354,7 +1355,7 @@ private fun ValidationErrorChecklistBanner(
                     modifier = Modifier.testTag("validation_checklist_next_button")
                 ) {
                     Text(
-                        text = "পরবর্তী",
+                        text = stringResource(R.string.action_next),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
                         color = MediciTheme.colors.primary,
@@ -1372,7 +1373,9 @@ private fun ValidationErrorChecklistBanner(
                         } else {
                             Icons.Default.KeyboardArrowDown
                         },
-                        contentDescription = if (isExpanded) "ত্রুটির তালিকা লুকান" else "ত্রুটির তালিকা দেখুন",
+                        contentDescription = stringResource(
+                            if (isExpanded) R.string.validation_banner_hide_desc else R.string.validation_banner_show_desc
+                        ),
                         tint = MediciTheme.colors.textPrimary,
                         modifier = Modifier.size(20.dp)
                     )
@@ -1419,7 +1422,10 @@ private fun ValidationErrorChecklistBanner(
                                             .testTag("validation_checklist_group_label_${group.groupKey}")
                                     )
                                     Text(
-                                        text = "${toBengaliDigits(group.issues.size.toString())}টি",
+                                        text = stringResource(
+                                            R.string.validation_banner_count_badge,
+                                            toBengaliDigits(group.issues.size.toString())
+                                        ),
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.SemiBold,
                                         color = MediciTheme.colors.warning,

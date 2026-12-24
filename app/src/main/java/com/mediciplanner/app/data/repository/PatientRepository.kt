@@ -1,5 +1,8 @@
 package com.mediciplanner.app.data.repository
 
+import android.content.Context
+import com.mediciplanner.app.R
+import com.mediciplanner.app.core.util.AppLanguage
 import com.mediciplanner.app.data.local.dao.FollowUpDao
 import com.mediciplanner.app.data.local.dao.PatientDao
 import com.mediciplanner.app.data.local.dao.PatientDayCounts
@@ -43,7 +46,8 @@ class PatientRepository(
     private val followUpDao: FollowUpDao? = null,
     private val slotReminderStateDao: SlotReminderStateDao? = null,
     private val reminderScheduler: ReminderScheduler? = null,
-    private val prescriptionDao: PrescriptionDao? = null
+    private val prescriptionDao: PrescriptionDao? = null,
+    private val appContext: Context? = null
 ) {
     companion object {
         const val MAX_NAME_LENGTH = 30
@@ -80,7 +84,9 @@ class PatientRepository(
     private suspend fun rescheduleAlarmsForPatient(patientId: Long) {
         val scheduler = reminderScheduler ?: return
         reminderDao?.getPendingRemindersByPatientId(patientId)?.forEach { reminder ->
-            val medicineName = prescriptionDao?.getMedicineNameByScheduleId(reminder.doseScheduleId) ?: "ওষুধ"
+            val medicineName = prescriptionDao?.getMedicineNameByScheduleId(reminder.doseScheduleId)
+                ?: (appContext?.getString(R.string.fallback_medicine_name)
+                    ?: if (AppLanguage.isEnglish()) "Medicine" else "ওষুধ")
             scheduler.scheduleReminder(reminder, medicineName)
         }
         followUpDao?.getActiveReminderFollowUpsByPatientId(patientId)?.forEach { followUp ->

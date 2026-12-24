@@ -59,6 +59,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -769,7 +770,8 @@ fun Card4DurationNotes(
                 val calculatedSummary = totalMedicineSummary ?: computeTotalMedicineSummary(
                     duration = durationInt,
                     interval = draftMedicine.intervalDays,
-                    schedules = draftMedicine.schedules
+                    schedules = draftMedicine.schedules,
+                    context = LocalContext.current
                 )
                 if (durationInt > 0 && calculatedSummary.isNotBlank()) {
                     Box(

@@ -429,9 +429,9 @@ fun MedicineFormCard(
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = if (isStrengthUnitMissing) {
-                                "মাত্রার একক নামের সাথে লিখুন (যেমন: 500 mg)"
+                                stringResource(R.string.error_strength_unit_include_with_name)
                             } else {
-                                "ওষুধের ধরনের সাথে মেলে এমন একক লিখুন (যেমন: 500 mg)"
+                                stringResource(R.string.error_strength_unit_match_type)
                             },
                             style = MaterialTheme.typography.labelMedium,
                             color = MediciTheme.colors.warning,
@@ -2059,7 +2059,8 @@ fun MedicineFormCard(
                         val calculatedSummary = computeTotalMedicineSummary(
                             duration = durationInt,
                             interval = medicine.intervalDays,
-                            schedules = resolvedSchedules
+                            schedules = resolvedSchedules,
+                            context = context
                         )
 
                         if (durationInt > 0 && calculatedSummary.isNotBlank()) {

@@ -51,6 +51,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Scaffold
@@ -81,6 +82,7 @@ import com.mediciplanner.app.R
 import com.mediciplanner.app.core.data.preferences.ThemePreferences
 import com.mediciplanner.app.core.theme.AppThemeMode
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.notification.NotificationHelper
 import com.mediciplanner.app.ui.components.ApplyModalWindowBlurBehind
 import com.mediciplanner.app.ui.components.mediciBackdrop
 import com.mediciplanner.app.data.backup.BackupManager
@@ -447,13 +449,18 @@ fun SettingsScreen(
                         val onLanguageSelected: (String) -> Unit = { code ->
                             if (code != selectedLanguage) {
                                 selectedLanguage = code
-                                AppLanguage.set(languageContext, code)
+                                val osWillRecreate = AppLanguage.set(languageContext, code)
                                 AppLanguage.apply(languageContext.applicationContext)
-                                var ctx: android.content.Context = languageContext
-                                while (ctx is android.content.ContextWrapper && ctx !is android.app.Activity) {
-                                    ctx = ctx.baseContext
+                                NotificationHelper.createNotificationChannel(
+                                    AppLanguage.localizedContext(languageContext.applicationContext)
+                                )
+                                if (!osWillRecreate) {
+                                    var ctx: android.content.Context = languageContext
+                                    while (ctx is android.content.ContextWrapper && ctx !is android.app.Activity) {
+                                        ctx = ctx.baseContext
+                                    }
+                                    (ctx as? android.app.Activity)?.recreate()
                                 }
-                                (ctx as? android.app.Activity)?.recreate()
                             }
                         }
                         Row(
@@ -467,27 +474,38 @@ fun SettingsScreen(
                                 val isSelected = selectedLanguage == code
                                 Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(20.dp))
-                                        .background(
-                                            color = if (isSelected) {
-                                                MediciTheme.colors.primary.copy(alpha = 0.15f)
-                                            } else {
-                                                Color.Transparent
-                                            },
-                                            shape = RoundedCornerShape(20.dp)
-                                        )
-                                        .clickable { onLanguageSelected(code) }
-                                        .padding(horizontal = 12.dp, vertical = 6.dp)
                                         .testTag("language_chip_$code")
+                                        .minimumInteractiveComponentSize()
+                                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                        .clip(RoundedCornerShape(20.dp))
+                                        .selectable(
+                                            selected = isSelected,
+                                            role = Role.RadioButton,
+                                            onClick = { onLanguageSelected(code) }
+                                        ),
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    Text(
-                                        text = stringResource(labelRes),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                        color = if (isSelected) MediciTheme.colors.primary else MediciTheme.colors.textSecondary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .background(
+                                                color = if (isSelected) {
+                                                    MediciTheme.colors.primary.copy(alpha = 0.15f)
+                                                } else {
+                                                    Color.Transparent
+                                                },
+                                                shape = RoundedCornerShape(20.dp)
+                                            )
+                                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                                    ) {
+                                        Text(
+                                            text = stringResource(labelRes),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                            color = if (isSelected) MediciTheme.colors.primary else MediciTheme.colors.textSecondary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 }
                             }
                         }

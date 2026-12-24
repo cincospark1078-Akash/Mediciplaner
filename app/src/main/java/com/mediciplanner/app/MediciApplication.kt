@@ -1,8 +1,10 @@
 package com.mediciplanner.app
 
 import android.app.Application
+import android.content.res.Configuration
 import android.os.SystemClock
 import android.util.Log
+import com.mediciplanner.app.core.util.AppLanguage
 import com.mediciplanner.app.core.util.OcrHelper
 import com.mediciplanner.app.data.backup.BackupManager
 import com.mediciplanner.app.data.local.MediciDatabase
@@ -55,7 +57,8 @@ class MediciApplication : Application() {
             followUpDao = database.followUpDao(),
             slotReminderStateDao = database.slotReminderStateDao(),
             reminderScheduler = reminderScheduler,
-            prescriptionDao = database.prescriptionDao()
+            prescriptionDao = database.prescriptionDao(),
+            appContext = this
         )
     }
 
@@ -69,14 +72,24 @@ class MediciApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        com.mediciplanner.app.core.util.AppLanguage.apply(this)
+        AppLanguage.migrateIfNeeded(this)
+        AppLanguage.apply(this)
 
         themePreferences = ThemePreferences(this)
-        NotificationHelper.createNotificationChannel(this)
+        NotificationHelper.createNotificationChannel(AppLanguage.localizedContext(this))
 
         schedulePostMigration22RescheduleIfNeeded()
         scheduleBlankDoseUnitRepairIfNeeded()
         scheduleOngoingSafetyCheckIfNeeded()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val wasEnglish = AppLanguage.isEnglish()
+        val applied = AppLanguage.apply(this)
+        if (wasEnglish != (applied == AppLanguage.ENGLISH)) {
+            NotificationHelper.createNotificationChannel(AppLanguage.localizedContext(this))
+        }
     }
 
     fun scheduleOngoingSafetyCheckIfNeeded(

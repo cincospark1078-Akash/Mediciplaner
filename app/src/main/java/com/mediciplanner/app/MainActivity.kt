@@ -24,8 +24,10 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewModelScope
 import com.mediciplanner.app.core.theme.AppThemeMode
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.core.util.AppLanguage
 import com.mediciplanner.app.data.preferences.ThemePreferences
 import com.mediciplanner.app.data.repository.OngoingReminderRecalculator
+import com.mediciplanner.app.notification.NotificationHelper
 import com.mediciplanner.app.notification.ReminderConstants
 import com.mediciplanner.app.ui.navigation.AppNavigation
 import com.mediciplanner.app.ui.navigation.AppRoutes
@@ -109,7 +111,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
-        com.mediciplanner.app.core.util.AppLanguage.apply(this)
+        AppLanguage.apply(this)
 
         enableEdgeToEdge()
 
@@ -150,6 +152,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        val wasEnglish = AppLanguage.isEnglish()
+        val applied = AppLanguage.apply(this)
+        if (wasEnglish != (applied == AppLanguage.ENGLISH)) {
+            NotificationHelper.createNotificationChannel(AppLanguage.localizedContext(this))
+        }
         (application as? MediciApplication)?.scheduleOngoingSafetyCheckIfNeeded()
     }
 

@@ -859,4 +859,44 @@
     <string name="profile_mobile_invalid_error">Enter a valid Bangladeshi mobile number (11 digits, e.g. 017XXXXXXXX)</string>
     <string name="profile_email_invalid_error">Enter a valid email address (e.g. name@example.com)</string>
     <string name="profile_mobile_invalid_warning_toast">Saved, but please check the mobile number format</string>
+
+    <!-- Validation, OCR, Total Summary & Fallback Strings -->
+    <string name="validation_medicine_group_with_name">Medicine %1$s • %2$s</string>
+    <string name="validation_medicine_group_unnamed">Medicine %1$s</string>
+    <string name="validation_common_prefix">Same for all slots: %1$s</string>
+    <string name="validation_slot_prefix">%1$s: %2$s</string>
+    <string name="validation_strength_unit_invalid">Select a valid strength unit for this medicine type</string>
+    <string name="validation_error_date_please_select">Please select a date</string>
+    <string name="validation_error_name_please_enter">Please enter the medicine name</string>
+    <string name="validation_error_type_please_select">Please select the medicine type</string>
+    <string name="validation_error_strength_unit_please_select">Please select the strength unit</string>
+    <string name="validation_error_slot_please_select">Please select when to take</string>
+    <string name="validation_error_dose_amount_please_enter">Please enter the dose amount</string>
+    <string name="validation_error_dose_unit_please_select">Please select the dose unit</string>
+    <string name="validation_error_duration_please_enter">Please enter the duration (number of days)</string>
+    <string name="ocr_scan_error">Could not scan text</string>
+    <string name="ocr_no_text_found">No text was found in the image</string>
+    <string name="error_database_save">There was an error saving to the database</string>
+    <string name="error_schedule_required_for_medicine">Add at least one schedule for \'%1$s\'</string>
+    <string name="error_schedule_required_generic">Add at least one schedule for every medicine</string>
+    <string name="error_invalid_strength_unit_with_allowed">Strength unit \'%2$s\' is not valid for %1$s. Allowed units: %3$s</string>
+    <string name="error_invalid_strength_unit">Strength unit \'%2$s\' is not valid for %1$s</string>
+    <string name="error_invalid_dose_unit_with_allowed">Dose unit \'%2$s\' is not valid for %1$s. Allowed units: %3$s</string>
+    <string name="error_invalid_dose_unit">Dose unit \'%2$s\' is not valid for %1$s</string>
+    <string name="error_validation_generic_detail">Validation error: %1$s</string>
+    <string name="total_summary_pcs">Total needed: %1$s pcs</string>
+    <string name="total_summary_ml">Approx.: %1$s mL</string>
+    <string name="total_summary_puff">Total: %1$s puff</string>
+    <string name="total_summary_spray">Total: %1$s spray</string>
+    <string name="total_summary_drop">Approx.: %1$s drops</string>
+    <string name="total_summary_unit">Total: %1$s unit</string>
+    <string name="total_summary_application">Total: %1$s application</string>
+    <string name="validation_banner_summary">%1$s errors left to fix</string>
+    <string name="validation_banner_count_badge">%1$s</string>
+    <string name="validation_banner_hide_desc">Hide error list</string>
+    <string name="validation_banner_show_desc">Show error list</string>
+    <string name="validation_banner_strength_unit_hint">Strength unit: %1$s (e.g. write 500 mg with the name)</string>
+    <string name="error_strength_unit_include_with_name">Include the strength unit with the name (e.g. 500 mg)</string>
+    <string name="error_strength_unit_match_type">Enter a unit that matches the medicine type (e.g. 500 mg)</string>
+    <string name="fallback_medicine_name">Medicine</string>
 </resources>

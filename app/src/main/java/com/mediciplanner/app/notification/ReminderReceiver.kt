@@ -12,6 +12,7 @@ import androidx.core.app.NotificationManagerCompat
 import com.mediciplanner.app.MainActivity
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.data.preferences.ThemePreferences
+import com.mediciplanner.app.core.util.AppLanguage
 import com.mediciplanner.app.data.local.MediciDatabase
 import com.mediciplanner.app.data.local.entity.DoseSlot
 import com.mediciplanner.app.data.local.entity.ReminderStatus
@@ -49,15 +50,16 @@ class ReminderReceiver : BroadcastReceiver() {
     }
 
     private fun handleFireReminder(context: Context, intent: Intent) {
+        val localizedContext = AppLanguage.localizedContext(context)
         val reminderId = intent.getStringExtra(ReminderConstants.EXTRA_REMINDER_ID) ?: return
-        val medicineName = intent.getStringExtra(ReminderConstants.EXTRA_MEDICINE_NAME) ?: context.getString(R.string.today_medicines_header)
+        val medicineName = intent.getStringExtra(ReminderConstants.EXTRA_MEDICINE_NAME) ?: localizedContext.getString(R.string.today_medicines_header)
         val scheduledAt = intent.getStringExtra(ReminderConstants.EXTRA_SCHEDULED_AT)
         val notificationId = reminderId.hashCode()
 
         val type = intent.getStringExtra("notification_type") ?: "medicine"
 
         // Ensure notification channel is initialized
-        NotificationHelper.createNotificationChannel(context)
+        NotificationHelper.createNotificationChannel(localizedContext)
 
         // 1. Content Intent: When user taps the main body of the notification, open directly to Home Screen
         val contentIntent = Intent(context, MainActivity::class.java).apply {
@@ -90,7 +92,7 @@ class ReminderReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val markTakenLabel = context.getString(R.string.action_mark_taken)
+        val markTakenLabel = localizedContext.getString(R.string.action_mark_taken)
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
@@ -131,7 +133,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 val is24Hour = NotificationHelper.is24HourPreferred(context)
                 val patientName = PatientNotificationLabel.resolve(context, patientId)
                 val (notificationTitle, notificationBody) = NotificationHelper.buildReminderNotificationText(
-                    context = context,
+                    context = localizedContext,
                     type = type,
                     itemName = medicineName,
                     scheduledAt = scheduledAt,
@@ -198,7 +200,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     if (stockResult != null && stockResult.crossedLowStockThreshold) {
                         val patientName = PatientNotificationLabel.resolve(context, existing.patientId)
                         NotificationHelper.showLowStockNotification(
-                            context = context,
+                            context = AppLanguage.localizedContext(context),
                             medicineId = stockResult.medicine.id,
                             medicineName = stockResult.medicine.name,
                             patientName = patientName,
@@ -263,7 +265,8 @@ class ReminderReceiver : BroadcastReceiver() {
 
                 if (isEnabled) {
                     val patientName = PatientNotificationLabel.resolve(context, patientId)
-                    NotificationHelper.createNotificationChannel(context)
+                    val localizedContext = AppLanguage.localizedContext(context)
+                    NotificationHelper.createNotificationChannel(localizedContext)
 
                     val notificationId = "slot_group_${patientId ?: "null"}_${date}_${slot.name}".hashCode()
                     val contentIntent = Intent(context, MainActivity::class.java).apply {
@@ -303,13 +306,13 @@ class ReminderReceiver : BroadcastReceiver() {
                         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                     )
 
-                    val markAllTakenLabel = context.getString(R.string.action_mark_all_taken)
+                    val markAllTakenLabel = localizedContext.getString(R.string.action_mark_all_taken)
 
-                    val slotLabel = context.getString(getDoseSlotResId(slot))
-                    val notificationTitle = context.getString(R.string.notification_reminder_title)
-                    val baseBody = context.getString(R.string.notification_slot_group_body, slotLabel)
+                    val slotLabel = localizedContext.getString(getDoseSlotResId(slot))
+                    val notificationTitle = localizedContext.getString(R.string.notification_reminder_title)
+                    val baseBody = localizedContext.getString(R.string.notification_slot_group_body, slotLabel)
                     val notificationBody = if (!patientName.isNullOrBlank()) {
-                        context.getString(R.string.notification_body_with_patient, patientName, baseBody)
+                        localizedContext.getString(R.string.notification_body_with_patient, patientName, baseBody)
                     } else {
                         baseBody
                     }
@@ -382,7 +385,7 @@ class ReminderReceiver : BroadcastReceiver() {
                             val stockResult = prescriptionDao.decrementStockForSchedule(existing.doseScheduleId)
                             if (stockResult != null && stockResult.crossedLowStockThreshold) {
                                 NotificationHelper.showLowStockNotification(
-                                    context = context,
+                                    context = AppLanguage.localizedContext(context),
                                     medicineId = stockResult.medicine.id,
                                     medicineName = stockResult.medicine.name,
                                     patientName = patientName,

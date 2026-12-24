@@ -87,7 +87,8 @@ fun PrescriptionListScreen(
             themePreferences = app.themePreferences,
             ocrHelper = app.ocrHelper,
             activePatientRepository = app.activePatientRepository,
-            filesDir = app.filesDir
+            filesDir = app.filesDir,
+            appContext = app
         )
     )
 

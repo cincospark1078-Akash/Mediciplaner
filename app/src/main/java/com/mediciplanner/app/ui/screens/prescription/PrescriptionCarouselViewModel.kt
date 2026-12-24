@@ -1,7 +1,9 @@
 package com.mediciplanner.app.ui.screens.prescription
 
+import android.content.Context
 import android.net.Uri
 import android.util.Log
+import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -13,6 +15,7 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.google.gson.reflect.TypeToken
 import com.mediciplanner.app.R
+import com.mediciplanner.app.core.util.AppLanguage
 import com.mediciplanner.app.core.util.DoseAmountHelper
 import com.mediciplanner.app.core.util.OcrHelper
 import com.mediciplanner.app.core.util.OcrParser
@@ -166,21 +169,108 @@ data class PrescriptionValidationGroup(
     val issues: List<PrescriptionValidationIssue>
 )
 
-private fun doseSlotToBengaliLabel(slot: DoseSlot): String = when (slot) {
-    DoseSlot.MORNING -> "সকাল"
-    DoseSlot.NOON -> "দুপুর"
-    DoseSlot.NIGHT -> "রাত"
-    DoseSlot.CUSTOM -> "কাস্টম"
+private fun resolveAppString(
+    context: Context?,
+    @StringRes resId: Int,
+    vararg args: Any
+): String {
+    if (context != null) {
+        return if (args.isEmpty()) {
+            context.getString(resId)
+        } else {
+            context.getString(resId, *args)
+        }
+    }
+    val isEn = AppLanguage.isEnglish()
+    val template = when (resId) {
+        R.string.slot_morning -> if (isEn) "Morning" else "সকাল"
+        R.string.slot_noon -> if (isEn) "Noon" else "দুপুর"
+        R.string.slot_night -> if (isEn) "Night" else "রাত"
+        R.string.slot_custom -> if (isEn) "Custom" else "কাস্টম"
+        R.string.card1_title -> if (isEn) "General information" else "সাধারণ তথ্য"
+        R.string.error_date_required -> if (isEn) "Select a date" else "তারিখ সিলেক্ট করুন"
+        R.string.error_at_least_one_medicine -> if (isEn) "At least one medicine is required" else "কমপক্ষে একটি ওষুধ যোগ করা আবশ্যক"
+        R.string.validation_medicine_group_with_name -> if (isEn) "Medicine %1\$s • %2\$s" else "ওষুধ %1\$s • %2\$s"
+        R.string.validation_medicine_group_unnamed -> if (isEn) "Medicine %1\$s" else "ওষুধ %1\$s"
+        R.string.validation_common_prefix -> if (isEn) "Same for all slots: %1\$s" else "সব স্লটে একই: %1\$s"
+        R.string.validation_slot_prefix -> if (isEn) "%1\$s: %2\$s" else "%1\$s: %2\$s"
+        R.string.error_name_required -> if (isEn) "Enter the medicine name and strength" else "ওষুধের নাম ও মাত্রা লিখুন"
+        R.string.error_type_required -> if (isEn) "Select the medicine type" else "ওষুধের ধরন নির্বাচন করুন"
+        R.string.error_strength_unit_required -> if (isEn) "Select a unit" else "একক নির্বাচন করুন"
+        R.string.validation_strength_unit_invalid -> if (isEn) "Select a valid strength unit for this medicine type" else "ওষুধের ধরন অনুযায়ী সঠিক মাত্রার একক নির্বাচন করুন"
+        R.string.error_slot_required -> if (isEn) "Select when to take" else "সেবনের সময় সিলেক্ট করুন"
+        R.string.error_time_required -> if (isEn) "Please set a time" else "অনুগ্রহ করে সময় নির্ধারণ করুন"
+        R.string.error_dose_amount_required -> if (isEn) "Enter the dose amount" else "ডোজ পরিমাণ প্রদান করুন"
+        R.string.error_dose_amount_invalid -> if (isEn) "Enter a valid dose amount (e.g. 1, 0.5, 1/2)" else "সঠিক ডোজ পরিমাণ লিখুন (যেমন: 1, 0.5, 1/2)"
+        R.string.error_dose_unit_required -> if (isEn) "Select a dose unit" else "ডোজ একক নির্বাচন করুন"
+        R.string.food_rule_required -> if (isEn) "Select the food rule" else "খাবারের নিয়ম বাছুন"
+        R.string.error_duration_required -> if (isEn) "Enter the duration" else "মেয়াদ প্রদান করুন"
+        R.string.error_interval_greater_than_duration -> if (isEn) "The interval cannot be longer than the duration" else "মেয়াদের চেয়ে বেশি বিরতি দেয়া যাবে না"
+        R.string.validation_error_date_please_select -> if (isEn) "Please select a date" else "অনুগ্রহ করে তারিখ সিলেক্ট করুন"
+        R.string.validation_error_name_please_enter -> if (isEn) "Please enter the medicine name" else "অনুগ্রহ করে ওষুধের নাম লিখুন"
+        R.string.validation_error_type_please_select -> if (isEn) "Please select the medicine type" else "অনুগ্রহ করে ওষুধের ধরন সিলেক্ট করুন"
+        R.string.validation_error_strength_unit_please_select -> if (isEn) "Please select the strength unit" else "অনুগ্রহ করে মাত্রার একক সিলেক্ট করুন"
+        R.string.validation_error_slot_please_select -> if (isEn) "Please select when to take" else "অনুগ্রহ করে সেবনের সময় সিলেক্ট করুন"
+        R.string.validation_error_dose_amount_please_enter -> if (isEn) "Please enter the dose amount" else "অনুগ্রহ করে ডোজের পরিমাণ লিখুন"
+        R.string.validation_error_dose_unit_please_select -> if (isEn) "Please select the dose unit" else "অনুগ্রহ করে ডোজের একক সিলেক্ট করুন"
+        R.string.validation_error_duration_please_enter -> if (isEn) "Please enter the duration (number of days)" else "অনুগ্রহ করে ওষুধ সেবনের মেয়াদ (কত দিন) লিখুন"
+        R.string.ocr_scan_error -> if (isEn) "Could not scan text" else "টেক্সট স্ক্যান করতে সমস্যা হয়েছে"
+        R.string.ocr_no_text_found -> if (isEn) "No text was found in the image" else "ছবিতে কোনো টেক্সট পাওয়া যায়নি"
+        R.string.ocr_no_medicines_detected -> if (isEn) "No medicines could be detected from the text" else "টেক্সট থেকে কোনো ওষুধ শনাক্ত করা যায়নি"
+        R.string.ocr_review_empty_error -> if (isEn) "Enter at least one medicine name" else "কমপক্ষে একটি ওষুধের নাম লিখুন"
+        R.string.ocr_review_food_rule_missing_error -> if (isEn) "Please select the food rule for every medicine." else "অনুগ্রহ করে সব ওষুধের খাবারের নিয়ম নির্বাচন করুন।"
+        R.string.prescription_no_changes -> if (isEn) "No changes were made" else "কোনো পরিবর্তন করা হয়নি"
+        R.string.error_database_save -> if (isEn) "There was an error saving to the database" else "ডাটাবেজ সংরক্ষণে ত্রুটি হয়েছে"
+        R.string.error_schedule_required_for_medicine -> if (isEn) "Add at least one schedule for '%1\$s'" else "'%1\$s' ওষুধের জন্য কমপক্ষে একটি সেবনের সময়সূচি যোগ করুন"
+        R.string.error_schedule_required_generic -> if (isEn) "Add at least one schedule for every medicine" else "প্রতিটি ওষুধের জন্য কমপক্ষে একটি সেবনের সময়সূচি যোগ করুন"
+        R.string.error_invalid_strength_unit_with_allowed -> if (isEn) "Strength unit '%2\$s' is not valid for %1\$s. Allowed units: %3\$s" else "ওষুধের ধরন %1\$s-এর জন্য মাত্রার একক '%2\$s' সঠিক নয়। অনুমোদিত একক: %3\$s"
+        R.string.error_invalid_strength_unit -> if (isEn) "Strength unit '%2\$s' is not valid for %1\$s" else "ওষুধের ধরন %1\$s-এর জন্য মাত্রার একক '%2\$s' সঠিক নয়"
+        R.string.error_invalid_dose_unit_with_allowed -> if (isEn) "Dose unit '%2\$s' is not valid for %1\$s. Allowed units: %3\$s" else "ওষুধের ধরন %1\$s-এর জন্য ডোজের একক '%2\$s' সঠিক নয়। অনুমোদিত একক: %3\$s"
+        R.string.error_invalid_dose_unit -> if (isEn) "Dose unit '%2\$s' is not valid for %1\$s" else "ওষুধের ধরন %1\$s-এর জন্য ডোজের একক '%2\$s' সঠিক নয়"
+        R.string.error_validation_generic_detail -> if (isEn) "Validation error: %1\$s" else "তথ্য যাচাইয়ে সমস্যা হয়েছে: %1\$s"
+        R.string.total_summary_pcs -> if (isEn) "Total needed: %1\$s pcs" else "মোট ওষুধ লাগবে: %1\$s টি"
+        R.string.total_summary_ml -> if (isEn) "Approx.: %1\$s mL" else "আনুমানিক: %1\$s mL"
+        R.string.total_summary_puff -> if (isEn) "Total: %1\$s puff" else "মোট: %1\$s puff"
+        R.string.total_summary_spray -> if (isEn) "Total: %1\$s spray" else "মোট: %1\$s spray"
+        R.string.total_summary_drop -> if (isEn) "Approx.: %1\$s drops" else "প্রায়: %1\$s ফোঁটা"
+        R.string.total_summary_unit -> if (isEn) "Total: %1\$s unit" else "মোট: %1\$s unit"
+        R.string.total_summary_application -> if (isEn) "Total: %1\$s application" else "মোট: %1\$s application"
+        R.string.type_tablet -> if (isEn) "Tablet" else "ট্যাবলেট"
+        R.string.type_capsule -> if (isEn) "Capsule" else "ক্যাপসুল"
+        R.string.type_syrup -> if (isEn) "Syrup" else "সিরাপ"
+        R.string.type_drops -> if (isEn) "Drops" else "ড্রপস"
+        R.string.type_inhaler -> if (isEn) "Inhaler" else "ইনহেলার"
+        R.string.type_spray -> if (isEn) "Spray" else "স্প্রে"
+        R.string.type_ointment -> if (isEn) "Ointment" else "মলম"
+        R.string.type_injection -> if (isEn) "Injection" else "ইনজেকশন"
+        R.string.unit_ti -> if (isEn) "pcs" else "টি"
+        else -> ""
+    }
+    return if (args.isEmpty()) {
+        template
+    } else {
+        String.format(if (isEn) Locale.US else Locale.forLanguageTag("bn"), template, *args)
+    }
+}
+
+private fun doseSlotToBengaliLabel(slot: DoseSlot, context: Context? = null): String = when (slot) {
+    DoseSlot.MORNING -> resolveAppString(context, R.string.slot_morning)
+    DoseSlot.NOON -> resolveAppString(context, R.string.slot_noon)
+    DoseSlot.NIGHT -> resolveAppString(context, R.string.slot_night)
+    DoseSlot.CUSTOM -> resolveAppString(context, R.string.slot_custom)
 }
 
 /**
  * Pure validation helper returning all active blocking issues across base prescription info,
  * empty medicine list, and every medicine card / schedule slot, ordered consistently.
  */
-fun validatePrescriptionDraft(draft: DraftPrescription): List<PrescriptionValidationIssue> {
+fun validatePrescriptionDraft(
+    draft: DraftPrescription,
+    context: Context? = null
+): List<PrescriptionValidationIssue> {
     val issues = mutableListOf<PrescriptionValidationIssue>()
     val baseGroupKey = "base_info"
-    val baseGroupLabel = "সাধারণ তথ্য"
+    val baseGroupLabel = resolveAppString(context, R.string.card1_title)
 
     if (draft.date.isNullOrBlank()) {
         issues += PrescriptionValidationIssue(
@@ -189,7 +279,7 @@ fun validatePrescriptionDraft(draft: DraftPrescription): List<PrescriptionValida
             groupKey = baseGroupKey,
             groupLabel = baseGroupLabel,
             target = PrescriptionValidationTarget.PrescriptionDate,
-            message = "তারিখ সিলেক্ট করুন"
+            message = resolveAppString(context, R.string.error_date_required)
         )
     }
 
@@ -200,19 +290,19 @@ fun validatePrescriptionDraft(draft: DraftPrescription): List<PrescriptionValida
             groupKey = baseGroupKey,
             groupLabel = baseGroupLabel,
             target = PrescriptionValidationTarget.EmptyMedicines,
-            message = "কমপক্ষে একটি ওষুধ যোগ করা আবশ্যক"
+            message = resolveAppString(context, R.string.error_at_least_one_medicine)
         )
         return issues
     }
 
     draft.medicines.forEachIndexed { index, med ->
-        val cardNumberBn = toBengaliDigits((index + 1).toString())
+        val cardNumberLabel = toBengaliDigits((index + 1).toString())
         val trimmedName = med.name.trim()
         val groupKey = "medicine_${med.draftId}"
         val groupLabel = if (trimmedName.isNotBlank()) {
-            "ওষুধ $cardNumberBn • $trimmedName"
+            resolveAppString(context, R.string.validation_medicine_group_with_name, cardNumberLabel, trimmedName)
         } else {
-            "ওষুধ $cardNumberBn"
+            resolveAppString(context, R.string.validation_medicine_group_unnamed, cardNumberLabel)
         }
 
         fun addMedIssue(
@@ -237,10 +327,10 @@ fun validatePrescriptionDraft(draft: DraftPrescription): List<PrescriptionValida
         }
 
         if (med.name.isBlank()) {
-            addMedIssue(MedicineErrorField.NAME, "ওষুধের নাম ও মাত্রা লিখুন")
+            addMedIssue(MedicineErrorField.NAME, resolveAppString(context, R.string.error_name_required))
         }
         if (med.type == null) {
-            addMedIssue(MedicineErrorField.TYPE, "ওষুধের ধরন নির্বাচন করুন")
+            addMedIssue(MedicineErrorField.TYPE, resolveAppString(context, R.string.error_type_required))
         }
 
         val availableStrengthUnits = UnitHelper.getStrengthUnitsForType(med.type)
@@ -252,48 +342,69 @@ fun validatePrescriptionDraft(draft: DraftPrescription): List<PrescriptionValida
             !UnitValidator.isStrengthUnitValid(med.type, med.strengthUnit)
 
         if (isStrengthUnitMissing) {
-            addMedIssue(MedicineErrorField.STRENGTH_UNIT, "একক নির্বাচন করুন")
+            addMedIssue(MedicineErrorField.STRENGTH_UNIT, resolveAppString(context, R.string.error_strength_unit_required))
         } else if (isStrengthUnitInvalid) {
-            addMedIssue(MedicineErrorField.STRENGTH_UNIT, "ওষুধের ধরন অনুযায়ী সঠিক মাত্রার একক নির্বাচন করুন")
+            addMedIssue(MedicineErrorField.STRENGTH_UNIT, resolveAppString(context, R.string.validation_strength_unit_invalid))
         }
 
         if (!med.isAsNeeded) {
             if (med.schedules.isEmpty()) {
-                addMedIssue(MedicineErrorField.SLOTS, "সেবনের সময় সিলেক্ট করুন")
+                addMedIssue(MedicineErrorField.SLOTS, resolveAppString(context, R.string.error_slot_required))
             } else {
                 val hasInheritedSchedules = med.schedules.any { !it.isCustomOverride }
                 if (hasInheritedSchedules) {
                     if (med.commonDoseAmount.isBlank()) {
                         addMedIssue(
                             field = MedicineErrorField.COMMON_DOSE_AMOUNT,
-                            message = "সব স্লটে একই: ডোজ পরিমাণ প্রদান করুন"
+                            message = resolveAppString(
+                                context,
+                                R.string.validation_common_prefix,
+                                resolveAppString(context, R.string.error_dose_amount_required)
+                            )
                         )
                     } else if (DoseAmountHelper.parseDoseAmount(med.commonDoseAmount) == null) {
                         addMedIssue(
                             field = MedicineErrorField.COMMON_DOSE_AMOUNT,
-                            message = "সব স্লটে একই: সঠিক ডোজ পরিমাণ লিখুন (যেমন: 1, 0.5, 1/2)"
+                            message = resolveAppString(
+                                context,
+                                R.string.validation_common_prefix,
+                                resolveAppString(context, R.string.error_dose_amount_invalid)
+                            )
                         )
                     }
                     if (resolveScheduleDoseUnit(med.commonDoseUnit, med.type).isBlank()) {
                         addMedIssue(
                             field = MedicineErrorField.COMMON_DOSE_UNIT,
-                            message = "সব স্লটে একই: ডোজ একক নির্বাচন করুন"
+                            message = resolveAppString(
+                                context,
+                                R.string.validation_common_prefix,
+                                resolveAppString(context, R.string.error_dose_unit_required)
+                            )
                         )
                     }
                     if (med.commonFoodRule == null) {
                         addMedIssue(
                             field = MedicineErrorField.COMMON_FOOD_RULE,
-                            message = "সব স্লটে একই: খাবারের নিয়ম বাছুন"
+                            message = resolveAppString(
+                                context,
+                                R.string.validation_common_prefix,
+                                resolveAppString(context, R.string.food_rule_required)
+                            )
                         )
                     }
                 }
 
                 med.schedules.forEach { sched ->
-                    val slotBn = doseSlotToBengaliLabel(sched.slot)
+                    val slotLabel = doseSlotToBengaliLabel(sched.slot, context)
                     if (sched.time.isBlank()) {
                         addMedIssue(
                             field = MedicineErrorField.SLOT_TIME,
-                            message = "$slotBn: অনুগ্রহ করে সময় নির্ধারণ করুন",
+                            message = resolveAppString(
+                                context,
+                                R.string.validation_slot_prefix,
+                                slotLabel,
+                                resolveAppString(context, R.string.error_time_required)
+                            ),
                             slot = sched.slot
                         )
                     }
@@ -301,27 +412,47 @@ fun validatePrescriptionDraft(draft: DraftPrescription): List<PrescriptionValida
                         if (sched.doseAmount.isBlank()) {
                             addMedIssue(
                                 field = MedicineErrorField.SLOT_DOSE_AMOUNT,
-                                message = "$slotBn: ডোজ পরিমাণ প্রদান করুন",
+                                message = resolveAppString(
+                                    context,
+                                    R.string.validation_slot_prefix,
+                                    slotLabel,
+                                    resolveAppString(context, R.string.error_dose_amount_required)
+                                ),
                                 slot = sched.slot
                             )
                         } else if (DoseAmountHelper.parseDoseAmount(sched.doseAmount) == null) {
                             addMedIssue(
                                 field = MedicineErrorField.SLOT_DOSE_AMOUNT,
-                                message = "$slotBn: সঠিক ডোজ পরিমাণ লিখুন (যেমন: 1, 0.5, 1/2)",
+                                message = resolveAppString(
+                                    context,
+                                    R.string.validation_slot_prefix,
+                                    slotLabel,
+                                    resolveAppString(context, R.string.error_dose_amount_invalid)
+                                ),
                                 slot = sched.slot
                             )
                         }
                         if (resolveScheduleDoseUnit(sched.doseUnit, med.type).isBlank()) {
                             addMedIssue(
                                 field = MedicineErrorField.SLOT_DOSE_UNIT,
-                                message = "$slotBn: ডোজ একক নির্বাচন করুন",
+                                message = resolveAppString(
+                                    context,
+                                    R.string.validation_slot_prefix,
+                                    slotLabel,
+                                    resolveAppString(context, R.string.error_dose_unit_required)
+                                ),
                                 slot = sched.slot
                             )
                         }
                         if (sched.foodRule == null) {
                             addMedIssue(
                                 field = MedicineErrorField.SLOT_FOOD_RULE,
-                                message = "$slotBn: খাবারের নিয়ম বাছুন",
+                                message = resolveAppString(
+                                    context,
+                                    R.string.validation_slot_prefix,
+                                    slotLabel,
+                                    resolveAppString(context, R.string.food_rule_required)
+                                ),
                                 slot = sched.slot
                             )
                         }
@@ -332,9 +463,9 @@ fun validatePrescriptionDraft(draft: DraftPrescription): List<PrescriptionValida
             if (!med.isOngoing) {
                 val parsedDuration = med.durationDays.toIntOrNull()
                 if (parsedDuration == null || parsedDuration < 1) {
-                    addMedIssue(MedicineErrorField.DURATION, "মেয়াদ প্রদান করুন")
+                    addMedIssue(MedicineErrorField.DURATION, resolveAppString(context, R.string.error_duration_required))
                 } else if (maxOf(1, med.intervalDays) > parsedDuration) {
-                    addMedIssue(MedicineErrorField.INTERVAL, "মেয়াদের চেয়ে বেশি বিরতি দেয়া যাবে না")
+                    addMedIssue(MedicineErrorField.INTERVAL, resolveAppString(context, R.string.error_interval_greater_than_duration))
                 }
             }
         }
@@ -361,8 +492,11 @@ fun groupPrescriptionValidationIssues(
     }
 }
 
-fun validatePrescriptionDraftGrouped(draft: DraftPrescription): List<PrescriptionValidationGroup> {
-    return groupPrescriptionValidationIssues(validatePrescriptionDraft(draft))
+fun validatePrescriptionDraftGrouped(
+    draft: DraftPrescription,
+    context: Context? = null
+): List<PrescriptionValidationGroup> {
+    return groupPrescriptionValidationIssues(validatePrescriptionDraft(draft, context))
 }
 
 /**
@@ -541,7 +675,8 @@ fun computeRemainingMedicineQuantity(
 fun computeTotalMedicineSummary(
     duration: Int,
     interval: Int,
-    schedules: List<DraftSchedule>
+    schedules: List<DraftSchedule>,
+    context: Context? = null
 ): String {
     val (totalQuantity, primaryUnit) = computeTotalMedicineQuantity(duration, interval, schedules)
         ?: return ""
@@ -556,13 +691,13 @@ fun computeTotalMedicineSummary(
     }
 
     return when (primaryUnit) {
-        "pcs", "টি" -> "মোট ওষুধ লাগবে: $formattedQuantity টি"
-        "mL", "tsp" -> "আনুমানিক: $formattedQuantity mL"
-        "puff" -> "মোট: $formattedQuantity puff"
-        "spray" -> "মোট: $formattedQuantity spray"
-        "drop" -> "প্রায়: $formattedQuantity ফোঁটা"
-        "unit" -> "মোট: $formattedQuantity unit"
-        "application" -> "মোট: $formattedQuantity application"
+        "pcs", "টি" -> resolveAppString(context, R.string.total_summary_pcs, formattedQuantity)
+        "mL", "tsp" -> resolveAppString(context, R.string.total_summary_ml, formattedQuantity)
+        "puff" -> resolveAppString(context, R.string.total_summary_puff, formattedQuantity)
+        "spray" -> resolveAppString(context, R.string.total_summary_spray, formattedQuantity)
+        "drop" -> resolveAppString(context, R.string.total_summary_drop, formattedQuantity)
+        "unit" -> resolveAppString(context, R.string.total_summary_unit, formattedQuantity)
+        "application" -> resolveAppString(context, R.string.total_summary_application, formattedQuantity)
         else -> ""
     }
 }
@@ -744,8 +879,12 @@ class PrescriptionCarouselViewModel(
     private val activePatientRepository: ActivePatientRepository? = null,
     private val savedStateHandle: SavedStateHandle = SavedStateHandle(),
     private val filesDir: File? = null,
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val appContext: Context? = null
 ) : ViewModel() {
+
+    private fun str(@StringRes resId: Int, vararg args: Any): String =
+        resolveAppString(appContext, resId, *args)
 
     companion object {
         const val KEY_DRAFT_PRESCRIPTION = "draft_prescription_json"
@@ -1192,25 +1331,25 @@ class PrescriptionCarouselViewModel(
             0 -> {
                 val date = _draftPrescription.value.date
                 if (date.isNullOrBlank()) {
-                    _errorMessage.value = "অনুগ্রহ করে তারিখ সিলেক্ট করুন"
+                    _errorMessage.value = str(R.string.validation_error_date_please_select)
                     return false
                 }
             }
             1 -> {
                 val med = _draftMedicine.value
                 if (med.name.isBlank()) {
-                    _errorMessage.value = "অনুগ্রহ করে ওষুধের নাম লিখুন"
+                    _errorMessage.value = str(R.string.validation_error_name_please_enter)
                     return false
                 }
                 if (med.type == null) {
-                    _errorMessage.value = "অনুগ্রহ করে ওষুধের ধরন সিলেক্ট করুন"
+                    _errorMessage.value = str(R.string.validation_error_type_please_select)
                     return false
                 }
                 // Strength (মাত্রা) is optional. Only if strength is entered, validate unit if available.
                 if (med.strength.isNotBlank()) {
                     val availableStrengthUnits = getUnitsForType(med.type)
                     if (availableStrengthUnits.isNotEmpty() && med.strengthUnit.isBlank()) {
-                        _errorMessage.value = "অনুগ্রহ করে মাত্রার একক সিলেক্ট করুন"
+                        _errorMessage.value = str(R.string.validation_error_strength_unit_please_select)
                         return false
                     }
                 }
@@ -1219,7 +1358,7 @@ class PrescriptionCarouselViewModel(
                 val med = _draftMedicine.value
                 if (!med.isAsNeeded) {
                     if (med.schedules.isEmpty()) {
-                        _errorMessage.value = "অনুগ্রহ করে সেবনের সময় সিলেক্ট করুন"
+                        _errorMessage.value = str(R.string.validation_error_slot_please_select)
                         return false
                     }
                     val firstInvalidSlotIdx = med.schedules.indexOfFirst { isDraftScheduleIncomplete(it, med.type) }
@@ -1233,23 +1372,23 @@ class PrescriptionCarouselViewModel(
                         }
                     }
                     if (med.schedules.any { it.time.isBlank() }) {
-                        _errorMessage.value = "অনুগ্রহ করে সময় নির্ধারণ করুন"
+                        _errorMessage.value = str(R.string.error_time_required)
                         return false
                     }
                     if (med.schedules.any { it.doseAmount.isBlank() }) {
-                        _errorMessage.value = "অনুগ্রহ করে ডোজের পরিমাণ লিখুন"
+                        _errorMessage.value = str(R.string.validation_error_dose_amount_please_enter)
                         return false
                     }
                     if (med.schedules.any { DoseAmountHelper.parseDoseAmount(it.doseAmount) == null }) {
-                        _errorMessage.value = "সঠিক ডোজ পরিমাণ লিখুন (যেমন: 1, 0.5, 1/2)"
+                        _errorMessage.value = str(R.string.error_dose_amount_invalid)
                         return false
                     }
                     if (med.schedules.any { resolveScheduleDoseUnit(it.doseUnit, med.type).isBlank() }) {
-                        _errorMessage.value = "অনুগ্রহ করে ডোজের একক সিলেক্ট করুন"
+                        _errorMessage.value = str(R.string.validation_error_dose_unit_please_select)
                         return false
                     }
                     if (med.schedules.any { it.foodRule == null }) {
-                        _errorMessage.value = "খাবারের নিয়ম বাছুন"
+                        _errorMessage.value = str(R.string.food_rule_required)
                         return false
                     }
                 }
@@ -1260,14 +1399,14 @@ class PrescriptionCarouselViewModel(
                     val duration = med.durationDays
                     val parsed = duration.toIntOrNull()
                     if (duration.isBlank() || parsed == null || parsed < 1) {
-                        val msg = "অনুগ্রহ করে ওষুধ সেবনের মেয়াদ (কত দিন) লিখুন"
+                        val msg = str(R.string.validation_error_duration_please_enter)
                         _durationError.value = msg
                         _errorMessage.value = msg
                         return false
                     }
                     val interval = med.intervalDays
                     if (interval > parsed) {
-                        val msg = "মেয়াদের চেয়ে বেশি বিরতি দেয়া যাবে না"
+                        val msg = str(R.string.error_interval_greater_than_duration)
                         _intervalError.value = msg
                         _errorMessage.value = msg
                         return false
@@ -1345,9 +1484,9 @@ class PrescriptionCarouselViewModel(
                 if (combinedText.isBlank()) {
                     if (lastError != null) {
                         _errorMessage.value = lastError?.localizedMessage?.takeIf { it.isNotBlank() }
-                            ?: "টেক্সট স্ক্যান করতে সমস্যা হয়েছে"
+                            ?: str(R.string.ocr_scan_error)
                     } else {
-                        _toastMessage.value = "ছবিতে কোনো টেক্সট পাওয়া যায়নি"
+                        _toastMessage.value = str(R.string.ocr_no_text_found)
                     }
                     _ocrNotScannableScrollEvent.update { it + 1L }
                 } else {
@@ -1381,7 +1520,7 @@ class PrescriptionCarouselViewModel(
         val parsed = OcrParser.parseMedicines(_extractedText.value)
         _parsedMedicines.value = parsed
         if (parsed.isEmpty()) {
-            _toastMessage.value = "টেক্সট থেকে কোনো ওষুধ শনাক্ত করা যায়নি"
+            _toastMessage.value = str(R.string.ocr_no_medicines_detected)
         }
         return parsed
     }
@@ -1477,19 +1616,19 @@ class PrescriptionCarouselViewModel(
 
         if (validMedicines.isEmpty()) {
             _ocrReviewErrorRes.value = R.string.ocr_review_empty_error
-            _toastMessage.value = "কমপক্ষে একটি ওষুধের নাম লিখুন"
+            _toastMessage.value = str(R.string.ocr_review_empty_error)
             return
         }
 
         if (validMedicines.any { OcrParser.isMissingRequiredCustomTime(it) }) {
             _ocrReviewErrorRes.value = R.string.error_time_required
-            _toastMessage.value = "অনুগ্রহ করে সময় নির্ধারণ করুন"
+            _toastMessage.value = str(R.string.error_time_required)
             return
         }
 
         if (validMedicines.any { !it.isAsNeeded && it.foodRule == null }) {
             _ocrReviewErrorRes.value = R.string.ocr_review_food_rule_missing_error
-            _toastMessage.value = "অনুগ্রহ করে সব ওষুধের খাবারের নিয়ম নির্বাচন করুন।"
+            _toastMessage.value = str(R.string.ocr_review_food_rule_missing_error)
             return
         }
 
@@ -1761,7 +1900,7 @@ class PrescriptionCarouselViewModel(
         val interval = _draftMedicine.value.intervalDays
         val parsedDuration = _draftMedicine.value.durationDays.toIntOrNull()
         if (parsedDuration != null && interval > parsedDuration) {
-            val msg = "মেয়াদের চেয়ে বেশি বিরতি দেয়া যাবে না"
+            val msg = str(R.string.error_interval_greater_than_duration)
             _intervalError.value = msg
             _errorMessage.value = msg
             return false
@@ -1808,7 +1947,7 @@ class PrescriptionCarouselViewModel(
         duration: Int,
         interval: Int,
         schedules: List<DraftSchedule>
-    ): String = computeTotalMedicineSummary(duration, interval, schedules)
+    ): String = computeTotalMedicineSummary(duration, interval, schedules, appContext)
 
     fun selectMedicineForEditing(index: Int) {
         val currentMeds = _draftPrescription.value.medicines
@@ -2318,8 +2457,9 @@ class PrescriptionCarouselViewModel(
 
                 val dateStr = _draftPrescription.value.date
                 if (dateStr.isNullOrBlank()) {
-                    _errorMessage.value = "অনুগ্রহ করে তারিখ সিলেক্ট করুন"
-                    _saveError.value = "অনুগ্রহ করে তারিখ সিলেক্ট করুন"
+                    val msg = str(R.string.validation_error_date_please_select)
+                    _errorMessage.value = msg
+                    _saveError.value = msg
                     _isSaving.value = false
                     return@launch
                 }
@@ -2332,7 +2472,7 @@ class PrescriptionCarouselViewModel(
                         currentMed.name.isNotBlank() &&
                         (currentDuration == null || currentDuration < 1)
                     ) {
-                        val msg = "অনুগ্রহ করে ওষুধ সেবনের মেয়াদ (কত দিন) লিখুন"
+                        val msg = str(R.string.validation_error_duration_please_enter)
                         _durationError.value = msg
                         _errorMessage.value = msg
                         _saveError.value = msg
@@ -2345,7 +2485,7 @@ class PrescriptionCarouselViewModel(
                         currentMed.schedules.isNotEmpty() &&
                         currentMed.schedules.any { it.time.isBlank() }
                     ) {
-                        val msg = "অনুগ্রহ করে সময় নির্ধারণ করুন"
+                        val msg = str(R.string.error_time_required)
                         _errorMessage.value = msg
                         _saveError.value = msg
                         _isSaving.value = false
@@ -2358,9 +2498,9 @@ class PrescriptionCarouselViewModel(
                         currentMed.schedules.any { DoseAmountHelper.parseDoseAmount(it.doseAmount) == null }
                     ) {
                         val msg = if (currentMed.schedules.any { it.doseAmount.isBlank() }) {
-                            "অনুগ্রহ করে ডোজের পরিমাণ লিখুন"
+                            str(R.string.validation_error_dose_amount_please_enter)
                         } else {
-                            "সঠিক ডোজ পরিমাণ লিখুন (যেমন: 1, 0.5, 1/2)"
+                            str(R.string.error_dose_amount_invalid)
                         }
                         _errorMessage.value = msg
                         _saveError.value = msg
@@ -2373,7 +2513,7 @@ class PrescriptionCarouselViewModel(
                         currentMed.schedules.isNotEmpty() &&
                         currentMed.schedules.any { resolveScheduleDoseUnit(it.doseUnit, currentMed.type).isBlank() }
                     ) {
-                        val msg = "অনুগ্রহ করে ডোজের একক সিলেক্ট করুন"
+                        val msg = str(R.string.validation_error_dose_unit_please_select)
                         _errorMessage.value = msg
                         _saveError.value = msg
                         _isSaving.value = false
@@ -2385,7 +2525,7 @@ class PrescriptionCarouselViewModel(
                         currentMed.schedules.isNotEmpty() &&
                         currentMed.schedules.any { it.foodRule == null }
                     ) {
-                        val msg = "খাবারের নিয়ম বাছুন"
+                        val msg = str(R.string.food_rule_required)
                         _errorMessage.value = msg
                         _saveError.value = msg
                         _isSaving.value = false
@@ -2395,13 +2535,13 @@ class PrescriptionCarouselViewModel(
 
                 if (allMedicines.isEmpty()) {
                     val msg = if (!mergeDraftMedicineState) {
-                        "কমপক্ষে একটি ওষুধ যোগ করা আবশ্যক"
+                        str(R.string.error_at_least_one_medicine)
                     } else {
                         when {
-                            currentMed.name.isBlank() -> "কমপক্ষে একটি ওষুধ যোগ করা আবশ্যক"
-                            (currentMed.isAsNeeded || currentMed.isOngoing) && currentMed.type == null -> "অনুগ্রহ করে ওষুধের ধরন সিলেক্ট করুন"
-                            currentMed.isOngoing && currentMed.schedules.isEmpty() -> "অনুগ্রহ করে সেবনের সময় সিলেক্ট করুন"
-                            else -> "অনুগ্রহ করে ওষুধ সেবনের মেয়াদ (কত দিন) লিখুন"
+                            currentMed.name.isBlank() -> str(R.string.error_at_least_one_medicine)
+                            (currentMed.isAsNeeded || currentMed.isOngoing) && currentMed.type == null -> str(R.string.validation_error_type_please_select)
+                            currentMed.isOngoing && currentMed.schedules.isEmpty() -> str(R.string.validation_error_slot_please_select)
+                            else -> str(R.string.validation_error_duration_please_enter)
                         }
                     }
                     _errorMessage.value = msg
@@ -2413,14 +2553,14 @@ class PrescriptionCarouselViewModel(
                 // Ensure every saved medicine has valid required fields, and for regular medicines: schedules, duration, and interval
                 for (med in allMedicines) {
                     if (med.name.isBlank()) {
-                        val msg = "অনুগ্রহ করে ওষুধের নাম লিখুন"
+                        val msg = str(R.string.validation_error_name_please_enter)
                         _errorMessage.value = msg
                         _saveError.value = msg
                         _isSaving.value = false
                         return@launch
                     }
                     if (med.type == null) {
-                        val msg = "অনুগ্রহ করে ওষুধের ধরন সিলেক্ট করুন"
+                        val msg = str(R.string.validation_error_type_please_select)
                         _errorMessage.value = msg
                         _saveError.value = msg
                         _isSaving.value = false
@@ -2430,7 +2570,7 @@ class PrescriptionCarouselViewModel(
                         getUnitsForType(med.type).isNotEmpty() &&
                         med.strengthUnit.isBlank()
                     ) {
-                        val msg = "অনুগ্রহ করে মাত্রার একক সিলেক্ট করুন"
+                        val msg = str(R.string.validation_error_strength_unit_please_select)
                         _errorMessage.value = msg
                         _saveError.value = msg
                         _isSaving.value = false
@@ -2439,7 +2579,7 @@ class PrescriptionCarouselViewModel(
                     if (med.strengthUnit.isNotBlank() &&
                         !UnitValidator.isStrengthUnitValid(med.type, med.strengthUnit)
                     ) {
-                        val msg = "ওষুধের ধরন অনুযায়ী সঠিক মাত্রার একক নির্বাচন করুন"
+                        val msg = str(R.string.validation_strength_unit_invalid)
                         _errorMessage.value = msg
                         _saveError.value = msg
                         _isSaving.value = false
@@ -2447,42 +2587,42 @@ class PrescriptionCarouselViewModel(
                     }
                     if (!med.isAsNeeded) {
                         if (med.schedules.isEmpty()) {
-                            val msg = "অনুগ্রহ করে সেবনের সময় সিলেক্ট করুন"
+                            val msg = str(R.string.validation_error_slot_please_select)
                             _errorMessage.value = msg
                             _saveError.value = msg
                             _isSaving.value = false
                             return@launch
                         }
                         if (med.schedules.any { it.time.isBlank() }) {
-                            val msg = "অনুগ্রহ করে সময় নির্ধারণ করুন"
+                            val msg = str(R.string.error_time_required)
                             _errorMessage.value = msg
                             _saveError.value = msg
                             _isSaving.value = false
                             return@launch
                         }
                         if (med.schedules.any { it.doseAmount.isBlank() }) {
-                            val msg = "অনুগ্রহ করে ডোজের পরিমাণ লিখুন"
+                            val msg = str(R.string.validation_error_dose_amount_please_enter)
                             _errorMessage.value = msg
                             _saveError.value = msg
                             _isSaving.value = false
                             return@launch
                         }
                         if (med.schedules.any { DoseAmountHelper.parseDoseAmount(it.doseAmount) == null }) {
-                            val msg = "সঠিক ডোজ পরিমাণ লিখুন (যেমন: 1, 0.5, 1/2)"
+                            val msg = str(R.string.error_dose_amount_invalid)
                             _errorMessage.value = msg
                             _saveError.value = msg
                             _isSaving.value = false
                             return@launch
                         }
                         if (med.schedules.any { resolveScheduleDoseUnit(it.doseUnit, med.type).isBlank() }) {
-                            val msg = "অনুগ্রহ করে ডোজের একক সিলেক্ট করুন"
+                            val msg = str(R.string.validation_error_dose_unit_please_select)
                             _errorMessage.value = msg
                             _saveError.value = msg
                             _isSaving.value = false
                             return@launch
                         }
                         if (med.schedules.any { it.foodRule == null }) {
-                            val msg = "খাবারের নিয়ম বাছুন"
+                            val msg = str(R.string.food_rule_required)
                             _errorMessage.value = msg
                             _saveError.value = msg
                             _isSaving.value = false
@@ -2491,7 +2631,7 @@ class PrescriptionCarouselViewModel(
                         if (!med.isOngoing) {
                             val parsedDuration = med.durationDays.toIntOrNull()
                             if (parsedDuration == null || parsedDuration < 1) {
-                                val msg = "অনুগ্রহ করে ওষুধ সেবনের মেয়াদ (কত দিন) লিখুন"
+                                val msg = str(R.string.validation_error_duration_please_enter)
                                 _durationError.value = msg
                                 _errorMessage.value = msg
                                 _saveError.value = msg
@@ -2499,7 +2639,7 @@ class PrescriptionCarouselViewModel(
                                 return@launch
                             }
                             if (maxOf(1, med.intervalDays) > parsedDuration) {
-                                val msg = "মেয়াদের চেয়ে বেশি বিরতি দেয়া যাবে না"
+                                val msg = str(R.string.error_interval_greater_than_duration)
                                 _intervalError.value = msg
                                 _errorMessage.value = msg
                                 _saveError.value = msg
@@ -2552,9 +2692,8 @@ class PrescriptionCarouselViewModel(
                     if (!hasChanged) {
                         // If NO CHANGES detected:
                         // 1. Do NOT insert a new version into the database.
-                        // 2. Show Toast/Snackbar: "কোনো পরিবর্তন করা হয়নি"
-                        // 3. Close the carousel (navigate back).
-                        _toastMessage.value = "কোনো পরিবর্তন করা হয়নি"
+                        // 2. Show Toast/Snackbar: no changes
+                        _toastMessage.value = str(R.string.prescription_no_changes)
                         _editingPrescription.value = null
                         _editingPrescriptionId.value = null
                         _editingParentId.value = null
@@ -2735,7 +2874,7 @@ class PrescriptionCarouselViewModel(
                         e
                     )
                 }
-                val detail = e.localizedMessage?.takeIf { it.isNotBlank() } ?: "ডাটাবেজ সংরক্ষণে ত্রুটি হয়েছে"
+                val detail = e.localizedMessage?.takeIf { it.isNotBlank() } ?: str(R.string.error_database_save)
                 _errorMessage.value = detail
                 _saveError.value = detail
                 _isSaving.value = false
@@ -2820,10 +2959,10 @@ class PrescriptionCarouselViewModel(
 
     internal fun translateValidationIllegalArgument(e: IllegalArgumentException): String {
         val raw = e.message?.trim().orEmpty()
-        if (raw.isBlank()) return "ডাটাবেজ সংরক্ষণে ত্রুটি হয়েছে"
+        if (raw.isBlank()) return str(R.string.error_database_save)
 
         if (raw.contains("at least 1 Medicine", ignoreCase = true)) {
-            return "কমপক্ষে একটি ওষুধ যোগ করা আবশ্যক"
+            return str(R.string.error_at_least_one_medicine)
         }
 
         val medScheduleMatch = Regex(
@@ -2833,14 +2972,16 @@ class PrescriptionCarouselViewModel(
         if (medScheduleMatch != null) {
             val medName = medScheduleMatch.groupValues[1].trim()
             return if (medName.isNotBlank()) {
-                "'$medName' ওষুধের জন্য কমপক্ষে একটি সেবনের সময়সূচি যোগ করুন"
+                str(R.string.error_schedule_required_for_medicine, medName)
             } else {
-                "প্রতিটি ওষুধের জন্য কমপক্ষে একটি সেবনের সময়সূচি যোগ করুন"
+                str(R.string.error_schedule_required_generic)
             }
         }
         if (raw.contains("DoseSchedule", ignoreCase = true)) {
-            return "প্রতিটি ওষুধের জন্য কমপক্ষে একটি সেবনের সময়সূচি যোগ করুন"
+            return str(R.string.error_schedule_required_generic)
         }
+
+        val allowedUnitsRegex = Regex("(?:অনুমোদিত একক|Allowed units):\\s*(.+)$", RegexOption.IGNORE_CASE)
 
         val strengthUnitMatch = Regex(
             "Invalid strength unit '(.*?)' for medicine type (\\w+)",
@@ -2848,12 +2989,12 @@ class PrescriptionCarouselViewModel(
         ).find(raw)
         if (strengthUnitMatch != null) {
             val unit = strengthUnitMatch.groupValues[1]
-            val typeBn = medicineTypeToBengali(strengthUnitMatch.groupValues[2])
-            val allowed = Regex("অনুমোদিত একক:\\s*(.+)$").find(raw)?.groupValues?.getOrNull(1)?.trim()
+            val typeLabel = medicineTypeLabel(strengthUnitMatch.groupValues[2])
+            val allowed = allowedUnitsRegex.find(raw)?.groupValues?.getOrNull(1)?.trim()
             return if (!allowed.isNullOrBlank()) {
-                "ওষুধের ধরন $typeBn-এর জন্য মাত্রার একক '$unit' সঠিক নয়। অনুমোদিত একক: $allowed"
+                str(R.string.error_invalid_strength_unit_with_allowed, typeLabel, unit, allowed)
             } else {
-                "ওষুধের ধরন $typeBn-এর জন্য মাত্রার একক '$unit' সঠিক নয়"
+                str(R.string.error_invalid_strength_unit, typeLabel, unit)
             }
         }
 
@@ -2863,12 +3004,12 @@ class PrescriptionCarouselViewModel(
         ).find(raw)
         if (doseUnitMatch != null) {
             val unit = doseUnitMatch.groupValues[1]
-            val typeBn = medicineTypeToBengali(doseUnitMatch.groupValues[2])
-            val allowed = Regex("অনুমোদিত একক:\\s*(.+)$").find(raw)?.groupValues?.getOrNull(1)?.trim()
+            val typeLabel = medicineTypeLabel(doseUnitMatch.groupValues[2])
+            val allowed = allowedUnitsRegex.find(raw)?.groupValues?.getOrNull(1)?.trim()
             return if (!allowed.isNullOrBlank()) {
-                "ওষুধের ধরন $typeBn-এর জন্য ডোজের একক '$unit' সঠিক নয়। অনুমোদিত একক: $allowed"
+                str(R.string.error_invalid_dose_unit_with_allowed, typeLabel, unit, allowed)
             } else {
-                "ওষুধের ধরন $typeBn-এর জন্য ডোজের একক '$unit' সঠিক নয়"
+                str(R.string.error_invalid_dose_unit, typeLabel, unit)
             }
         }
 
@@ -2881,22 +3022,22 @@ class PrescriptionCarouselViewModel(
             topFrameClass.contains("UnitValidator") ||
             topFrameClass.contains("DoseAmountHelper")
         return if (isKnownValidationSource) {
-            "তথ্য যাচাইয়ে সমস্যা হয়েছে: $raw"
+            str(R.string.error_validation_generic_detail, raw)
         } else {
-            "ডাটাবেজ সংরক্ষণে ত্রুটি হয়েছে"
+            str(R.string.error_database_save)
         }
     }
 
-    private fun medicineTypeToBengali(rawType: String): String {
+    private fun medicineTypeLabel(rawType: String): String {
         return when (rawType.trim().uppercase(Locale.US)) {
-            MedicineType.TABLET.name -> "ট্যাবলেট"
-            MedicineType.CAPSULE.name -> "ক্যাপসুল"
-            MedicineType.SYRUP.name -> "সিরাপ"
-            MedicineType.DROPS.name -> "ড্রপস"
-            MedicineType.INHALER.name -> "ইনহেলার"
-            MedicineType.SPRAY.name -> "স্প্রে"
-            MedicineType.OINTMENT.name -> "মলম"
-            MedicineType.INJECTION.name -> "ইনজেকশন"
+            MedicineType.TABLET.name -> str(R.string.type_tablet)
+            MedicineType.CAPSULE.name -> str(R.string.type_capsule)
+            MedicineType.SYRUP.name -> str(R.string.type_syrup)
+            MedicineType.DROPS.name -> str(R.string.type_drops)
+            MedicineType.INHALER.name -> str(R.string.type_inhaler)
+            MedicineType.SPRAY.name -> str(R.string.type_spray)
+            MedicineType.OINTMENT.name -> str(R.string.type_ointment)
+            MedicineType.INJECTION.name -> str(R.string.type_injection)
             else -> rawType
         }
     }
@@ -3225,7 +3366,7 @@ class PrescriptionCarouselViewModel(
         _editingParentId.value = prescription?.parentId
         _editingMedicineId.value = medicine.id
         _initialPage.value = 1
-        val todayStr = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
+        val todayStr = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
         _draftPrescription.value = DraftPrescription(
             id = prescription?.id,
             date = prescription?.date ?: todayStr,
@@ -3246,7 +3387,7 @@ class PrescriptionCarouselViewModel(
                 id = sched.id
             )
         }
-        val defaultDoseUnit = getDoseUnitsForType(medicine.type).firstOrNull() ?: "টি"
+        val defaultDoseUnit = getDoseUnitsForType(medicine.type).firstOrNull() ?: str(R.string.unit_ti)
             val isOngoing = !medicine.isAsNeeded && medicine.durationDays == null
         _draftMedicine.value = deriveCommonDosingFromSchedules(
             DraftMedicine(
@@ -3293,7 +3434,8 @@ class PrescriptionCarouselViewModelFactory(
     private val themePreferences: ThemePreferences? = null,
     private val ocrHelper: OcrHelper? = null,
     private val activePatientRepository: ActivePatientRepository? = null,
-    private val filesDir: File? = null
+    private val filesDir: File? = null,
+    private val appContext: Context? = null
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
@@ -3307,7 +3449,8 @@ class PrescriptionCarouselViewModelFactory(
             ocrHelper = ocrHelper,
             activePatientRepository = activePatientRepository,
             savedStateHandle = savedStateHandle,
-            filesDir = filesDir
+            filesDir = filesDir,
+            appContext = appContext
         ) as T
     }
 
@@ -3321,7 +3464,8 @@ class PrescriptionCarouselViewModelFactory(
             ocrHelper = ocrHelper,
             activePatientRepository = activePatientRepository,
             savedStateHandle = SavedStateHandle(),
-            filesDir = filesDir
+            filesDir = filesDir,
+            appContext = appContext
         ) as T
     }
 }

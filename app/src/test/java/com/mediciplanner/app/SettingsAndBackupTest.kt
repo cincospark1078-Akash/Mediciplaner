@@ -1,20 +1,27 @@
 package com.mediciplanner.app
 
+import android.app.NotificationManager
 import android.content.Context
 import android.net.Uri
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.mediciplanner.app.core.theme.AppThemeMode
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.core.util.AppLanguage
 import com.mediciplanner.app.data.backup.BackupManager
 import com.mediciplanner.app.data.local.MediciDatabase
 import com.mediciplanner.app.data.preferences.ThemePreferences
+import com.mediciplanner.app.notification.NotificationHelper
 import com.mediciplanner.app.ui.screens.settings.SettingsScreen
 import com.mediciplanner.app.ui.screens.settings.SettingsViewModel
 import kotlinx.coroutines.Dispatchers
@@ -58,6 +65,9 @@ class SettingsAndBackupTest {
 
     @After
     fun tearDown() {
+        AppLanguage.set(context, AppLanguage.BENGALI)
+        AppLanguage.apply(context)
+        NotificationHelper.createNotificationChannel(context)
         Dispatchers.resetMain()
     }
 
@@ -278,5 +288,81 @@ class SettingsAndBackupTest {
             themePreferences.timeFormatFlow.first()
         }
         assertEquals("24H", persisted)
+    }
+
+    @Test
+    fun testSettingsScreenLanguageSwitcherTouchTargetsAndChannelRefresh() {
+        AppLanguage.set(context, AppLanguage.BENGALI)
+        AppLanguage.apply(context)
+        NotificationHelper.createNotificationChannel(context)
+
+        val viewModel = SettingsViewModel(ThemePreferences(context))
+        composeTestRule.setContent {
+            MediciTheme {
+                SettingsScreen(
+                    currentTheme = AppThemeMode.NEUTRAL,
+                    onThemeSelected = {},
+                    onSaveThemePermanently = {},
+                    onNavigateBack = {},
+                    settingsViewModel = viewModel
+                )
+            }
+        }
+
+        val bnChip = composeTestRule.onNodeWithTag("language_chip_bn")
+        val enChip = composeTestRule.onNodeWithTag("language_chip_en")
+
+        bnChip.performScrollTo().assertIsDisplayed()
+            .assertIsSelected()
+            .assertHeightIsAtLeast(48.dp)
+            .assertWidthIsAtLeast(48.dp)
+        enChip.assertIsDisplayed()
+            .assertIsNotSelected()
+            .assertHeightIsAtLeast(48.dp)
+            .assertWidthIsAtLeast(48.dp)
+
+        enChip.performClick()
+        composeTestRule.waitForIdle()
+
+        // Clicking the chip also calls Activity.recreate(), which clears createComposeRule's
+        // test-injected composition, so verify persisted state and refreshed channel here.
+        assertEquals(AppLanguage.ENGLISH, AppLanguage.current(context))
+        assertTrue(AppLanguage.isEnglish())
+
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val channel = nm.getNotificationChannel(NotificationHelper.CHANNEL_ID)
+        assertEquals(context.getString(R.string.notification_channel_name), channel.name.toString())
+        assertEquals(context.getString(R.string.notification_channel_desc), channel.description)
+    }
+
+    @Test
+    fun testSettingsScreenLanguageChipReflectsEnglishSelection() {
+        AppLanguage.set(context, AppLanguage.ENGLISH)
+        AppLanguage.apply(context)
+
+        val viewModel = SettingsViewModel(ThemePreferences(context))
+        composeTestRule.setContent {
+            MediciTheme {
+                SettingsScreen(
+                    currentTheme = AppThemeMode.NEUTRAL,
+                    onThemeSelected = {},
+                    onSaveThemePermanently = {},
+                    onNavigateBack = {},
+                    settingsViewModel = viewModel
+                )
+            }
+        }
+
+        val bnChip = composeTestRule.onNodeWithTag("language_chip_bn")
+        val enChip = composeTestRule.onNodeWithTag("language_chip_en")
+
+        enChip.performScrollTo().assertIsDisplayed()
+            .assertIsSelected()
+            .assertHeightIsAtLeast(48.dp)
+            .assertWidthIsAtLeast(48.dp)
+        bnChip.assertIsDisplayed()
+            .assertIsNotSelected()
+            .assertHeightIsAtLeast(48.dp)
+            .assertWidthIsAtLeast(48.dp)
     }
 }
