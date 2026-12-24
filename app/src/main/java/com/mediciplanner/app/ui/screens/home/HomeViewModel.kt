@@ -1,5 +1,6 @@
 package com.mediciplanner.app.ui.screens.home
 
+import com.mediciplanner.app.core.util.AppLanguage
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -115,6 +116,21 @@ private data class HomePrefsSnapshot(
     val customGreeting: String
 )
 
+private fun timeOfDayGreeting(hour: Int): String =
+    if (AppLanguage.isEnglish()) {
+        when (hour) {
+            in 5..11 -> "Good morning"
+            in 12..16 -> "Good afternoon"
+            else -> "Good evening"
+        }
+    } else {
+        when (hour) {
+            in 5..11 -> "শুভ সকাল"
+            in 12..16 -> "শুভ দুপুর"
+            else -> "শুভ সন্ধ্যা"
+        }
+    }
+
 fun buildGreetingString(
     greetingPreference: String,
     userName: String,
@@ -124,33 +140,23 @@ fun buildGreetingString(
     val cleanName = userName.trim()
     val cleanCustom = customGreeting.trim()
     val baseGreeting = when (greetingPreference.trim().lowercase()) {
-        "islamic", "salam", "আসসালামু আলাইকুম" -> "আসসালামু আলাইকুম"
-        "hindu", "namaskar", "নমস্কার" -> "নমস্কার"
+        "islamic", "salam", "আসসালামু আলাইকুম" ->
+            if (AppLanguage.isEnglish()) "As-salamu alaykum" else "আসসালামু আলাইকুম"
+        "hindu", "namaskar", "নমস্কার" ->
+            if (AppLanguage.isEnglish()) "Namaskar" else "নমস্কার"
         "english", "hello" -> "Hello"
         "custom", "কাস্টম" -> {
             if (cleanCustom.isNotEmpty()) {
                 cleanCustom
             } else {
-                when (hour) {
-                    in 5..11 -> "শুভ সকাল"
-                    in 12..16 -> "শুভ দুপুর"
-                    else -> "শুভ সন্ধ্যা"
-                }
+                timeOfDayGreeting(hour)
             }
         }
         "universal", "সাধারণ" -> {
-            when (hour) {
-                in 5..11 -> "শুভ সকাল"
-                in 12..16 -> "শুভ দুপুর"
-                else -> "শুভ সন্ধ্যা"
-            }
+            timeOfDayGreeting(hour)
         }
         else -> {
-            when (hour) {
-                in 5..11 -> "শুভ সকাল"
-                in 12..16 -> "শুভ দুপুর"
-                else -> "শুভ সন্ধ্যা"
-            }
+            timeOfDayGreeting(hour)
         }
     }
 
@@ -169,6 +175,8 @@ fun formatPersonalizedGreeting(
 ): String = buildGreetingString(greetingPreference, userName, hour, customGreeting)
 
 fun toBengaliDigits(input: String): String {
+    // In English mode numbers stay as ASCII digits.
+    if (AppLanguage.isEnglish()) return input
     val bengaliDigits = charArrayOf('০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯')
     return input.map { char ->
         if (char in '0'..'9') {
@@ -180,6 +188,11 @@ fun toBengaliDigits(input: String): String {
 }
 
 fun formatBengaliDate(date: LocalDate): String {
+    if (AppLanguage.isEnglish()) {
+        val monthName = java.time.Month.of(date.monthValue)
+            .getDisplayName(java.time.format.TextStyle.FULL, Locale.ENGLISH)
+        return "${date.dayOfMonth} $monthName, ${date.year}"
+    }
     val day = toBengaliDigits(String.format(Locale.US, "%02d", date.dayOfMonth))
     val month = when (date.monthValue) {
         1 -> "জানুয়ারি"

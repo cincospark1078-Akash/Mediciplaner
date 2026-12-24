@@ -1,0 +1,862 @@
+<resources>
+    <string name="app_name">Medicare</string>
+    <string name="app_name_bengali">Medicare</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_prescription">Prescriptions</string>
+    <string name="nav_track">Track</string>
+    <string name="nav_followup">Follow-up</string>
+
+    <!-- Screen Headers -->
+    <string name="home_title">Daily schedule</string>
+    <string name="home_subtitle">Today\'s medicines and wellness plan</string>
+
+    <string name="prescription_title">Prescriptions</string>
+    <string name="prescription_subtitle">Active medicines and prescription tracking</string>
+
+    <string name="track_title">Medicine tracking</string>
+    <string name="track_subtitle">Monitor today\'s doses and progress</string>
+
+    <string name="followup_title">Follow-up</string>
+    <string name="followup_subtitle">Doctor appointments and test schedule</string>
+
+    <!-- Theme Picker & Onboarding -->
+    <string name="theme_picker_title">Choose a theme</string>
+    <string name="theme_picker_subtitle">Pick a colour theme you like</string>
+    <string name="theme_male_title">Male</string>
+    <string name="theme_male_desc">A calm and pleasant medical blue theme</string>
+    <string name="theme_female_title">Female</string>
+    <string name="theme_female_desc">A warm lavender-blue theme</string>
+    <string name="theme_neutral_title">Neutral</string>
+    <string name="theme_neutral_desc">A balanced sky-blue theme for everyone</string>
+    <string name="theme_continue_button">Save and continue</string>
+    <string name="theme_current_tag">Selected</string>
+    <string name="theme_change_action">Change theme</string>
+
+    <!-- Empty States -->
+    <string name="empty_schedule_title">No medicine schedule today</string>
+    <string name="empty_schedule_desc">Your daily dose reminders will appear here after you add a prescription.</string>
+
+    <string name="empty_prescription_title">No prescriptions</string>
+    <string name="empty_prescription_desc">Add a new prescription to set up your medicine schedule.</string>
+
+    <string name="empty_track_title">No doses for this day</string>
+    <string name="empty_track_desc">Daily doses and progress will appear here once you add a prescription.</string>
+
+    <string name="empty_followup_title">No follow-ups</string>
+    <string name="empty_followup_desc">Doctor appointments and test schedules will appear here.</string>
+
+    <!-- Foundation Actions & Badges -->
+    <string name="action_add">Add new</string>
+    <string name="action_explore">Explore</string>
+    <string name="action_settings">Settings</string>
+    <string name="badge_foundation_phase">Medicare</string>
+
+    <!-- Phase 3 Carousel Strings (Bengali Default) -->
+    <string name="carousel_title">Prescription wizard</string>
+    <string name="carousel_step_counter">Step %1$d / %2$d</string>
+    <string name="carousel_step_bengali">Step %1$s/4</string>
+    <string name="carousel_card1_shortcut">Card 1</string>
+    <string name="carousel_card1_shortcut_desc">Go to Card 1 to set the date</string>
+    <string name="error_go_to_card1_for_date">Go to Card 1 to set the date</string>
+    <string name="scan_prompt_set_date">Select a date from Card 1 before saving</string>
+    <string name="scan_prompt_go_card1">Set date</string>
+    <string name="carousel_edit_mode_badge">Edit mode</string>
+    <string name="card2_added_medicines_label">Added medicines</string>
+    <string name="card2_added_medicines_accordion">Added medicines (%1$s)</string>
+    <string name="card2_medicine_default_name">Medicine %1$s</string>
+    <string name="card2_edit_medicine_desc">Edit medicine</string>
+    <string name="card2_delete_medicine_desc">Remove this medicine</string>
+    <string name="card2_accordion_expand_desc">Show list</string>
+    <string name="card2_accordion_collapse_desc">Hide list</string>
+    <string name="medicine_switcher_label">Select medicine</string>
+    <string name="medicine_switcher_count">(%1$s)</string>
+
+    <!-- Card 1: Base Info -->
+    <string name="card1_title">General information</string>
+    <string name="card1_subtitle">Enter the prescription date and doctor details</string>
+    <string name="field_date">Prescription date *</string>
+    <string name="field_date_placeholder">Select a date</string>
+    <string name="field_doctor_name">Doctor\'s name (optional)</string>
+    <string name="field_doctor_placeholder">Enter the doctor\'s name</string>
+    <string name="field_location">Chamber / hospital address (optional)</string>
+    <string name="field_location_placeholder">Hospital or clinic name</string>
+    <string name="error_date_required">Select a date</string>
+    <string name="error_at_least_one_medicine">At least one medicine is required</string>
+    <string name="action_scan_prescription">Scan prescription</string>
+    <string name="ocr_scanning_in_progress">Scanning image...</string>
+    <string name="ocr_scanned_text_title">Scanned text</string>
+    <string name="ocr_view_full_text">View full text</string>
+    <string name="ocr_hide_full_text">Show less</string>
+    <string name="ocr_add_medicine_from_text">Add medicine from text</string>
+    <string name="ocr_detected_medicines_title">Detected medicines</string>
+    <string name="ocr_add_to_prescription">Add to prescription</string>
+    <string name="ocr_no_medicines_detected">No medicines could be detected from the text</string>
+    <string name="action_add_prescription_unified">Add prescription</string>
+    <string name="ocr_scan_with_camera">Scan with camera</string>
+    <string name="ocr_upload_from_gallery">Upload from files</string>
+    <string name="ocr_upload_drive_helper">To upload from Google Drive, the Google Drive app must be installed and signed in on this device. If you cannot see the file, save it to Downloads and select it from there.</string>
+    <string name="ocr_review_title">Review the medicines</string>
+    <string name="ocr_review_subtitle">Correct the scanned medicine names, doses and food rules if needed</string>
+    <string name="ocr_review_original_image">Original prescription image (tap to view)</string>
+    <string name="ocr_review_name_label">Medicine name and strength</string>
+    <string name="ocr_review_dose_label">Dose (e.g. 1+0+1)</string>
+    <string name="ocr_review_dose_placeholder">e.g. 0+1+0 or 0+1/2+0</string>
+    <string name="ocr_review_delete_medicine">Delete this medicine</string>
+    <string name="ocr_review_add_new_medicine">Add new medicine</string>
+    <string name="ocr_review_add_all">Add all</string>
+    <string name="ocr_review_cancel">Cancel</string>
+    <string name="ocr_review_empty_title">No medicines detected</string>
+    <string name="ocr_review_empty_desc">Tap the \u0027Add new medicine\u0027 button below to add a medicine manually</string>
+    <string name="ocr_review_empty_error">Enter at least one medicine name</string>
+    <string name="ocr_review_select_rule_chip">Select rule</string>
+    <string name="ocr_review_food_rule_missing_error">Please select the food rule for every medicine.</string>
+    <string name="ocr_review_medicine_count">%1$s medicines</string>
+    <string name="ocr_review_dose_slot_entry">%1$s: %2$s</string>
+    <string name="ocr_review_dose_invalid_hint">Enter a valid dose pattern (e.g. 1+0+1 or 1/2+1/2+1/2)</string>
+    <string name="ocr_review_dose_quick_label">Quick dose selection:</string>
+    <string name="ocr_dose_pattern_1_0_1">1+0+1</string>
+    <string name="ocr_dose_pattern_1_1_1">1+1+1</string>
+    <string name="ocr_dose_pattern_0_1_0">0+1+0</string>
+    <string name="ocr_dose_pattern_1_0_0">1+0+0</string>
+    <string name="ocr_dose_pattern_1_1_1_1">1+1+1+1</string>
+    <string name="ocr_dose_pattern_half_0_half">1/2+0+1/2</string>
+    <string name="ocr_dose_pattern_half_half_half">1/2+1/2+1/2</string>
+
+    <!-- Add Prescription List View & MedicineFormCard -->
+    <string name="add_prescription_title">Create prescription</string>
+    <string name="add_prescription_close_desc">Close</string>
+    <string name="add_prescription_base_info_header">General information</string>
+    <string name="add_prescription_medicines_header">Medicine list</string>
+    <string name="add_prescription_empty_medicines_hint">Tap the \u0027Add new medicine\u0027 button below to add a medicine</string>
+    <string name="add_prescription_add_medicine">Add new medicine</string>
+    <string name="add_prescription_save">Save</string>
+    <string name="upload_prescription_step_title">Upload prescription</string>
+    <string name="upload_prescription_step_subtitle">Scan or upload a photo of the prescription, or create it manually</string>
+    <string name="upload_not_scannable_title">Cannot be scanned?</string>
+    <string name="upload_not_scannable_subtitle">If the photo is unclear or you prefer to type, choose an option below</string>
+    <string name="action_create_manually">Create manually</string>
+    <string name="action_retry_upload">Upload again</string>
+    <string name="action_continue">Continue</string>
+    <string name="action_edit_prescription_details">Edit details</string>
+    <string name="create_prescription_back_desc">Go back</string>
+    <string name="medicine_card_expand_desc">Show details</string>
+    <string name="medicine_card_collapse_desc">Hide details</string>
+    <string name="medicine_card_placeholder_fields">Medicine name, type and dose details will be added in the next step</string>
+    <string name="section_header_strength">Strength</string>
+    <string name="section_header_schedule_dose">Schedule and dose</string>
+    <string name="section_header_duration_stock">Duration and stock</string>
+    <string name="section_header_note">Note</string>
+
+    <!-- Card 2: Medicine Details -->
+    <string name="card2_title">Medicine details</string>
+    <string name="card2_subtitle">Enter the medicine name and strength</string>
+    <string name="field_medicine_name">Medicine name and strength *</string>
+    <string name="field_medicine_placeholder">e.g. Napa 500 or Augmentin 625 Duo</string>
+    <string name="field_medicine_name_helper">Write the medicine name and strength together (e.g. Napa 500)</string>
+    <string name="field_medicine_type">Medicine type *</string>
+    <string name="field_medicine_type_placeholder">Select medicine type</string>
+    <string name="field_strength">Strength / potency (optional)</string>
+    <string name="field_strength_placeholder">e.g. 500</string>
+    <string name="field_strength_unit">Strength unit</string>
+    <string name="error_name_required">Enter the medicine name and strength</string>
+    <string name="error_type_required">Select the medicine type</string>
+
+    <!-- Card 3: Schedule & Dose -->
+    <string name="card3_title">Schedule and dose</string>
+    <string name="card3_subtitle">Set when and how much to take</string>
+    <string name="field_dose_slots">Select when to take *</string>
+    <string name="field_time_picker">Time</string>
+    <string name="field_dose_amount_ingested">Amount to take *</string>
+    <string name="field_dose_amount_administered">Amount to use *</string>
+    <string name="field_dose_amount_placeholder">e.g. 1</string>
+    <string name="field_dose_unit">Dose unit *</string>
+    <string name="dose_unit_select_desc">Select dose unit</string>
+    <string name="field_food_rule">Food rule</string>
+    <string name="rule_consumption">Intake rule</string>
+    <string name="rule_administration">Usage rule</string>
+    <string name="field_food_rule_ingested">Intake rule *</string>
+    <string name="field_food_rule_administered">Usage rule *</string>
+    <string name="food_rule_helper_unselected">Select the instructed rule from the dropdown</string>
+    <string name="error_slot_required">Select when to take</string>
+    <string name="field_select_time">Set time</string>
+    <string name="error_time_required">Please set a time</string>
+    <string name="slot_details_header">Dose details</string>
+
+    <!-- Card 4: Duration & Notes -->
+    <string name="card4_title">Duration and notes</string>
+    <string name="card4_subtitle">How long to take the medicine and other instructions</string>
+    <string name="field_duration_days">How many days to take it</string>
+    <string name="field_duration_days_ingested">For how many days will you take it?</string>
+    <string name="field_duration_days_administered">For how many days will you use it?</string>
+    <string name="field_duration_placeholder">e.g. 7</string>
+    <string name="field_notes">Special instructions / notes (optional)</string>
+    <string name="field_notes_placeholder">Drink plenty of water after meals...</string>
+    <string name="duration_decrement">Decrease</string>
+    <string name="duration_increment">Increase</string>
+    <string name="field_stock_quantity">How many pieces do you have?</string>
+    <string name="field_stock_quantity_syrup">How many mL are in the bottle?</string>
+    <string name="field_stock_quantity_drops">How many drops are there?</string>
+    <string name="field_stock_quantity_inhaler">How many puffs are there?</string>
+    <string name="field_stock_quantity_spray">How many sprays are there?</string>
+    <string name="field_stock_quantity_ointment">How many applications is it enough for?</string>
+    <string name="field_stock_quantity_injection">How many mL are there?</string>
+    <string name="field_stock_placeholder">e.g. 30</string>
+    <string name="field_stock_placeholder_syrup">e.g. 60</string>
+    <string name="field_stock_placeholder_drops">e.g. 50</string>
+    <string name="field_stock_placeholder_inhaler">e.g. 200</string>
+    <string name="field_stock_placeholder_spray">e.g. 100</string>
+    <string name="field_stock_placeholder_ointment">e.g. 20</string>
+    <string name="field_stock_placeholder_injection">e.g. 10</string>
+    <string name="stock_unit_ti">pcs</string>
+    <string name="stock_unit_ml">mL</string>
+    <string name="stock_unit_drop">drops</string>
+    <string name="stock_unit_puff">puff</string>
+    <string name="stock_unit_spray">spray</string>
+    <string name="stock_unit_application">times</string>
+    <string name="stock_decrement">Decrease</string>
+    <string name="stock_increment">Increase</string>
+    <string name="stock_shortfall">%1$s more needed</string>
+    <string name="stock_refill_needed">Refill needed</string>
+    <string name="field_interval_label">How often will you take it? *</string>
+    <string name="field_interval_ingested">Intake regularity or interval *</string>
+    <string name="field_interval_administered">Usage regularity or interval *</string>
+    <string name="interval_everyday">Every day</string>
+    <string name="interval_daily">Every 1 day</string>
+    <string name="interval_alternate">Every other day</string>
+    <string name="interval_every_3_days">Every 3 days</string>
+    <string name="interval_weekly">Weekly</string>
+    <string name="interval_custom">Custom interval</string>
+    <string name="interval_custom_dialog_title">Custom interval (days)</string>
+    <string name="interval_custom_dialog_helper_ingested">Enter how many days apart you will take it</string>
+    <string name="interval_custom_dialog_helper_administered">Enter how many days apart you will use it</string>
+    <string name="interval_custom_dialog_rule_hint">Enter 1 for every day, 2 for every other day.</string>
+    <string name="interval_custom_placeholder">e.g. 4, 14 or 30</string>
+    <string name="interval_custom_confirm">OK</string>
+    <string name="interval_custom_cancel">Cancel</string>
+    <string name="interval_custom_every_n_days">Every %1$s days</string>
+    <string name="interval_helper_text">Enter the interval stated in the prescription (e.g. every day, every other day, or once every 3 days)</string>
+    <string name="error_interval_greater_than_duration">The interval cannot be longer than the duration</string>
+
+    <!-- Carousel Footer & Actions -->
+    <string name="action_next">Next</string>
+    <string name="action_next_medicine">Next medicine</string>
+    <string name="action_previous">Previous</string>
+    <string name="action_add_more">Add more medicines</string>
+    <string name="action_review_save">Review and save</string>
+    <string name="action_saving">Saving...</string>
+    <string name="save_success_message">Prescription saved successfully</string>
+    <string name="prescription_saved_success">Your prescription has been saved successfully</string>
+    <string name="error_save_generic">There was a problem saving the prescription</string>
+    <string name="medicines_added_count">%1$d medicines added</string>
+    <string name="close_carousel">Close</string>
+
+    <!-- Medicine Types -->
+    <string name="type_tablet">Tablet</string>
+    <string name="type_capsule">Capsule</string>
+    <string name="type_syrup">Syrup</string>
+    <string name="type_drops">Drops</string>
+    <string name="type_inhaler">Inhaler</string>
+    <string name="type_spray">Spray</string>
+    <string name="type_ointment">Ointment</string>
+    <string name="type_injection">Injection</string>
+
+    <!-- Dose Slots -->
+    <string name="slot_morning">Morning</string>
+    <string name="slot_noon">Noon</string>
+    <string name="slot_night">Night</string>
+    <string name="slot_custom">Custom</string>
+
+    <!-- Food Rules -->
+    <string name="food_before">Before meals</string>
+    <string name="food_after">After meals</string>
+    <string name="food_with">With meals</string>
+    <string name="food_empty">On an empty stomach</string>
+    <string name="food_any">Any time, before or after meals</string>
+
+    <!-- Units -->
+    <string name="unit_mg">mg</string>
+    <string name="unit_mcg">mcg</string>
+    <string name="unit_mg_5ml">mg/5mL</string>
+    <string name="unit_mg_ml">mg/mL</string>
+    <string name="unit_mcg_puff">mcg/puff</string>
+    <string name="unit_mcg_spray">mcg/spray</string>
+    <string name="unit_iu_ml">IU/mL</string>
+    <string name="unit_percent">%</string>
+    <string name="unit_mg_g">mg/g</string>
+    <string name="unit_pcs">pcs</string>
+    <string name="unit_ti">pcs</string>
+    <string name="unit_ml">mL</string>
+    <string name="unit_tsp">tsp</string>
+    <string name="unit_drop">drop</string>
+    <string name="unit_drop_bn">drops</string>
+    <string name="unit_puff">puff</string>
+    <string name="unit_spray">spray</string>
+    <string name="unit_unit">unit</string>
+    <string name="unit_application">application</string>
+    <string name="unit_application_bn">times</string>
+
+    <!-- Phase 4 Home Screen Strings (Bengali Default) -->
+    <string name="greeting_default">As-salamu alaykum</string>
+    <string name="greeting_female">Good morning</string>
+    <string name="notifications_content_desc">Notifications</string>
+    <string name="next_dose_label">Next dose</string>
+    <string name="action_mark_taken">Mark as taken</string>
+    <string name="action_mark_all_taken">Mark all as taken</string>
+    <string name="action_mark_missed">Not taken</string>
+    <string name="miss_reason_unavailable">Medicine not available</string>
+    <string name="miss_reason_forgotten">I forgot</string>
+    <string name="miss_reason_intentional">Skipped on purpose</string>
+    <string name="next_reminder_all_completed">All of today\'s doses are done!</string>
+    <string name="next_reminder_all_completed_desc">You took all your medicines on time.</string>
+    <string name="next_dose_empty_title">No upcoming doses</string>
+    <string name="next_dose_empty_desc">You have no more doses left for today</string>
+    <string name="progress_title">Today\'s progress</string>
+    <string name="progress_not_started">Not started yet</string>
+    <string name="doses_completed">doses completed</string>
+    <string name="today_medicines_header">Today\'s medicines</string>
+    <string name="empty_today_medicines">No medicines today</string>
+    <string name="status_taken">Taken</string>
+    <string name="status_pending">Pending</string>
+    <string name="status_missed">Missed</string>
+    <string name="action_more_options">More options</string>
+    <string name="action_completed">Completed</string>
+    <string name="field_strength_hint">Example: 500</string>
+    <string name="error_strength_required">Enter the strength</string>
+    <string name="error_strength_unit_required">Select a unit</string>
+    <string name="field_medicine_image">Medicine photo (optional)</string>
+    <string name="action_upload_image">Upload photo</string>
+    <string name="scroll_types_left">Scroll left</string>
+    <string name="scroll_types_right">Scroll right</string>
+    <string name="medicine_image_preview">Medicine photo preview</string>
+    <string name="action_remove_photo">Remove photo</string>
+    <string name="action_replace_photo">Change photo</string>
+    <string name="dose_hint_example">e.g. 1, 0.5, 1/2</string>
+    <string name="field_dose_amount_hint">How much will you take?</string>
+    <string name="error_dose_amount_required">Enter the dose amount</string>
+    <string name="error_dose_amount_invalid">Enter a valid dose amount (e.g. 1, 0.5, 1/2)</string>
+    <string name="error_dose_unit_required">Select a dose unit</string>
+    <string name="error_duration_required">Enter the duration</string>
+    <string name="swatch_primary">Primary colour</string>
+    <string name="swatch_container">Primary Container</string>
+    <string name="swatch_surface">Surface colour</string>
+    <string name="swatch_text">Text colour</string>
+    <string name="swatch_primary_bn">Primary</string>
+    <string name="swatch_container_bn">Container</string>
+    <string name="swatch_surface_bn">Surface</string>
+    <string name="swatch_text_bn">Text</string>
+    <string name="strength_helper_text">Write the strength shown on the bottle or packaging</string>
+    <string name="medicine_detail_duration">%1$s days</string>
+    <string name="medicine_detail_time_slot">• %1$s (%2$s) - %3$s %4$s</string>
+    <string name="medicine_stock_badge">Stock: %1$s pcs</string>
+    <string name="stock_depleted">Out of stock</string>
+    <string name="version_short">Version</string>
+
+    <!-- Track & Date Strip Strings -->
+    <string name="day_sun">Sun</string>
+    <string name="day_mon">Mon</string>
+    <string name="day_tue">Tue</string>
+    <string name="day_wed">Wed</string>
+    <string name="day_thu">Thu</string>
+    <string name="day_fri">Fri</string>
+    <string name="day_sat">Sat</string>
+    <string name="track_schedule_title">Schedule</string>
+    <string name="track_missed_doses_title">Missed dose alert</string>
+    <string name="track_no_missed_doses">No missed doses today. Stay well!</string>
+    <string name="track_missed_doses_count">%1$s doses missed</string>
+    <string name="track_missed_doses_summary">%1$s doses missed today</string>
+    <string name="track_all_good_message">No doses missed today. Everything was taken on time!</string>
+    <string name="track_past_all_good_message">No doses were missed. Everything was taken on time!</string>
+    <string name="track_today_pending_summary">No missed doses today · %1$s doses left</string>
+    <string name="track_past_pending_summary">%1$s doses still pending</string>
+    <string name="track_past_no_missed_doses">No missed doses on this day</string>
+    <string name="track_upcoming_date_banner">This date has not arrived yet — it is not time for these doses.</string>
+    <string name="track_missed_tap_action">Tap to see details</string>
+    <string name="track_date_strip_today">Today</string>
+    <string name="track_all_completed">All of today\'s medicines are taken</string>
+    <string name="track_status_upcoming">Upcoming</string>
+    <string name="track_recorded_doses_title">Tracked medicines</string>
+    <string name="status_pending_label">Pending</string>
+    <string name="status_missed_label">Missed</string>
+    <string name="status_taken_label">Taken</string>
+    <string name="status_taken_time">Taken · %1$s</string>
+    <string name="missed_sheet_title">Missed medicines</string>
+    <string name="missed_sheet_subtitle">Take the missed doses according to your schedule</string>
+    <string name="action_take_all_missed">Mark all as taken</string>
+    <string name="action_take_now">Mark as taken</string>
+    <string name="track_history_header">Medicine history</string>
+
+    <!-- Prescription Strings -->
+    <string name="prescription_doctor_label">Doctor</string>
+    <string name="prescription_date_label">Date</string>
+    <string name="prescription_medicines_count">%1$s medicines</string>
+    <string name="prescription_add_button">Add new prescription</string>
+    <string name="prescription_fab_new">New prescription</string>
+    <string name="prescription_no_doctor">No doctor specified</string>
+    <string name="prescription_edit">Edit</string>
+    <string name="prescription_delete">Delete</string>
+    <string name="prescription_delete_confirm_title">Delete this prescription?</string>
+    <string name="prescription_delete_confirm_desc">Are you sure you want to delete this prescription and all its medicines?</string>
+    <string name="prescription_cancel">Cancel</string>
+    <string name="prescription_details_title">Prescription details</string>
+    <string name="prescription_medicines_header">Medicines in this prescription</string>
+    <string name="prescription_view_details">View details</string>
+    <string name="prescription_version_current">Version: V%1$d</string>
+    <string name="prescription_version_history">Version history</string>
+    <string name="prescription_version_history_title">Version history</string>
+    <string name="prescription_version_latest">Current version</string>
+    <string name="prescription_version_readonly_notice">This is an older version (view only)</string>
+    <string name="prescription_version_back_to_latest">Go to current version</string>
+    <string name="prescription_no_changes">No changes were made</string>
+    <string name="prescription_menu_edit">Edit prescription</string>
+    <string name="prescription_menu_delete">Delete prescription</string>
+    <string name="prescription_add_medicine_cta">+ Add new medicine</string>
+    <string name="medicine_menu_edit">Edit</string>
+    <string name="medicine_menu_delete">Delete</string>
+    <string name="medicine_delete_confirm_title">Delete this medicine?</string>
+    <string name="medicine_delete_confirm_desc">Are you sure you want to remove this medicine from the list?</string>
+    <string name="medicine_delete_confirm_with_name">Are you sure you want to remove \'%1$s\' from the list?</string>
+    <string name="prescription_no_previous_versions">No previous versions</string>
+    <string name="badge_new">New</string>
+    <string name="badge_edit">Edit</string>
+
+    <!-- Follow-up Strings -->
+    <string name="followup_header_title">Follow-up</string>
+    <string name="followup_header_subtitle">Doctor appointments and test schedule</string>
+    <string name="followup_tab_upcoming">Upcoming</string>
+    <string name="followup_tab_history">History</string>
+    <string name="followup_time_label">Reminder time</string>
+    <string name="followup_time_default">09:00 AM</string>
+    <string name="followup_action_mark_completed">Mark as done</string>
+    <string name="followup_status_completed">Completed</string>
+    <string name="doctor_visit_completed">Doctor visit completed</string>
+    <string name="test_completed">Test completed</string>
+    <string name="followup_completed_on">Completed: %1$s</string>
+    <string name="empty_followup_upcoming_title">No upcoming follow-ups</string>
+    <string name="empty_followup_upcoming_desc">Add a new doctor visit or test schedule.</string>
+    <string name="empty_followup_history_title">No completed follow-ups</string>
+    <string name="empty_followup_history_desc">The history of your past completed follow-ups will be kept here.</string>
+    <string name="followup_type_doctor">Doctor visit</string>
+    <string name="followup_type_test">Test</string>
+    <string name="followup_add_action">New follow-up</string>
+    <string name="followup_reminder_on">Reminder on</string>
+    <string name="followup_reminder_time_hint">A notification will be sent at the set time</string>
+    <string name="followup_dialog_title">New follow-up</string>
+    <string name="followup_edit_dialog_title">Edit follow-up</string>
+    <string name="followup_input_title">Title / doctor\'s name *</string>
+    <string name="followup_input_title_placeholder">Enter the doctor\'s name or test name</string>
+    <string name="followup_input_date">Date (YYYY-MM-DD) *</string>
+    <string name="followup_input_note">Advice or test details (optional)</string>
+    <string name="followup_save_action">Save</string>
+    <string name="followup_delete_action">Delete</string>
+    <string name="followup_cancel_action">Cancel</string>
+    <string name="followup_type_label">Type</string>
+    <string name="followup_doctor_name_label">Doctor\'s name *</string>
+    <string name="followup_doctor_name_placeholder">Enter the doctor\'s name</string>
+    <string name="followup_hospital_clinic_label">Hospital or clinic (optional)</string>
+    <string name="followup_hospital_clinic_placeholder">Hospital or clinic name</string>
+    <string name="followup_error_doctor_name_required">Please enter the doctor\'s name</string>
+    <string name="followup_test_name_label">Test name *</string>
+    <string name="followup_test_name_placeholder">e.g. Blood Test, X-Ray</string>
+    <string name="followup_test_center_label">Test centre name (optional)</string>
+    <string name="followup_test_center_placeholder">Test centre name</string>
+    <string name="followup_error_test_name_required">Please enter the test name</string>
+    <string name="followup_error_title">A title is required</string>
+    <string name="followup_error_title_required">Please enter a title</string>
+    <string name="followup_error_type">Please select a type</string>
+    <string name="followup_error_date">Please select a date</string>
+    <string name="followup_card_about_title">About the advice</string>
+    <string name="followup_sample_doctor_name">Specialist physician</string>
+    <string name="followup_sample_doctor_specialty">Cardiologist and medicine specialist</string>
+    <string name="followup_sample_about">Take your medicines on time, along with regular blood pressure checks and heart care.</string>
+
+    <!-- Notification Strings -->
+    <string name="notification_reminder_title">Time to take your medicine</string>
+    <string name="notification_reminder_body">It is time to take your medicine %1$s.</string>
+    <string name="notification_reminder_body_with_time">It is time to take your medicine %1$s (%2$s).</string>
+    <string name="notification_followup_title">Follow-up reminder</string>
+    <string name="notification_followup_body">It is time for your %1$s.</string>
+    <string name="notification_followup_body_with_time">It is time for your %1$s (%2$s).</string>
+    <string name="notification_channel_name">Medicine reminders</string>
+    <string name="notification_channel_desc">Notifications to take your medicine on time</string>
+    <string name="notification_low_stock_title">Medicine stock almost finished</string>
+    <string name="notification_low_stock_body">Your medicine %1$s is almost finished. Please refill.</string>
+    <string name="notification_low_stock_days_body">Your %1$s stock will last about %2$s more days. Please refill.</string>
+    <string name="notification_stock_escalation_gentle_title">Add medicine stock</string>
+    <string name="notification_stock_escalation_gentle_body">Stock information for %1$s is not up to date. Add stock to keep reminders on.</string>
+    <string name="notification_stock_escalation_firm_title">Stock update needed</string>
+    <string name="notification_stock_escalation_firm_body">%1$s is running on a temporary 7-day fallback reminder. The alarm is on — please update the stock.</string>
+    <string name="notification_stock_escalation_urgent_title">Urgent: update stock for %1$s</string>
+    <string name="notification_stock_escalation_urgent_body">Stock has not been updated several times, so %1$s is running on a fallback reminder. Reminders are still active — add stock now.</string>
+    <string name="stock_add_nudge_gentle">Add stock</string>
+    <string name="stock_add_nudge_firm">Fallback running • Update stock</string>
+    <string name="stock_add_nudge_urgent">Urgent: update stock</string>
+    <string name="stock_low_days_badge">About %1$s days of stock • Refill</string>
+    <string name="notification_slot_group_body">It is time to take your %1$s medicines</string>
+    <string name="notification_body_with_patient">%1$s: %2$s</string>
+    <!-- Error Strings -->
+    <string name="error_generic">Something went wrong</string>
+
+    <!-- Onboarding: Splash, Welcome & Tutorial Strings -->
+    <string name="splash_tagline">Your companion for a healthy and mindful life</string>
+    <string name="welcome_title">Welcome</string>
+    <string name="welcome_subtitle">Your trusted companion for health and medicine intake</string>
+    <string name="welcome_feature_1">Simple and accurate prescription management</string>
+    <string name="welcome_feature_2">Precise medicine reminders on time</string>
+    <string name="welcome_feature_3">Complete tracking of daily progress</string>
+
+    <string name="tutorial_app_tour">App tour</string>
+    <string name="tutorial_skip">Skip</string>
+    <string name="tutorial_get_started">Get started</string>
+    <string name="tutorial_page_desc">Tutorial step %1$d</string>
+
+    <string name="tutorial_page1_title">Add a prescription</string>
+    <string name="tutorial_page1_subtitle">Easily add several medicines to one prescription.</string>
+
+    <string name="tutorial_page2_title">Reminders to take your medicine on time</string>
+    <string name="tutorial_page2_subtitle">The app will let you know when it is time to take your medicine.</string>
+
+    <string name="tutorial_page3_title">Track today\'s progress</string>
+    <string name="tutorial_page3_subtitle">See at a glance which medicines you took and which you missed.</string>
+
+    <string name="tutorial_page4_title">Doctor visits and tests</string>
+    <string name="tutorial_page4_subtitle">Keep doctor appointments, tests and all medical records in one place.</string>
+
+    <!-- Settings & Backup Strings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_back_desc">Go back</string>
+    <string name="settings_theme_label">Theme</string>
+    <string name="settings_theme_desc">Change the app\'s colour scheme</string>
+    <string name="settings_theme_dialog_title">Choose a theme</string>
+    <string name="settings_theme_male">Male</string>
+    <string name="settings_theme_female">Female</string>
+    <string name="settings_theme_neutral">Neutral</string>
+    <string name="settings_language_label">Language</string>
+    <string name="settings_language_desc">Choose the language</string>
+    <string name="settings_language_bn">বাংলা</string>
+    <string name="settings_language_en">English</string>
+    <string name="settings_coming_soon">Coming soon</string>
+    <string name="settings_time_format_label">Time format</string>
+    <string name="settings_time_format_desc">Show time in 12-hour or 24-hour format</string>
+    <string name="settings_time_format_12h">12-hour (AM/PM)</string>
+    <string name="settings_time_format_24h">24-hour</string>
+    <string name="settings_backup_title">Data backup and restore</string>
+    <string name="settings_backup_desc">Save and restore all your prescription and medicine data</string>
+    <string name="settings_backup_button">Back up data</string>
+    <string name="settings_restore_button">Restore data</string>
+    <string name="settings_restore_confirm_title">Warning</string>
+    <string name="settings_restore_confirm_desc">Warning: all current data will be erased. Are you sure?</string>
+    <string name="settings_restore_confirm_btn">Yes, restore</string>
+    <string name="settings_cancel_btn">Cancel</string>
+    <string name="settings_ok_btn">OK</string>
+    <string name="settings_app_name">Medicare</string>
+    <string name="settings_app_version">Version 1.0.0</string>
+    <string name="settings_backup_success_toast">Data backed up. Check the \'Downloads\' folder.</string>
+    <string name="settings_backup_error_toast">Could not create the backup</string>
+    <string name="settings_restore_in_progress_toast">Restoring data...</string>
+    <string name="settings_restore_error_toast">There was a problem restoring the data</string>
+
+    <!-- Context-Aware Empty State Strings -->
+    <string name="empty_state_a_title">No prescriptions yet</string>
+    <string name="empty_state_a_desc">Add your first prescription to create a medicine schedule.</string>
+    <string name="empty_state_a_cta">+ Add new prescription</string>
+    <string name="empty_state_b_title">No medicines for today</string>
+    <string name="empty_state_b_desc">Your next medicine is scheduled: %1$s</string>
+    <string name="empty_state_b_cta">View prescriptions</string>
+    <string name="empty_state_c_title">All of today\'s doses are done!</string>
+    <string name="empty_state_c_desc">You took all your medicines on time.</string>
+    <string name="empty_state_c_cta">View tracking history</string>
+
+    <!-- Image & Document Viewer Strings -->
+    <string name="image_fullscreen_title">View image</string>
+    <string name="image_fullscreen_close">Close</string>
+    <string name="prescription_images_header">Prescription photos</string>
+    <string name="prescription_images_title">Prescription photos (optional)</string>
+    <string name="prescription_images_desc">You can attach one or more photos of the prescription</string>
+    <string name="prescription_images_add_btn">Add</string>
+    <string name="followup_documents_count">%1$s Documents</string>
+    <string name="followup_documents_label">Documents</string>
+    <string name="followup_documents_title">Document / report photos (optional)</string>
+    <string name="followup_documents_desc">Attach photos of prescriptions, test reports or documents</string>
+    <string name="followup_documents_add_btn">Add</string>
+
+    <!-- Smart Personalization Strings -->
+    <string name="personalization_title">Personalise your app</string>
+    <string name="personalization_subtitle">Create the experience you prefer.</string>
+    <string name="personalization_note">You can change this later from Settings.</string>
+    <string name="personalization_name_label">Your name</string>
+    <string name="personalization_name_placeholder">Enter your name</string>
+    <string name="personalization_name_optional">Optional</string>
+    <string name="profile_avatar_change_desc">Change profile photo</string>
+    <string name="profile_mobile_label">Mobile number</string>
+    <string name="profile_mobile_placeholder">Enter your mobile number</string>
+    <string name="profile_email_label">Email</string>
+    <string name="profile_email_placeholder">Enter your email address</string>
+    <string name="profile_address_label">Address</string>
+    <string name="profile_address_placeholder">Enter your address</string>
+    <string name="personalization_greeting_label">How would you like to be greeted?</string>
+    <string name="greeting_option_salam">As-salamu alaykum</string>
+    <string name="greeting_option_universal">Good morning/evening</string>
+    <string name="greeting_option_namaskar">Namaskar</string>
+    <string name="greeting_option_hello">Hello</string>
+    <string name="greeting_option_custom">Custom</string>
+    <string name="personalization_custom_greeting_label">Enter your preferred greeting</string>
+    <string name="personalization_theme_label">Your favourite colour</string>
+    <string name="personalization_start_button">Get started</string>
+    <string name="personalization_skip_button">Skip</string>
+    <string name="greeting_morning">Good morning</string>
+    <string name="greeting_afternoon">Good afternoon</string>
+    <string name="greeting_evening">Good evening</string>
+
+    <!-- Accessible Time Input Dialog Strings -->
+    <string name="time_input_dialog_title">Enter time</string>
+    <string name="time_input_dialog_helper">Enter hours and minutes</string>
+    <string name="time_input_confirm">OK</string>
+    <string name="time_input_cancel">Cancel</string>
+    <string name="time_input_allowed_range">Select a time between %1$s and %2$s</string>
+    <string name="time_input_allowed_range_with_slot">%1$s: select a time between %2$s and %3$s</string>
+
+    <!-- Follow-up Card Field Labels -->
+    <string name="followup_card_label_doctor">Doctor:</string>
+    <string name="followup_card_label_clinic">Clinic:</string>
+    <string name="followup_card_label_test">Test:</string>
+    <string name="followup_card_label_center">Centre:</string>
+
+    <!-- Follow-up Details Bottom Sheet Strings -->
+    <string name="followup_details_title">Follow-up details</string>
+    <string name="followup_delete_confirm_title">Delete this follow-up?</string>
+    <string name="followup_delete_confirm_desc">Are you sure you want to delete this follow-up from the list?</string>
+    <string name="followup_detail_date_label">Date:</string>
+    <string name="followup_detail_time_label">Time:</string>
+    <string name="followup_detail_note_label">Notes / details</string>
+    <string name="followup_detail_type_label">Type:</string>
+    <string name="followup_reminder_off">Reminder off</string>
+
+    <!-- Profile Avatar, Dropdown Menu, Notification Settings & About Dialog -->
+    <string name="profile_avatar_desc">Profile menu</string>
+    <string name="menu_my_profile">My profile</string>
+    <string name="menu_settings">Settings</string>
+    <string name="menu_notifications">Notifications</string>
+    <string name="menu_about_app">About the app</string>
+    <string name="personalization_save_changes">Save changes</string>
+    <string name="notification_settings_title">Notification settings</string>
+    <string name="notification_setting_medicine_title">Medicine reminders</string>
+    <string name="notification_setting_medicine_desc">Get alerts to take your medicine at the scheduled time</string>
+    <string name="notification_setting_followup_title">Follow-up and test reminders</string>
+    <string name="notification_setting_followup_desc">Get notifications for doctor visits and tests</string>
+    <string name="notification_setting_sound_title">Notification sound</string>
+    <string name="notification_setting_sound_desc">An alert sound will play with reminders</string>
+    <string name="notification_system_settings_btn">Open system notification settings</string>
+    <string name="about_app_name">Medicare</string>
+    <string name="about_app_version">Version 1.0.0</string>
+    <string name="about_app_desc">Medicare is a safe, offline-friendly health companion app that helps you easily manage your daily medicine schedule, prescriptions and doctor follow-ups.</string>
+    <string name="about_privacy_policy">Privacy Policy</string>
+    <string name="about_terms">Terms</string>
+    <string name="about_privacy_summary">All your prescriptions, medicines and health information are stored entirely on your device. No personal information is sent out.</string>
+    <string name="about_terms_summary">This app is built to help you remember your personal medicine schedule. Always consult a doctor before making any medical decision.</string>
+    <string name="about_close">Close</string>
+
+    <!-- Slot Filter Strings -->
+    <string name="filter_slot_all">All</string>
+    <string name="filter_slot_empty">No medicines for this time</string>
+    <string name="track_filter_type_label">Type</string>
+    <string name="track_filter_food_rule_label">Food rule</string>
+    <string name="track_name_filter_placeholder">Search medicine name</string>
+    <string name="track_clear_filters">Clear all</string>
+    <string name="track_filter_schedule_label">Schedule</string>
+    <string name="track_filter_rule_label">Rule</string>
+    <string name="track_clear_search_desc">Clear search</string>
+    <string name="track_filtered_empty_desc">Try different filters or clear them all and look again.</string>
+    <string name="track_empty_action_add_prescription">Add prescription</string>
+    <string name="track_empty_action_today">Back to today</string>
+    <string name="track_search_action_desc">Search</string>
+    <string name="track_filters_button_label">Filter</string>
+    <string name="track_advance_filter_title">Advanced filter</string>
+    <string name="track_advance_filter_subtitle">Sort by schedule, type and food rule</string>
+    <string name="track_advance_filter_apply">Apply</string>
+    <string name="track_advance_filter_close_desc">Close</string>
+    <string name="track_advance_filter_conflict_notice">Showing results combined with the previous filters</string>
+    <string name="track_advance_filter_quick_clear">Clear</string>
+    <string name="track_advance_filter_quick_section">Quick filters</string>
+    <string name="track_advance_filter_multi_section">Multiple selection</string>
+    <string name="track_advance_filter_multiple_count">Multiple (%1$s)</string>
+    <string name="track_filtered_empty_title">No doses match the selected filters</string>
+    <string name="track_remove_filter_desc">Remove %1$s filter</string>
+
+    <!-- Slot Activation Window -->
+    <string name="slot_not_time_yet">Not time yet</string>
+    <string name="late_dose_confirm_title">Taking a dose late</string>
+    <string name="late_dose_confirm_body">This slot\'s time has passed. The current time will be recorded as the actual time taken. If the next dose is close, or you are unsure, ask a doctor or pharmacist.</string>
+    <string name="late_dose_confirm_action">Record</string>
+    <string name="slot_time_passed">Time has passed</string>
+    <string name="track_future_date_disabled">This date has not arrived yet</string>
+
+    <!-- Follow-up Draft Section -->
+    <string name="followup_draft_card_title">You have an unfinished draft</string>
+    <string name="followup_draft_card_subtitle">Tap here to complete it</string>
+
+    <!-- Action Feedback Messages with Destinations -->
+    <string name="msg_prescription_saved_with_dest">Prescription saved. See it in the \'Prescriptions\' tab.</string>
+    <string name="msg_prescription_updated_with_dest">Prescription updated. See it in the \'Prescriptions\' tab.</string>
+    <string name="msg_prescription_deleted">Prescription deleted.</string>
+    <string name="msg_medicine_added_with_dest">Medicine added. See it in \'Today\'s medicines\'.</string>
+    <string name="msg_medicine_deleted">Medicine deleted.</string>
+    <string name="msg_medicine_updated_with_dest">Medicine updated. See it in \'Today\'s medicines\'.</string>
+    <string name="msg_image_added_removed">Photo added/removed.</string>
+
+    <string name="msg_home_dose_taken">Dose completed. See it in \'Track\'.</string>
+    <string name="msg_home_missed_taken">Missed dose taken. See it in \'Track\'.</string>
+    <string name="msg_slot_completed_morning">All morning medicines done!</string>
+    <string name="msg_slot_completed_noon">All noon medicines done!</string>
+    <string name="msg_slot_completed_night">All night medicines done!</string>
+    <string name="msg_slot_completed_custom">All custom-time medicines done!</string>
+    <string name="msg_stock_finished_refill">Out of stock, please refill</string>
+    <string name="msg_insufficient_stock_on_take">There was not enough stock for %1$s.</string>
+
+    <!-- Follow-up & Track Feedback Messages -->
+    <string name="msg_followup_saved_with_dest">Follow-up saved. See it in the \'Follow-up\' tab.</string>
+    <string name="msg_followup_updated_with_dest">Follow-up updated. See it in the \'Follow-up\' tab.</string>
+    <string name="msg_followup_deleted">Follow-up deleted.</string>
+    <string name="msg_followup_doctor_completed_with_dest">Doctor visit completed. See it in \'History\'.</string>
+    <string name="msg_followup_test_completed_with_dest">Test completed. See it in \'History\'.</string>
+    <string name="msg_followup_draft_saved">Draft saved. You will find it when you open the form again.</string>
+    <string name="msg_followup_document_added">Document added. See it in the follow-up details.</string>
+
+    <string name="msg_track_missed_taken">Missed dose taken.</string>
+    <string name="msg_track_all_missed_taken">All missed doses taken.</string>
+    <string name="track_undo_button">Undo</string>
+    <string name="track_undo_title">Undo this dose?</string>
+    <string name="track_undo_message">This dose will be marked as \'not taken\' again.</string>
+    <string name="track_undo_confirm">Undo</string>
+    <string name="msg_track_undo_done">The dose has been undone.</string>
+
+    <!-- Settings & Profile Feedback Messages -->
+    <string name="settings_dark_mode_label">Dark mode</string>
+    <string name="settings_dark_mode_desc">Turn on the dark theme for comfortable viewing</string>
+    <string name="msg_settings_theme_changed">Theme changed.</string>
+    <string name="msg_settings_time_format_updated">Time format updated.</string>
+    <string name="msg_profile_updated">Profile updated.</string>
+    <string name="msg_settings_restore_success">Data restored.</string>
+    <string name="msg_settings_dark_mode_on">Dark mode turned on.</string>
+    <string name="msg_settings_dark_mode_off">Dark mode turned off.</string>
+    <string name="msg_settings_notification_toggled">Notification turned on/off.</string>
+    <string name="msg_about_loading">Loading information.</string>
+    <string name="slot_expand">Show details</string>
+    <string name="slot_collapse">Collapse</string>
+    <string name="slot_incomplete_badge">Incomplete</string>
+    <string name="common_dose_header">Same rule for all slots</string>
+    <string name="per_slot_mode_header">Separate rule for each slot</string>
+    <string name="slot_override_button">Make separate</string>
+    <string name="slot_reset_common_button">Make same</string>
+    <string name="slot_emoji_morning">☀️</string>
+    <string name="slot_emoji_noon">🌤️</string>
+    <string name="slot_emoji_night">🌙</string>
+    <string name="slot_emoji_custom">⏰</string>
+    <string name="slot_medicines_morning">Morning medicines</string>
+    <string name="slot_medicines_noon">Noon medicines</string>
+    <string name="slot_medicines_night">Night medicines</string>
+    <string name="slot_medicines_custom">Custom-time medicines</string>
+    <string name="msg_slot_switched_morning">You are now viewing morning medicines.</string>
+    <string name="msg_slot_switched_noon">You are now viewing noon medicines.</string>
+    <string name="msg_slot_switched_night">You are now viewing night medicines.</string>
+    <string name="msg_slot_switched_custom">You are now viewing custom-time medicines.</string>
+
+    <!-- Patient Switcher & Management Strings -->
+    <string name="patient_chip_desc">Change the active person</string>
+    <string name="patient_sheet_title">Whose medicines are you viewing?</string>
+    <string name="patient_add_button">Add new person</string>
+    <string name="patient_add_title">Add new person</string>
+    <string name="patient_edit_title">Edit details</string>
+    <string name="patient_edit_desc">Edit details of %1$s</string>
+    <string name="patient_name_label">Name</string>
+    <string name="patient_relation_label">Relationship (optional)</string>
+    <string name="patient_save">Save</string>
+    <string name="patient_cancel">Cancel</string>
+    <string name="patient_error_blank">Enter a name</string>
+    <string name="patient_error_too_long">The name can be at most 30 characters</string>
+    <string name="patient_error_duplicate">Someone with this name already exists</string>
+    <string name="msg_patient_added">Profile created for %1$s.</string>
+    <string name="msg_patient_updated">Details of %1$s were updated.</string>
+    <string name="patient_label_for">For %1$s</string>
+    <string name="patient_selected_desc">Selected</string>
+    <string name="patient_delete_desc">Archive %1$s</string>
+    <string name="patient_delete_title">Archive %1$s?</string>
+    <string name="patient_delete_message">This person\'s medicines and history will be kept. They will be hidden from the list and their alarms will stop. You can restore them any time from \"Archived profiles\".</string>
+    <string name="patient_delete_confirm">Archive</string>
+    <string name="patient_today_pending">%1$s left today</string>
+    <string name="patient_today_missed">%1$s missed</string>
+    <string name="patient_today_all_done">All done today</string>
+    <string name="patient_archived_section_title">Archived profiles</string>
+    <string name="patient_restore_button">Restore</string>
+    <string name="patient_restore_desc">Restore %1$s</string>
+    <string name="msg_patient_restored">%1$s has been restored.</string>
+    <string name="error_patient_restore_duplicate">Someone with this name already exists. Rename them first.</string>
+    <string name="patient_delete_cancel">Cancel</string>
+    <string name="msg_patient_archived">%1$s was archived.</string>
+    <string name="error_cannot_delete_active_patient">You cannot archive the active person. Select someone else first.</string>
+    <string name="error_cannot_delete_last_patient">At least one person must remain.</string>
+    <string-array name="patient_relation_options">
+        <item>Myself</item>
+        <item>Mother</item>
+        <item>Father</item>
+        <item>Grandfather (paternal)</item>
+        <item>Grandmother (paternal)</item>
+        <item>Grandfather (maternal)</item>
+        <item>Grandmother (maternal)</item>
+        <item>Child</item>
+        <item>Other</item>
+    </string-array>
+
+    <!-- As-needed (প্রয়োজনে) medicine strings -->
+    <string name="medicine_mode_regular">Regular</string>
+    <string name="medicine_mode_as_needed">As needed</string>
+    <string name="medicine_mode_as_needed_helper_ingested">No fixed time; take it when needed</string>
+    <string name="medicine_mode_as_needed_helper_administered">No fixed time; use it when needed</string>
+    <string name="as_needed_info">Take it when needed. There will be no alarms or dose counting for it.</string>
+    <string name="as_needed_badge">As needed</string>
+    <string name="home_as_needed_section_header">As needed</string>
+    <string name="food_rule_required">Select the food rule</string>
+    <string name="medicine_ongoing_toggle_label">Ongoing</string>
+    <string name="medicine_ongoing_toggle_helper">No fixed end date; it continues regularly</string>
+    <string name="ongoing_info">This medicine is ongoing, with no fixed duration.</string>
+    <string name="ongoing_supply_estimate_label">Ongoing supply</string>
+    <string name="ongoing_stock_estimate_days">Based on your stock, it will last about %1$s days</string>
+    <string name="ongoing_stock_fallback_notice">Add stock, otherwise you will only get 7 days of reminders</string>
+    <string name="ongoing_stock_below_one_day">Stock is less than 1 day — a temporary 7-day fallback reminder is on.</string>
+    <string name="ongoing_stock_below_one_day_refill">Stock is less than 1 day — refill; a temporary 7-day reminder is on</string>
+    <string name="section_header_additional_info">Additional information (optional)</string>
+    <string name="additional_info_summary_note_and_photo">Note and photo added</string>
+    <string name="additional_info_summary_note_only">Note added</string>
+    <string name="additional_info_summary_photo_only">Photo added</string>
+    <string name="additional_info_summary_empty">Tap to add a note or photo</string>
+    <string name="additional_info_summary_note_empty">Tap to add a note</string>
+    <string name="additional_info_expand_desc">Show additional information</string>
+    <string name="additional_info_collapse_desc">Hide additional information</string>
+
+    <!-- Dose sanity & helper strings -->
+    <string name="strength_field_helper_text">Enter the medicine strength (e.g. 500 mg)</string>
+    <string name="dose_amount_helper_text">How many or how much to take at once (e.g. 1 / 5 mL)</string>
+    <string name="dose_hint_tablet_capsule">e.g. 1, 0.5, 1/2</string>
+    <string name="dose_hint_syrup">e.g. 5, 10</string>
+    <string name="dose_hint_drops">e.g. 2, 3</string>
+    <string name="dose_hint_inhaler">e.g. 1, 2</string>
+    <string name="dose_hint_spray">e.g. 1, 2</string>
+    <string name="dose_hint_ointment">e.g. 1</string>
+    <string name="dose_hint_injection">e.g. 1, 2</string>
+    <string name="dose_helper_tablet_capsule">How many to take at once (e.g. 1 or 1/2 piece)</string>
+    <string name="dose_helper_syrup">How many mL to take at once (e.g. 5 or 10 mL)</string>
+    <string name="dose_helper_drops">How many drops to use at once (e.g. 2 or 3 drops)</string>
+    <string name="dose_helper_inhaler">How many puffs to take at once (e.g. 1 or 2 puffs)</string>
+    <string name="dose_helper_spray">How many sprays to use at once (e.g. 1 or 2 sprays)</string>
+    <string name="dose_helper_ointment">How many times to apply at once (e.g. 1 time)</string>
+    <string name="dose_helper_injection">How many mL to give at once (e.g. 1 or 2 mL)</string>
+    <string name="warning_dose_amount_high">That much medicine at once (%1$s %2$s)? Please double-check.</string>
+    <string name="warning_stock_less_than_single_dose">Your stock is less than a single dose. Please check again.</string>
+
+    <!-- OCR incomplete combination warning & profile validation strings -->
+    <string name="ocr_review_incomplete_combo_warning">⚠️ This medicine name/strength may be incomplete. Compare it with the original prescription photo</string>
+    <string name="profile_mobile_invalid_error">Enter a valid Bangladeshi mobile number (11 digits, e.g. 017XXXXXXXX)</string>
+    <string name="profile_email_invalid_error">Enter a valid email address (e.g. name@example.com)</string>
+    <string name="profile_mobile_invalid_warning_toast">Saved, but please check the mobile number format</string>
+</resources>
