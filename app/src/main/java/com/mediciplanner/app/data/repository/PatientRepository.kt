@@ -2,6 +2,8 @@ package com.mediciplanner.app.data.repository
 
 import com.mediciplanner.app.data.local.dao.FollowUpDao
 import com.mediciplanner.app.data.local.dao.PatientDao
+import com.mediciplanner.app.data.local.dao.PatientDayCounts
+import com.mediciplanner.app.data.local.dao.PrescriptionDao
 import com.mediciplanner.app.data.local.dao.ReminderDao
 import com.mediciplanner.app.data.local.dao.SlotReminderStateDao
 import com.mediciplanner.app.data.local.entity.DoseSlot
@@ -9,6 +11,8 @@ import com.mediciplanner.app.data.local.entity.PatientEntity
 import com.mediciplanner.app.notification.ReminderScheduler
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -18,6 +22,12 @@ sealed interface AddPatientResult {
     object TooLong : AddPatientResult
     object Duplicate : AddPatientResult
     object NotFound : AddPatientResult
+}
+
+sealed interface RestorePatientResult {
+    object Success : RestorePatientResult
+    object DuplicateName : RestorePatientResult
+    object NotFound : RestorePatientResult
 }
 
 sealed interface ArchivePatientResult {
@@ -32,13 +42,57 @@ class PatientRepository(
     private val reminderDao: ReminderDao? = null,
     private val followUpDao: FollowUpDao? = null,
     private val slotReminderStateDao: SlotReminderStateDao? = null,
-    private val reminderScheduler: ReminderScheduler? = null
+    private val reminderScheduler: ReminderScheduler? = null,
+    private val prescriptionDao: PrescriptionDao? = null
 ) {
     companion object {
         const val MAX_NAME_LENGTH = 30
     }
 
     val allPatients: Flow<List<PatientEntity>> = patientDao.getAllPatients()
+
+    /** Profiles that were "removed" (archived). Their data is kept and they can be restored. */
+    val archivedPatients: Flow<List<PatientEntity>> = patientDao.getArchivedPatients()
+
+    /** Today's pending/missed/taken dose counts per patient, keyed by patientId. */
+    fun dayCountsByPatient(date: String): Flow<Map<Long?, PatientDayCounts>> =
+        reminderDao?.getDayCountsByPatient(date)
+            ?.map { rows -> rows.associateBy { it.patientId } }
+            ?: flowOf(emptyMap())
+
+    /**
+     * Brings an archived profile back. A profile cannot be restored while another active profile has
+     * the same name (names are unique among active profiles). Alarms that were cancelled on archive
+     * are scheduled again.
+     */
+    suspend fun restorePatient(id: Long): RestorePatientResult {
+        val archived = patientDao.getArchivedPatients().first().firstOrNull { it.id == id }
+            ?: return RestorePatientResult.NotFound
+        val activeNames = patientDao.getAllPatients().first()
+        if (activeNames.any { it.name.trim().equals(archived.name.trim(), ignoreCase = true) }) {
+            return RestorePatientResult.DuplicateName
+        }
+        patientDao.unarchivePatient(id)
+        rescheduleAlarmsForPatient(id)
+        return RestorePatientResult.Success
+    }
+
+    private suspend fun rescheduleAlarmsForPatient(patientId: Long) {
+        val scheduler = reminderScheduler ?: return
+        reminderDao?.getPendingRemindersByPatientId(patientId)?.forEach { reminder ->
+            val medicineName = prescriptionDao?.getMedicineNameByScheduleId(reminder.doseScheduleId) ?: "ওষুধ"
+            scheduler.scheduleReminder(reminder, medicineName)
+        }
+        followUpDao?.getActiveReminderFollowUpsByPatientId(patientId)?.forEach { followUp ->
+            scheduler.scheduleFollowUpReminder(followUp)
+        }
+        val today = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
+        DoseSlot.values().forEach { slot ->
+            if (slot != DoseSlot.CUSTOM) {
+                scheduler.scheduleSlotGroupAlarmSuspend(patientId = patientId, date = today, slot = slot)
+            }
+        }
+    }
 
     suspend fun addPatient(name: String, relation: String?): AddPatientResult {
         val trimmedName = name.trim()

@@ -60,7 +60,9 @@ import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
 import com.mediciplanner.app.ui.components.ApplyModalWindowBlurBehind
 import com.mediciplanner.app.ui.components.modalBackdropScrimColor
+import com.mediciplanner.app.data.local.dao.PatientDayCounts
 import com.mediciplanner.app.data.local.entity.PatientEntity
+import com.mediciplanner.app.ui.screens.home.toBengaliDigits
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -76,7 +78,10 @@ fun PatientSwitcherSheet(
     onMyProfileClick: () -> Unit = {},
     onSettingsClick: () -> Unit = {},
     onNotificationsClick: () -> Unit = {},
-    onAboutClick: () -> Unit = {}
+    onAboutClick: () -> Unit = {},
+    dayCounts: Map<Long?, PatientDayCounts> = emptyMap(),
+    archivedPatients: List<PatientEntity> = emptyList(),
+    onRestorePatientClick: (Long) -> Unit = {}
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var pendingDeletePatient by remember { mutableStateOf<PatientEntity?>(null) }
@@ -249,6 +254,24 @@ fun PatientSwitcherSheet(
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
+                            // Caregiver glance: today's remaining / missed doses for this person.
+                            val todayCounts = dayCounts[patient.id]
+                            val todayText = patientTodayStatusText(todayCounts)
+                            if (todayText != null) {
+                                Text(
+                                    text = todayText,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Medium,
+                                    color = if ((todayCounts?.missed ?: 0) > 0) {
+                                        MediciTheme.colors.warning
+                                    } else {
+                                        MediciTheme.colors.textSecondary
+                                    },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.testTag("patient_today_status_${patient.id}")
+                                )
+                            }
                         }
 
                         if (isSelected) {
@@ -314,6 +337,79 @@ fun PatientSwitcherSheet(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+            }
+
+            if (archivedPatients.isNotEmpty()) {
+                HorizontalDivider(
+                    color = MediciTheme.colors.outlineVariant.copy(alpha = 0.6f)
+                )
+                Text(
+                    text = stringResource(R.string.patient_archived_section_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MediciTheme.colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("patient_archived_section")
+                )
+                archivedPatients.forEach { archived ->
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = MediciTheme.colors.surface,
+                        border = BorderStroke(1.dp, MediciTheme.colors.outlineVariant),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("patient_archived_row_${archived.id}")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = archived.name,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MediciTheme.colors.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                val archivedRelation = archived.relation?.trim()
+                                if (!archivedRelation.isNullOrEmpty()) {
+                                    Text(
+                                        text = archivedRelation,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MediciTheme.colors.textSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                            TextButton(
+                                onClick = { onRestorePatientClick(archived.id) },
+                                shape = RoundedCornerShape(20.dp),
+                                modifier = Modifier
+                                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                    .testTag("patient_restore_${archived.id}")
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.patient_restore_button),
+                                    color = MediciTheme.colors.primary,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -382,6 +478,22 @@ fun PatientSwitcherSheet(
             }
         )
     }
+}
+
+@Composable
+private fun patientTodayStatusText(counts: PatientDayCounts?): String? {
+    if (counts == null) return null
+    val parts = mutableListOf<String>()
+    if (counts.pending > 0) {
+        parts += stringResource(R.string.patient_today_pending, toBengaliDigits(counts.pending.toString()))
+    }
+    if (counts.missed > 0) {
+        parts += stringResource(R.string.patient_today_missed, toBengaliDigits(counts.missed.toString()))
+    }
+    if (parts.isEmpty()) {
+        return if (counts.taken > 0) stringResource(R.string.patient_today_all_done) else null
+    }
+    return parts.joinToString(" · ")
 }
 
 @Composable

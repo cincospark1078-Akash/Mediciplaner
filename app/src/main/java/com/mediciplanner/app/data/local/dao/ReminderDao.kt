@@ -139,4 +139,25 @@ interface ReminderDao {
         LIMIT 1
     """)
     suspend fun earliestPendingScheduledAtInSlot(patientId: Long?, date: String, slot: DoseSlot): String?
+
+    @Query(
+        """
+        SELECT patientId AS patientId,
+               SUM(CASE WHEN status = 'PENDING' THEN 1 ELSE 0 END) AS pending,
+               SUM(CASE WHEN status = 'MISSED' THEN 1 ELSE 0 END) AS missed,
+               SUM(CASE WHEN status = 'TAKEN' THEN 1 ELSE 0 END) AS taken
+        FROM reminders
+        WHERE substr(scheduledAt, 1, 10) = :date
+        GROUP BY patientId
+        """
+    )
+    fun getDayCountsByPatient(date: String): Flow<List<PatientDayCounts>>
 }
+
+/** One patient's dose counts for a single day (used by the patient switcher). */
+data class PatientDayCounts(
+    val patientId: Long?,
+    val pending: Int,
+    val missed: Int,
+    val taken: Int
+)

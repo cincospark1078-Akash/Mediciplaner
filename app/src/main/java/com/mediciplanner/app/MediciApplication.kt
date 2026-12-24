@@ -54,7 +54,8 @@ class MediciApplication : Application() {
             reminderDao = database.reminderDao(),
             followUpDao = database.followUpDao(),
             slotReminderStateDao = database.slotReminderStateDao(),
-            reminderScheduler = reminderScheduler
+            reminderScheduler = reminderScheduler,
+            prescriptionDao = database.prescriptionDao()
         )
     }
 
