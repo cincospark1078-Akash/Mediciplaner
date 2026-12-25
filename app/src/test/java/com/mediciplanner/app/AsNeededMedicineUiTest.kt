@@ -18,6 +18,8 @@ import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.printToString
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
@@ -43,6 +45,7 @@ import com.mediciplanner.app.ui.screens.prescription.components.PrescriptionDeta
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -408,8 +411,28 @@ class AsNeededMedicineUiTest {
             }
         }
 
-        composeTestRule.waitUntil(timeoutMillis = 20_000) {
-            composeTestRule.hasTag("prescription_card_$presId")
+        try {
+            composeTestRule.waitUntil(timeoutMillis = 20_000) {
+                composeTestRule.hasTag("prescription_card_$presId")
+            }
+        } catch (e: androidx.compose.ui.test.ComposeTimeoutException) {
+            val info = runBlocking {
+                val activeId = app.activePatientRepository.activePatientId.first()
+                val viaRepo = app.prescriptionRepository.prescriptionsWithMedicinesForPatient(activeId).first()
+                val chain = try {
+                    kotlinx.coroutines.withTimeout(5_000) {
+                        app.activePatientRepository.activePatientId
+                            .flatMapLatest { id -> app.prescriptionRepository.prescriptionsWithMedicinesForPatient(id) }
+                            .first { it.isNotEmpty() }.size.toString()
+                    }
+                } catch (t: Throwable) { "chain-failed:" + t::class.simpleName }
+                "activeId=$activeId patientId=$patientId viaRepo=${viaRepo.size} chain=$chain"
+            }
+            val screen = composeTestRule.onAllNodesWithTag("prescription_list_screen", useUnmergedTree = true).fetchSemanticsNodes().size
+            val lazy = composeTestRule.onAllNodesWithTag("prescription_list", useUnmergedTree = true).fetchSemanticsNodes().size
+            val tree = composeTestRule.onRoot(useUnmergedTree = true).printToString(maxDepth = 14)
+            val texts = tree.lines().filter { it.contains("Text =") || it.contains("Tag:") }.joinToString(" || ") { it.trim().take(80) }
+            throw AssertionError("DIAGX: $info screenNodes=$screen lazyNodes=$lazy\nTEXTS: " + texts.take(2000), e)
         }
         composeTestRule.onNodeWithTag("prescription_card_$presId").performClick()
 
