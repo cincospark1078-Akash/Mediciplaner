@@ -122,10 +122,10 @@ fun NextReminderCard(
                     .testTag("next_reminder_empty_card"),
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = cardAccent.copy(alpha = if (isDark) 0.14f else 0.10f)
+                    containerColor = cardAccent.copy(alpha = if (isDark) 0.14f else 0.15f)
                 ),
-                border = BorderStroke(1.dp, cardAccent.copy(alpha = if (isDark) 0.30f else 0.24f)),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                border = if (isDark) BorderStroke(1.dp, cardAccent.copy(alpha = 0.30f)) else null,
+                elevation = CardDefaults.cardElevation(defaultElevation = if (isDark) 0.dp else 4.dp)
             ) {
                 Column(
                     modifier = Modifier
@@ -142,7 +142,7 @@ fun NextReminderCard(
                             modifier = Modifier
                                 .size(44.dp)
                                 .background(
-                                    color = cardAccent.copy(alpha = if (isDark) 0.18f else 0.14f),
+                                    color = cardAccent.copy(alpha = if (isDark) 0.18f else 0.20f),
                                     shape = CircleShape
                                 ),
                             contentAlignment = Alignment.Center
