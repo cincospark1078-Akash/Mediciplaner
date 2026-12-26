@@ -425,6 +425,19 @@ fun PersonalizationScreen(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+            // First launch only, ABOVE everything else: the app starts in Bengali, so an English reader
+            // must be able to switch before reading the title and intro text. The labels are written in
+            // each language's own script, so they are understandable without reading Bengali.
+            if (!isEditMode) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp)
+                ) {
+                    OnboardingLanguageChoice()
+                }
+            }
+
             // Screen Header: Title (Bold 24.sp), Subtitle (14.sp), Small Note (12.sp)
             Column(
                 modifier = Modifier
@@ -558,11 +571,6 @@ fun PersonalizationScreen(
                         }
                     }
                 }
-            }
-
-            // First launch only: the app starts in Bengali, so let an English reader switch right away.
-            if (!isEditMode) {
-                OnboardingLanguageChoice()
             }
 
             // Section 1: Personal Details (Name; mobile/email/address only when editing the profile)
