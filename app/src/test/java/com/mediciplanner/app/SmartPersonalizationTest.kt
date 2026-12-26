@@ -540,4 +540,27 @@ class SmartPersonalizationTest {
         composeTestRule.onNodeWithTag("greeting_chip_universal").assertExists()
         composeTestRule.onNodeWithTag("onboarding_language_chip_en").assertDoesNotExist()
     }
+
+    @Test
+    fun testOnboardingLanguageChipsSitAboveTheTitle() {
+        val testViewModel = PersonalizationViewModel(themePreferences, AppThemeMode.NEUTRAL)
+        composeTestRule.setContent {
+            MediciTheme {
+                PersonalizationScreen(
+                    currentTheme = AppThemeMode.NEUTRAL,
+                    onThemeSelected = {},
+                    onSaveAndContinue = { _, _, _ -> },
+                    onSkip = {},
+                    viewModel = testViewModel
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        val chipsTop = composeTestRule.onNodeWithTag("onboarding_language_row")
+            .fetchSemanticsNode().boundsInRoot.top
+        val titleTop = composeTestRule.onNodeWithTag("personalization_title")
+            .fetchSemanticsNode().boundsInRoot.top
+        assertTrue("Language chips must be above the title ($chipsTop vs $titleTop)", chipsTop < titleTop)
+    }
 }
