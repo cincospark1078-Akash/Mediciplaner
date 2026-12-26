@@ -488,6 +488,7 @@ class SmartPersonalizationTest {
 
     @Test
     fun testOnboardingShowsOnlyNameThemeAndLanguage_whileProfileEditShowsTheRest() {
+        val testViewModel = PersonalizationViewModel(themePreferences, AppThemeMode.NEUTRAL)
         composeTestRule.setContent {
             MediciTheme {
                 PersonalizationScreen(
@@ -517,6 +518,7 @@ class SmartPersonalizationTest {
 
     @Test
     fun testProfileEditKeepsAllFieldsAndHasNoLanguageChips() {
+        val testViewModel = PersonalizationViewModel(themePreferences, AppThemeMode.NEUTRAL)
         composeTestRule.setContent {
             MediciTheme {
                 PersonalizationScreen(
