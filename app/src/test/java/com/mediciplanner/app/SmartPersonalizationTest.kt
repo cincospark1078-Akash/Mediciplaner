@@ -147,7 +147,8 @@ class SmartPersonalizationTest {
                         completedTheme = mode
                     },
                     onSkip = {},
-                    viewModel = testViewModel
+                    viewModel = testViewModel,
+                    isEditMode = true
                 )
             }
         }
@@ -289,7 +290,8 @@ class SmartPersonalizationTest {
                     onThemeSelected = {},
                     onSaveAndContinue = { _, _, _ -> },
                     onSkip = {},
-                    viewModel = testViewModel
+                    viewModel = testViewModel,
+                    isEditMode = true
                 )
             }
         }
@@ -439,7 +441,8 @@ class SmartPersonalizationTest {
                     onThemeSelected = {},
                     onSaveAndContinue = { _, _, _ -> savedCalled = true },
                     onSkip = {},
-                    viewModel = testViewModel
+                    viewModel = testViewModel,
+                    isEditMode = true
                 )
             }
         }
@@ -481,5 +484,58 @@ class SmartPersonalizationTest {
         composeTestRule.waitForIdle()
 
         assertTrue(savedCalled)
+    }
+
+    @Test
+    fun testOnboardingShowsOnlyNameThemeAndLanguage_whileProfileEditShowsTheRest() {
+        composeTestRule.setContent {
+            MediciTheme {
+                PersonalizationScreen(
+                    currentTheme = AppThemeMode.NEUTRAL,
+                    onThemeSelected = {},
+                    onSaveAndContinue = { _, _, _ -> },
+                    onSkip = {},
+                    viewModel = testViewModel
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        // First launch keeps the page short: language, name and theme only.
+        composeTestRule.onNodeWithTag("onboarding_language_chip_bn").assertExists()
+        composeTestRule.onNodeWithTag("onboarding_language_chip_en").assertExists()
+        composeTestRule.onNodeWithTag("personalization_name_input").assertExists()
+        composeTestRule.onNodeWithTag("theme_card_neutral").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("profile_avatar_picker").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("profile_mobile_input").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("profile_email_input").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("profile_address_input").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("greeting_chip_universal").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("personalization_get_started_button").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("personalization_skip_button").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun testProfileEditKeepsAllFieldsAndHasNoLanguageChips() {
+        composeTestRule.setContent {
+            MediciTheme {
+                PersonalizationScreen(
+                    currentTheme = AppThemeMode.NEUTRAL,
+                    onThemeSelected = {},
+                    onSaveAndContinue = { _, _, _ -> },
+                    onSkip = {},
+                    viewModel = testViewModel,
+                    isEditMode = true
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("profile_avatar_picker").assertExists()
+        composeTestRule.onNodeWithTag("profile_mobile_input").assertExists()
+        composeTestRule.onNodeWithTag("profile_email_input").assertExists()
+        composeTestRule.onNodeWithTag("profile_address_input").assertExists()
+        composeTestRule.onNodeWithTag("greeting_chip_universal").assertExists()
+        composeTestRule.onNodeWithTag("onboarding_language_chip_en").assertDoesNotExist()
     }
 }

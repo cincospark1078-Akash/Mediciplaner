@@ -1,5 +1,9 @@
 package com.mediciplanner.app.ui.screens.onboarding
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import com.mediciplanner.app.core.util.AppLanguage
 import android.net.Uri
 import android.util.Patterns
 import android.widget.Toast
@@ -469,92 +473,99 @@ fun PersonalizationScreen(
                 )
             }
 
-            // Profile Avatar (80.dp) above the fields
-            val avatarChangeDesc = stringResource(R.string.profile_avatar_change_desc)
-            val avatarInitial = uiState.userName.trim().firstOrNull()?.let { ch ->
-                if (ch.isLowerCase()) ch.uppercaseChar() else ch
-            }?.toString()
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 4.dp),
-                contentAlignment = Alignment.Center
-            ) {
+            if (isEditMode) {
+                // Profile Avatar (80.dp) above the fields
+                val avatarChangeDesc = stringResource(R.string.profile_avatar_change_desc)
+                val avatarInitial = uiState.userName.trim().firstOrNull()?.let { ch ->
+                    if (ch.isLowerCase()) ch.uppercaseChar() else ch
+                }?.toString()
                 Box(
                     modifier = Modifier
-                        .size(80.dp)
-                        .semantics {
-                            role = Role.Button
-                            contentDescription = avatarChangeDesc
-                        }
-                        .testTag("profile_avatar_picker"),
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Box(
                         modifier = Modifier
                             .size(80.dp)
-                            .clip(CircleShape)
-                            .background(MediciTheme.colors.primary, CircleShape)
-                            .border(2.dp, MediciTheme.colors.primaryContainer, CircleShape)
-                            .clickable { profilePicLauncher.launch("image/*") },
+                            .semantics {
+                                role = Role.Button
+                                contentDescription = avatarChangeDesc
+                            }
+                            .testTag("profile_avatar_picker"),
                         contentAlignment = Alignment.Center
                     ) {
-                        val picFile = if (uiState.userProfilePicPath.isNotBlank()) {
-                            File(uiState.userProfilePicPath)
-                        } else {
-                            null
+                        Box(
+                            modifier = Modifier
+                                .size(80.dp)
+                                .clip(CircleShape)
+                                .background(MediciTheme.colors.primary, CircleShape)
+                                .border(2.dp, MediciTheme.colors.primaryContainer, CircleShape)
+                                .clickable { profilePicLauncher.launch("image/*") },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            val picFile = if (uiState.userProfilePicPath.isNotBlank()) {
+                                File(uiState.userProfilePicPath)
+                            } else {
+                                null
+                            }
+                            if (picFile != null && picFile.exists()) {
+                                AsyncImage(
+                                    model = picFile,
+                                    contentDescription = avatarChangeDesc,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(CircleShape)
+                                        .testTag("profile_avatar_image")
+                                )
+                            } else if (!avatarInitial.isNullOrEmpty()) {
+                                Text(
+                                    text = avatarInitial,
+                                    fontSize = 32.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MediciTheme.colors.onPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.testTag("profile_avatar_initial")
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Default.Person,
+                                    contentDescription = avatarChangeDesc,
+                                    tint = MediciTheme.colors.onPrimary,
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .testTag("profile_avatar_icon")
+                                )
+                            }
                         }
-                        if (picFile != null && picFile.exists()) {
-                            AsyncImage(
-                                model = picFile,
-                                contentDescription = avatarChangeDesc,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .clip(CircleShape)
-                                    .testTag("profile_avatar_image")
-                            )
-                        } else if (!avatarInitial.isNullOrEmpty()) {
-                            Text(
-                                text = avatarInitial,
-                                fontSize = 32.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MediciTheme.colors.onPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.testTag("profile_avatar_initial")
-                            )
-                        } else {
-                            Icon(
-                                imageVector = Icons.Default.Person,
-                                contentDescription = avatarChangeDesc,
-                                tint = MediciTheme.colors.onPrimary,
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .testTag("profile_avatar_icon")
-                            )
-                        }
-                    }
 
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .size(26.dp)
-                            .background(MediciTheme.colors.card, CircleShape)
-                            .border(1.5.dp, MediciTheme.colors.primary, CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.CameraAlt,
-                            contentDescription = null,
-                            tint = MediciTheme.colors.primary,
-                            modifier = Modifier.size(14.dp)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .size(26.dp)
+                                .background(MediciTheme.colors.card, CircleShape)
+                                .border(1.5.dp, MediciTheme.colors.primary, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.CameraAlt,
+                                contentDescription = null,
+                                tint = MediciTheme.colors.primary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
                     }
                 }
             }
 
-            // Section 1: Personal Details (Name, Mobile, Email, Address)
+            // First launch only: the app starts in Bengali, so let an English reader switch right away.
+            if (!isEditMode) {
+                OnboardingLanguageChoice()
+            }
+
+            // Section 1: Personal Details (Name; mobile/email/address only when editing the profile)
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -642,294 +653,167 @@ fun PersonalizationScreen(
                         )
                     )
 
-                    // Mobile Number (Numeric keyboard)
-                    OutlinedTextField(
-                        value = uiState.userMobile,
-                        onValueChange = { actualViewModel.updateMobile(it) },
-                        isError = uiState.mobileErrorResId != null,
-                        label = {
-                            Text(
-                                text = stringResource(R.string.profile_mobile_label),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        placeholder = {
-                            Text(
-                                text = stringResource(R.string.profile_mobile_placeholder),
-                                color = MediciTheme.colors.textSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Default.Phone,
-                                contentDescription = stringResource(R.string.profile_mobile_label),
-                                tint = if (uiState.mobileErrorResId != null) {
-                                    MediciTheme.colors.warning
-                                } else {
-                                    MediciTheme.colors.primary
-                                }
-                            )
-                        },
-                        supportingText = uiState.mobileErrorResId?.let { errorRes ->
-                            {
-                                Text(
-                                    text = stringResource(errorRes),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MediciTheme.colors.warning,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.testTag("profile_mobile_error")
-                                )
-                            }
-                        },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("profile_mobile_input"),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MediciTheme.colors.primary,
-                            unfocusedBorderColor = MediciTheme.colors.outlineVariant,
-                            focusedTextColor = MediciTheme.colors.textPrimary,
-                            unfocusedTextColor = MediciTheme.colors.textPrimary,
-                            focusedLabelColor = MediciTheme.colors.primary,
-                            unfocusedLabelColor = MediciTheme.colors.textSecondary,
-                            errorBorderColor = MediciTheme.colors.warning,
-                            errorLabelColor = MediciTheme.colors.warning,
-                            errorLeadingIconColor = MediciTheme.colors.warning,
-                            errorSupportingTextColor = MediciTheme.colors.warning,
-                            errorCursorColor = MediciTheme.colors.warning
-                        )
-                    )
-
-                    // Email (Email keyboard)
-                    OutlinedTextField(
-                        value = uiState.userEmail,
-                        onValueChange = { actualViewModel.updateEmail(it) },
-                        isError = uiState.emailErrorResId != null,
-                        label = {
-                            Text(
-                                text = stringResource(R.string.profile_email_label),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        placeholder = {
-                            Text(
-                                text = stringResource(R.string.profile_email_placeholder),
-                                color = MediciTheme.colors.textSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Default.Email,
-                                contentDescription = stringResource(R.string.profile_email_label),
-                                tint = if (uiState.emailErrorResId != null) {
-                                    MediciTheme.colors.warning
-                                } else {
-                                    MediciTheme.colors.primary
-                                }
-                            )
-                        },
-                        supportingText = uiState.emailErrorResId?.let { errorRes ->
-                            {
-                                Text(
-                                    text = stringResource(errorRes),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MediciTheme.colors.warning,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.testTag("profile_email_error")
-                                )
-                            }
-                        },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("profile_email_input"),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MediciTheme.colors.primary,
-                            unfocusedBorderColor = MediciTheme.colors.outlineVariant,
-                            focusedTextColor = MediciTheme.colors.textPrimary,
-                            unfocusedTextColor = MediciTheme.colors.textPrimary,
-                            focusedLabelColor = MediciTheme.colors.primary,
-                            unfocusedLabelColor = MediciTheme.colors.textSecondary,
-                            errorBorderColor = MediciTheme.colors.warning,
-                            errorLabelColor = MediciTheme.colors.warning,
-                            errorLeadingIconColor = MediciTheme.colors.warning,
-                            errorSupportingTextColor = MediciTheme.colors.warning,
-                            errorCursorColor = MediciTheme.colors.warning
-                        )
-                    )
-
-                    // Address (Multiline)
-                    OutlinedTextField(
-                        value = uiState.userAddress,
-                        onValueChange = { actualViewModel.updateAddress(it) },
-                        label = {
-                            Text(
-                                text = stringResource(R.string.profile_address_label),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        placeholder = {
-                            Text(
-                                text = stringResource(R.string.profile_address_placeholder),
-                                color = MediciTheme.colors.textSecondary,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Default.LocationOn,
-                                contentDescription = stringResource(R.string.profile_address_label),
-                                tint = MediciTheme.colors.primary
-                            )
-                        },
-                        minLines = 2,
-                        maxLines = 4,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("profile_address_input"),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MediciTheme.colors.primary,
-                            unfocusedBorderColor = MediciTheme.colors.outlineVariant,
-                            focusedTextColor = MediciTheme.colors.textPrimary,
-                            unfocusedTextColor = MediciTheme.colors.textPrimary,
-                            focusedLabelColor = MediciTheme.colors.primary,
-                            unfocusedLabelColor = MediciTheme.colors.textSecondary
-                        )
-                    )
-                }
-            }
-
-            // Section 2: Greeting Preference
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MediciTheme.colors.card
-                ),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.personalization_greeting_label),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MediciTheme.colors.textPrimary,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.testTag("greeting_preference_label")
-                    )
-
-                    // 5 Inclusive Options: Muslim, Universal, Hindu, English, Custom
-                    val greetingOptions = listOf(
-                        Triple("salam", stringResource(R.string.greeting_option_salam), "greeting_chip_salam"),
-                        Triple("universal", stringResource(R.string.greeting_option_universal), "greeting_chip_universal"),
-                        Triple("namaskar", stringResource(R.string.greeting_option_namaskar), "greeting_chip_namaskar"),
-                        Triple("hello", stringResource(R.string.greeting_option_hello), "greeting_chip_hello"),
-                        Triple("custom", stringResource(R.string.greeting_option_custom), "greeting_chip_custom")
-                    )
-
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        greetingOptions.forEach { (key, label, tag) ->
-                            val isSelected = uiState.greetingPreference == key ||
-                                    (uiState.greetingPreference.isBlank() && key == "universal")
-
-                            FilterChip(
-                                selected = isSelected,
-                                onClick = { actualViewModel.updateGreeting(key) },
-                                label = {
-                                    Text(
-                                        text = label,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                },
-                                leadingIcon = if (isSelected) {
-                                    {
-                                        Icon(
-                                            imageVector = Icons.Default.Check,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
-                                } else null,
-                                shape = RoundedCornerShape(20.dp),
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MediciTheme.colors.primaryContainer,
-                                    selectedLabelColor = MediciTheme.colors.primary,
-                                    selectedLeadingIconColor = MediciTheme.colors.primary,
-                                    containerColor = MediciTheme.colors.surface,
-                                    labelColor = MediciTheme.colors.textPrimary
-                                ),
-                                border = FilterChipDefaults.filterChipBorder(
-                                    enabled = true,
-                                    selected = isSelected,
-                                    borderColor = if (isSelected) MediciTheme.colors.primary else MediciTheme.colors.outlineVariant
-                                ),
-                                modifier = Modifier
-                                    .height(48.dp)
-                                    .testTag(tag)
-                            )
-                        }
-                    }
-
-                    AnimatedVisibility(
-                        visible = uiState.greetingPreference == "custom",
-                        enter = fadeIn() + expandVertically(),
-                        exit = fadeOut() + shrinkVertically()
-                    ) {
+                    if (isEditMode) {
+                        // Mobile Number (Numeric keyboard)
                         OutlinedTextField(
-                            value = uiState.customGreeting,
-                            onValueChange = { input ->
-                                actualViewModel.updateCustomGreeting(input.take(30))
-                            },
+                            value = uiState.userMobile,
+                            onValueChange = { actualViewModel.updateMobile(it) },
+                            isError = uiState.mobileErrorResId != null,
                             label = {
                                 Text(
-                                    text = stringResource(R.string.personalization_custom_greeting_label),
+                                    text = stringResource(R.string.profile_mobile_label),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             },
-                            supportingText = {
+                            placeholder = {
                                 Text(
-                                    text = "${uiState.customGreeting.length}/30",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MediciTheme.colors.textSecondary
+                                    text = stringResource(R.string.profile_mobile_placeholder),
+                                    color = MediciTheme.colors.textSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Default.Phone,
+                                    contentDescription = stringResource(R.string.profile_mobile_label),
+                                    tint = if (uiState.mobileErrorResId != null) {
+                                        MediciTheme.colors.warning
+                                    } else {
+                                        MediciTheme.colors.primary
+                                    }
+                                )
+                            },
+                            supportingText = uiState.mobileErrorResId?.let { errorRes ->
+                                {
+                                    Text(
+                                        text = stringResource(errorRes),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MediciTheme.colors.warning,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.testTag("profile_mobile_error")
+                                    )
+                                }
+                            },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true,
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(top = 4.dp)
-                                .testTag("personalization_custom_greeting_input"),
+                                .testTag("profile_mobile_input"),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = MediciTheme.colors.primary,
+                                unfocusedBorderColor = MediciTheme.colors.outlineVariant,
+                                focusedTextColor = MediciTheme.colors.textPrimary,
+                                unfocusedTextColor = MediciTheme.colors.textPrimary,
+                                focusedLabelColor = MediciTheme.colors.primary,
+                                unfocusedLabelColor = MediciTheme.colors.textSecondary,
+                                errorBorderColor = MediciTheme.colors.warning,
+                                errorLabelColor = MediciTheme.colors.warning,
+                                errorLeadingIconColor = MediciTheme.colors.warning,
+                                errorSupportingTextColor = MediciTheme.colors.warning,
+                                errorCursorColor = MediciTheme.colors.warning
+                            )
+                        )
+
+                        // Email (Email keyboard)
+                        OutlinedTextField(
+                            value = uiState.userEmail,
+                            onValueChange = { actualViewModel.updateEmail(it) },
+                            isError = uiState.emailErrorResId != null,
+                            label = {
+                                Text(
+                                    text = stringResource(R.string.profile_email_label),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            placeholder = {
+                                Text(
+                                    text = stringResource(R.string.profile_email_placeholder),
+                                    color = MediciTheme.colors.textSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Default.Email,
+                                    contentDescription = stringResource(R.string.profile_email_label),
+                                    tint = if (uiState.emailErrorResId != null) {
+                                        MediciTheme.colors.warning
+                                    } else {
+                                        MediciTheme.colors.primary
+                                    }
+                                )
+                            },
+                            supportingText = uiState.emailErrorResId?.let { errorRes ->
+                                {
+                                    Text(
+                                        text = stringResource(errorRes),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MediciTheme.colors.warning,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.testTag("profile_email_error")
+                                    )
+                                }
+                            },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("profile_email_input"),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = MediciTheme.colors.primary,
+                                unfocusedBorderColor = MediciTheme.colors.outlineVariant,
+                                focusedTextColor = MediciTheme.colors.textPrimary,
+                                unfocusedTextColor = MediciTheme.colors.textPrimary,
+                                focusedLabelColor = MediciTheme.colors.primary,
+                                unfocusedLabelColor = MediciTheme.colors.textSecondary,
+                                errorBorderColor = MediciTheme.colors.warning,
+                                errorLabelColor = MediciTheme.colors.warning,
+                                errorLeadingIconColor = MediciTheme.colors.warning,
+                                errorSupportingTextColor = MediciTheme.colors.warning,
+                                errorCursorColor = MediciTheme.colors.warning
+                            )
+                        )
+
+                        // Address (Multiline)
+                        OutlinedTextField(
+                            value = uiState.userAddress,
+                            onValueChange = { actualViewModel.updateAddress(it) },
+                            label = {
+                                Text(
+                                    text = stringResource(R.string.profile_address_label),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            placeholder = {
+                                Text(
+                                    text = stringResource(R.string.profile_address_placeholder),
+                                    color = MediciTheme.colors.textSecondary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Default.LocationOn,
+                                    contentDescription = stringResource(R.string.profile_address_label),
+                                    tint = MediciTheme.colors.primary
+                                )
+                            },
+                            minLines = 2,
+                            maxLines = 4,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("profile_address_input"),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = MediciTheme.colors.primary,
                                 unfocusedBorderColor = MediciTheme.colors.outlineVariant,
@@ -939,6 +823,137 @@ fun PersonalizationScreen(
                                 unfocusedLabelColor = MediciTheme.colors.textSecondary
                             )
                         )
+                    }
+                }
+            }
+
+            if (isEditMode) {
+                // Section 2: Greeting Preference
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MediciTheme.colors.card
+                    ),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.personalization_greeting_label),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MediciTheme.colors.textPrimary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.testTag("greeting_preference_label")
+                        )
+
+                        // 5 Inclusive Options: Muslim, Universal, Hindu, English, Custom
+                        val greetingOptions = listOf(
+                            Triple("salam", stringResource(R.string.greeting_option_salam), "greeting_chip_salam"),
+                            Triple("universal", stringResource(R.string.greeting_option_universal), "greeting_chip_universal"),
+                            Triple("namaskar", stringResource(R.string.greeting_option_namaskar), "greeting_chip_namaskar"),
+                            Triple("hello", stringResource(R.string.greeting_option_hello), "greeting_chip_hello"),
+                            Triple("custom", stringResource(R.string.greeting_option_custom), "greeting_chip_custom")
+                        )
+
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            greetingOptions.forEach { (key, label, tag) ->
+                                val isSelected = uiState.greetingPreference == key ||
+                                        (uiState.greetingPreference.isBlank() && key == "universal")
+
+                                FilterChip(
+                                    selected = isSelected,
+                                    onClick = { actualViewModel.updateGreeting(key) },
+                                    label = {
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    },
+                                    leadingIcon = if (isSelected) {
+                                        {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    } else null,
+                                    shape = RoundedCornerShape(20.dp),
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = MediciTheme.colors.primaryContainer,
+                                        selectedLabelColor = MediciTheme.colors.primary,
+                                        selectedLeadingIconColor = MediciTheme.colors.primary,
+                                        containerColor = MediciTheme.colors.surface,
+                                        labelColor = MediciTheme.colors.textPrimary
+                                    ),
+                                    border = FilterChipDefaults.filterChipBorder(
+                                        enabled = true,
+                                        selected = isSelected,
+                                        borderColor = if (isSelected) MediciTheme.colors.primary else MediciTheme.colors.outlineVariant
+                                    ),
+                                    modifier = Modifier
+                                        .height(48.dp)
+                                        .testTag(tag)
+                                )
+                            }
+                        }
+
+                        AnimatedVisibility(
+                            visible = uiState.greetingPreference == "custom",
+                            enter = fadeIn() + expandVertically(),
+                            exit = fadeOut() + shrinkVertically()
+                        ) {
+                            OutlinedTextField(
+                                value = uiState.customGreeting,
+                                onValueChange = { input ->
+                                    actualViewModel.updateCustomGreeting(input.take(30))
+                                },
+                                label = {
+                                    Text(
+                                        text = stringResource(R.string.personalization_custom_greeting_label),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
+                                supportingText = {
+                                    Text(
+                                        text = "${uiState.customGreeting.length}/30",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MediciTheme.colors.textSecondary
+                                    )
+                                },
+                                singleLine = true,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 4.dp)
+                                    .testTag("personalization_custom_greeting_input"),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = MediciTheme.colors.primary,
+                                    unfocusedBorderColor = MediciTheme.colors.outlineVariant,
+                                    focusedTextColor = MediciTheme.colors.textPrimary,
+                                    unfocusedTextColor = MediciTheme.colors.textPrimary,
+                                    focusedLabelColor = MediciTheme.colors.primary,
+                                    unfocusedLabelColor = MediciTheme.colors.textSecondary
+                                )
+                            )
+                        }
                     }
                 }
             }
@@ -1134,3 +1149,60 @@ private data class ThemeCardItem(
     val previewColor: Color,
     val tag: String
 )
+
+
+/** Language choice for the first-launch page (same behaviour as Settings → Language). */
+@Composable
+private fun OnboardingLanguageChoice() {
+    val context = LocalContext.current
+    var selectedLanguage by remember { mutableStateOf(AppLanguage.current(context)) }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("onboarding_language_row"),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        listOf(
+            AppLanguage.BENGALI to R.string.settings_language_bn,
+            AppLanguage.ENGLISH to R.string.settings_language_en
+        ).forEach { (code, labelRes) ->
+            val isSelected = selectedLanguage == code
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(
+                        color = if (isSelected) MediciTheme.colors.primary.copy(alpha = 0.15f) else Color.Transparent,
+                        shape = RoundedCornerShape(20.dp)
+                    )
+                    .border(
+                        1.dp,
+                        if (isSelected) MediciTheme.colors.primary else MediciTheme.colors.outlineVariant,
+                        RoundedCornerShape(20.dp)
+                    )
+                    .clickable {
+                        if (code != selectedLanguage) {
+                            selectedLanguage = code
+                            AppLanguage.set(context, code)
+                            AppLanguage.apply(context.applicationContext)
+                            var ctx: android.content.Context = context
+                            while (ctx is android.content.ContextWrapper && ctx !is android.app.Activity) {
+                                ctx = ctx.baseContext
+                            }
+                            (ctx as? android.app.Activity)?.recreate()
+                        }
+                    }
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .testTag("onboarding_language_chip_$code")
+            ) {
+                Text(
+                    text = stringResource(labelRes),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                    color = if (isSelected) MediciTheme.colors.primary else MediciTheme.colors.textSecondary,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
