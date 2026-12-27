@@ -2637,8 +2637,8 @@ private fun MissedDosesBottomSheet(
                         onClick = onMarkAllTaken,
                         enabled = !isFutureDate,
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MediciTheme.colors.success,
-                            contentColor = MediciTheme.colors.onPrimary
+                            containerColor = MediciTheme.colors.successFill,
+                            contentColor = MediciTheme.colors.onSuccessFill
                         ),
                         shape = RoundedCornerShape(20.dp),
                         hapticType = androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress,

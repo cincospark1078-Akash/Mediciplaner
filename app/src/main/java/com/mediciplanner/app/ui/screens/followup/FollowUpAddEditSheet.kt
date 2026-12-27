@@ -315,9 +315,9 @@ fun FollowUpAddEditSheet(
                             )
                         },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MediciTheme.colors.primary,
-                            selectedLabelColor = MediciTheme.colors.onPrimary,
-                            selectedLeadingIconColor = MediciTheme.colors.onPrimary,
+                            selectedContainerColor = MediciTheme.colors.actionButtonFill,
+                            selectedLabelColor = MediciTheme.colors.onActionButtonFill,
+                            selectedLeadingIconColor = MediciTheme.colors.onActionButtonFill,
                             containerColor = MediciTheme.colors.card,
                             labelColor = MediciTheme.colors.textPrimary
                         ),
@@ -347,9 +347,9 @@ fun FollowUpAddEditSheet(
                             )
                         },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MediciTheme.colors.primary,
-                            selectedLabelColor = MediciTheme.colors.onPrimary,
-                            selectedLeadingIconColor = MediciTheme.colors.onPrimary,
+                            selectedContainerColor = MediciTheme.colors.actionButtonFill,
+                            selectedLabelColor = MediciTheme.colors.onActionButtonFill,
+                            selectedLeadingIconColor = MediciTheme.colors.onActionButtonFill,
                             containerColor = MediciTheme.colors.card,
                             labelColor = MediciTheme.colors.textPrimary
                         ),
@@ -619,8 +619,8 @@ fun FollowUpAddEditSheet(
                                     viewModel.updateDraft(FollowUpDraftField.REMINDER_ENABLED, it)
                                 },
                                 colors = SwitchDefaults.colors(
-                                    checkedThumbColor = MediciTheme.colors.onPrimary,
-                                    checkedTrackColor = MediciTheme.colors.primary,
+                                    checkedThumbColor = MediciTheme.colors.onActionButtonFill,
+                                    checkedTrackColor = MediciTheme.colors.actionButtonFill,
                                     uncheckedThumbColor = MediciTheme.colors.textSecondary,
                                     uncheckedTrackColor = MediciTheme.colors.surface
                                 ),
@@ -888,8 +888,8 @@ fun FollowUpAddEditSheet(
                                     viewModel.updateDraft(FollowUpDraftField.REMINDER_ENABLED, it)
                                 },
                                 colors = SwitchDefaults.colors(
-                                    checkedThumbColor = MediciTheme.colors.onPrimary,
-                                    checkedTrackColor = MediciTheme.colors.primary,
+                                    checkedThumbColor = MediciTheme.colors.onActionButtonFill,
+                                    checkedTrackColor = MediciTheme.colors.actionButtonFill,
                                     uncheckedThumbColor = MediciTheme.colors.textSecondary,
                                     uncheckedTrackColor = MediciTheme.colors.surface
                                 ),

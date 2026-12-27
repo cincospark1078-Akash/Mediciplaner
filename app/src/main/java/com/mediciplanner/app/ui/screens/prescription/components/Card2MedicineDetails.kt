@@ -694,13 +694,13 @@ fun Card2MedicineDetails(
                                 .align(Alignment.TopEnd)
                                 .padding(8.dp)
                                 .size(48.dp)
-                                .background(MediciTheme.colors.textPrimary.copy(alpha = 0.6f), CircleShape)
+                                .background(Color.Black.copy(alpha = 0.55f), CircleShape)
                                 .testTag("remove_medicine_image_button")
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
                                 contentDescription = stringResource(R.string.action_remove_photo),
-                                tint = MediciTheme.colors.onPrimary,
+                                tint = Color.White,
                                 modifier = Modifier.size(20.dp)
                             )
                         }

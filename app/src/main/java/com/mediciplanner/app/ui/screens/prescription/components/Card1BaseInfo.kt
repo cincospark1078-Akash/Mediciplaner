@@ -169,11 +169,11 @@ fun Card1BaseInfo(
             navigationContentColor = MediciTheme.colors.textPrimary,
             yearContentColor = MediciTheme.colors.textPrimary,
             currentYearContentColor = MediciTheme.colors.primary,
-            selectedYearContentColor = MediciTheme.colors.onPrimary,
-            selectedYearContainerColor = MediciTheme.colors.primary,
+            selectedYearContentColor = MediciTheme.colors.onActionButtonFill,
+            selectedYearContainerColor = MediciTheme.colors.actionButtonFill,
             dayContentColor = MediciTheme.colors.textPrimary,
-            selectedDayContainerColor = MediciTheme.colors.primary,
-            selectedDayContentColor = MediciTheme.colors.onPrimary,
+            selectedDayContainerColor = MediciTheme.colors.actionButtonFill,
+            selectedDayContentColor = MediciTheme.colors.onActionButtonFill,
             todayContentColor = MediciTheme.colors.primary,
             todayDateBorderColor = MediciTheme.colors.primary
         )

@@ -98,6 +98,34 @@ class ThemeContrastTest {
         }
     }
 
+
+    @Test
+    fun successFill_reachesWcagAA_inEveryTheme_withWhiteLabelInLightMode() {
+        all.forEach { (name, t) ->
+            val ratio = contrast(t.onSuccessFill, t.successFill)
+            assertTrue("$name: onSuccessFill on successFill is $ratio:1 (needs >= 4.5)", ratio >= 4.5)
+            if (!t.isDark) assertTrue("$name: light success label must be white", t.onSuccessFill == Color.White)
+        }
+    }
+
+    @Test
+    fun sourceGuard_noPastelPrimaryFillsPairedWithDarkOnPrimaryText() {
+        // Light mode must use the deeper action fill + white label for selected chips, date-picker
+        // selections and switch tracks; the pastel primary with dark text looked heavy/"black".
+        val forbidden = listOf(
+            Regex("""selected(?:Year|Day)?ContainerColor = MediciTheme\.colors\.primary\b(?!Container)"""),
+            Regex("""checkedTrackColor = MediciTheme\.colors\.primary\b(?!Container)""")
+        )
+        val offenders = java.io.File("src/main/java/com/mediciplanner/app").walkTopDown()
+            .filter { it.isFile && it.extension == "kt" }
+            .flatMap { file ->
+                file.readLines(Charsets.UTF_8).withIndex().filter { (_, line) ->
+                    forbidden.any { it.containsMatchIn(line) }
+                }.map { "${file.name}:${it.index + 1}" }
+            }.toList()
+        org.junit.Assert.assertEquals("Use actionButtonFill instead of primary: $offenders", emptyList<String>(), offenders)
+    }
+
     @Suppress("unused")
     private fun ignore(t: MediciThemeTokens) = t
 }

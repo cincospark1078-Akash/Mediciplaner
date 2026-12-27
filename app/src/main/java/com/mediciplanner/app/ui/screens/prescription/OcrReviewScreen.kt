@@ -792,8 +792,8 @@ private fun OcrReviewMedicineCard(
                     checked = medicine.isAsNeeded,
                     onCheckedChange = null,
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = MediciTheme.colors.onPrimary,
-                        checkedTrackColor = MediciTheme.colors.primary,
+                        checkedThumbColor = MediciTheme.colors.onActionButtonFill,
+                        checkedTrackColor = MediciTheme.colors.actionButtonFill,
                         uncheckedThumbColor = MediciTheme.colors.textSecondary,
                         uncheckedTrackColor = MediciTheme.colors.surface
                     )
