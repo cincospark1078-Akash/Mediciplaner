@@ -577,7 +577,8 @@ fun PersonalizationScreen(
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp),
+                    .padding(horizontal = 24.dp)
+                    .padding(top = 8.dp),
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = MediciTheme.colors.card
@@ -1185,7 +1186,7 @@ private fun OnboardingLanguageChoice() {
                     )
                     .border(
                         1.dp,
-                        if (isSelected) MediciTheme.colors.primary else MediciTheme.colors.outlineVariant,
+                        if (isSelected) MediciTheme.colors.primary else MediciTheme.colors.textSecondary.copy(alpha = 0.5f),
                         RoundedCornerShape(20.dp)
                     )
                     .clickable {

@@ -1,5 +1,6 @@
 package com.mediciplanner.app.ui.screens.home
 
+import com.mediciplanner.app.core.util.PatientDisplay
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -352,7 +353,7 @@ fun HomeScreen(
                         greetingText = uiState.finalGreeting,
                         userName = uiState.userName,
                         userProfilePicPath = uiState.userProfilePicPath,
-                        activePatientName = activePatient?.name.orEmpty(),
+                        activePatientName = activePatient?.name?.let { PatientDisplay.name(it) }.orEmpty(),
                         greetingPreference = uiState.greetingPreference,
                         customGreeting = uiState.customGreeting,
                         onAvatarClick = { showPatientSwitcherSheet = true }

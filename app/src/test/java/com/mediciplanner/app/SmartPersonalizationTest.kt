@@ -191,7 +191,7 @@ class SmartPersonalizationTest {
         composeTestRule.onNodeWithTag("theme_card_neutral")
             .performScrollTo()
             .assertIsDisplayed()
-            .assertTextContains("সাধারণ")
+            .assertTextContains("কুয়াশা")
         composeTestRule.onNodeWithText("নিউট্রাল").assertDoesNotExist()
         composeTestRule.onNodeWithText("শান্ত ও মনোরম মেডিকেল ব্লু কালার থিম").assertDoesNotExist()
 
