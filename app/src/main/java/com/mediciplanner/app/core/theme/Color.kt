@@ -20,7 +20,7 @@ val FemalePrimary = Color(0xFFA99CD5) // Soft muted lavender
 val FemalePrimaryContainer = Color(0xFFF0EDF9) // Very pale lavender
 val FemaleSurface = Color(0xFFFBF9FC) // Soft warm white
 val FemaleTextPrimary = Color(0xFF2E273D)
-val FemaleTextSecondary = Color(0xFF7A7699)
+val FemaleTextSecondary = Color(0xFF6C678C)
 
 // Neutral Theme (Muted Teal/Blue)
 val NeutralPrimary = Color(0xFF9BBCC7) // Muted grayish teal

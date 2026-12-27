@@ -57,6 +57,7 @@ class EnglishIntegrationGuardTest {
             "ui/screens/prescription/PrescriptionCarouselViewModel.kt",
             "ui/screens/home/HomeViewModel.kt",
             "data/repository/PatientRepository.kt",
+            "core/util/PatientDisplay.kt", // Bengali profile values -> English display table
             // Bengali input parsing and stored unit keys (data, not display text)
             "core/util/DateParsingHelper.kt",
             "core/util/DoseAmountHelper.kt",
