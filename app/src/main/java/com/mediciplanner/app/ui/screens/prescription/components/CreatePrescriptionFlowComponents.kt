@@ -95,6 +95,7 @@ import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccent
 import com.mediciplanner.app.ui.components.ApplyModalWindowBlurBehind
 import com.mediciplanner.app.ui.components.modalBackdropScrimColor
 import com.mediciplanner.app.core.util.ParsedMedicine
@@ -246,8 +247,8 @@ fun CreatePrescriptionUploadStep(
                         .testTag("sheet_scan_prescription_option"),
                     shape = RoundedCornerShape(20.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MediciTheme.colors.primary,
-                        contentColor = MediciTheme.colors.onPrimary
+                        containerColor = MediciTheme.colors.actionButtonFill,
+                        contentColor = MediciTheme.colors.onActionButtonFill
                     )
                 ) {
                     Icon(
@@ -275,7 +276,7 @@ fun CreatePrescriptionUploadStep(
                     shape = RoundedCornerShape(20.dp),
                     border = BorderStroke(1.dp, MediciTheme.colors.primary),
                     colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = MediciTheme.colors.primary
+                        contentColor = MediciTheme.colors.accessiblePrimaryAccent()
                     )
                 ) {
                     Icon(
@@ -626,8 +627,8 @@ fun CreatePrescriptionUploadStep(
                         onClick = onCreateManuallyClick,
                         shape = RoundedCornerShape(20.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MediciTheme.colors.primary,
-                            contentColor = MediciTheme.colors.onPrimary
+                            containerColor = MediciTheme.colors.actionButtonFill,
+                            contentColor = MediciTheme.colors.onActionButtonFill
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -658,7 +659,7 @@ fun CreatePrescriptionUploadStep(
                         shape = RoundedCornerShape(20.dp),
                         border = BorderStroke(1.dp, MediciTheme.colors.primary),
                         colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = MediciTheme.colors.primary
+                            contentColor = MediciTheme.colors.accessiblePrimaryAccent()
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1010,8 +1011,8 @@ fun ManualPrescriptionDetailsDialog(
                     },
                     shape = RoundedCornerShape(20.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MediciTheme.colors.primary,
-                        contentColor = MediciTheme.colors.onPrimary
+                        containerColor = MediciTheme.colors.actionButtonFill,
+                        contentColor = MediciTheme.colors.onActionButtonFill
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1128,7 +1129,7 @@ fun PrescriptionDetailsSummaryCard(
                 shape = RoundedCornerShape(20.dp),
                 border = BorderStroke(1.dp, MediciTheme.colors.outline),
                 colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = MediciTheme.colors.primary
+                    contentColor = MediciTheme.colors.accessiblePrimaryAccent()
                 ),
                 modifier = Modifier
                     .fillMaxWidth()

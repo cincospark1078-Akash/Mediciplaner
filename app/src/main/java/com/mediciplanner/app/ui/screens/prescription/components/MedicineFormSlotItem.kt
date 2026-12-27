@@ -70,7 +70,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccent
+import com.mediciplanner.app.core.theme.accessibleSemanticAccent
 import com.mediciplanner.app.core.util.DoseAmountHelper
+import com.mediciplanner.app.ui.components.RegisterDropdownFocusScrim
 import com.mediciplanner.app.core.util.UnitHelper
 import com.mediciplanner.app.core.util.formatTime
 import com.mediciplanner.app.data.local.entity.FoodRule
@@ -140,7 +143,7 @@ fun MedicineFormSlotItem(
         border = BorderStroke(
             width = 1.dp,
             color = if (!isExpanded && isIncomplete) {
-                MediciTheme.colors.warning.copy(alpha = 0.7f)
+                MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning).copy(alpha = 0.7f)
             } else {
                 MediciTheme.colors.outlineVariant
             }
@@ -169,9 +172,9 @@ fun MedicineFormSlotItem(
                     imageVector = Icons.Default.Schedule,
                     contentDescription = slotTitle,
                     tint = if (!isExpanded && isIncomplete) {
-                        MediciTheme.colors.warning
+                        MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)
                     } else {
-                        MediciTheme.colors.primary
+                        MediciTheme.colors.accessiblePrimaryAccent()
                     },
                     modifier = Modifier.size(18.dp)
                 )
@@ -206,13 +209,13 @@ fun MedicineFormSlotItem(
                         Surface(
                             shape = RoundedCornerShape(20.dp),
                             color = MediciTheme.colors.warning.copy(alpha = 0.14f),
-                            border = BorderStroke(1.dp, MediciTheme.colors.warning)
+                            border = BorderStroke(1.dp, MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning))
                         ) {
                             Text(
                                 text = stringResource(R.string.slot_incomplete_badge),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = MediciTheme.colors.warning,
+                                color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier
@@ -236,7 +239,7 @@ fun MedicineFormSlotItem(
                         contentDescription = stringResource(
                             if (isExpanded) R.string.slot_collapse else R.string.slot_expand
                         ),
-                        tint = MediciTheme.colors.primary
+                        tint = MediciTheme.colors.accessiblePrimaryAccent()
                     )
                 }
             }
@@ -300,7 +303,11 @@ fun MedicineFormSlotItem(
                             .clip(fieldShape)
                             .border(
                                 width = 1.dp,
-                                color = if (isTimeMissing) MediciTheme.colors.warning else MediciTheme.colors.outline,
+                                color = if (isTimeMissing) {
+                                    MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)
+                                } else {
+                                    MediciTheme.colors.outline
+                                },
                                 shape = fieldShape
                             )
                             .background(
@@ -321,7 +328,7 @@ fun MedicineFormSlotItem(
                                 imageVector = Icons.Outlined.AccessTime,
                                 contentDescription = null,
                                 tint = if (isTimeMissing) {
-                                    MediciTheme.colors.warning
+                                    MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 },
@@ -330,7 +337,11 @@ fun MedicineFormSlotItem(
                             Text(
                                 text = stringResource(R.string.field_time_picker),
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = if (isTimeMissing) MediciTheme.colors.warning else MediciTheme.colors.textSecondary,
+                                color = if (isTimeMissing) {
+                                    MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)
+                                } else {
+                                    MediciTheme.colors.textSecondary
+                                },
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -340,7 +351,11 @@ fun MedicineFormSlotItem(
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = if (formattedTime.isBlank()) {
-                                if (isTimeMissing) MediciTheme.colors.warning else MediciTheme.colors.textSecondary
+                                if (isTimeMissing) {
+                                    MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)
+                                } else {
+                                    MediciTheme.colors.textSecondary
+                                }
                             } else {
                                 MediciTheme.colors.textPrimary
                             },
@@ -354,7 +369,7 @@ fun MedicineFormSlotItem(
                         Text(
                             text = stringResource(R.string.error_time_required),
                             style = MaterialTheme.typography.labelSmall,
-                            color = MediciTheme.colors.warning,
+                            color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier
@@ -379,7 +394,7 @@ fun MedicineFormSlotItem(
                                     shape = RoundedCornerShape(14.dp),
                                     border = BorderStroke(
                                         width = 1.dp,
-                                        color = MediciTheme.colors.primary.copy(alpha = 0.45f)
+                                        color = MediciTheme.colors.accessiblePrimaryAccent().copy(alpha = 0.55f)
                                     ),
                                     modifier = Modifier
                                         .heightIn(min = 48.dp)
@@ -388,7 +403,7 @@ fun MedicineFormSlotItem(
                                     Icon(
                                         imageVector = Icons.Default.Tune,
                                         contentDescription = null,
-                                        tint = MediciTheme.colors.primary,
+                                        tint = MediciTheme.colors.accessiblePrimaryAccent(),
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Spacer(modifier = Modifier.size(6.dp))
@@ -396,7 +411,7 @@ fun MedicineFormSlotItem(
                                         text = stringResource(R.string.slot_override_button),
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = MediciTheme.colors.primary,
+                                        color = MediciTheme.colors.accessiblePrimaryAccent(),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -413,6 +428,18 @@ fun MedicineFormSlotItem(
                     )
                     val isUnitDropdownEnabled = unitChoices.size > 1
                     var unitMenuExpanded by remember(medicineType, schedule.slot) { mutableStateOf(false) }
+                    RegisterDropdownFocusScrim(unitMenuExpanded)
+                    LaunchedEffect(isExpanded) {
+                        if (!isExpanded) {
+                            unitMenuExpanded = false
+                        }
+                    }
+                    LaunchedEffect(unitMenuExpanded) {
+                        if (unitMenuExpanded) {
+                            withFrameNanos {}
+                            doseBringIntoView.bringIntoView()
+                        }
+                    }
 
                     Column(
                         modifier = Modifier
@@ -441,7 +468,7 @@ fun MedicineFormSlotItem(
                                 imageVector = Icons.Outlined.Medication,
                                 contentDescription = null,
                                 tint = if (hasAmountError) {
-                                    MediciTheme.colors.warning
+                                    MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 },
@@ -456,7 +483,7 @@ fun MedicineFormSlotItem(
                                             onClick = { unitMenuExpanded = true },
                                             shape = RoundedCornerShape(12.dp),
                                             color = MediciTheme.colors.primaryContainer,
-                                            border = BorderStroke(1.dp, MediciTheme.colors.primary.copy(alpha = 0.25f)),
+                                            border = BorderStroke(1.dp, MediciTheme.colors.accessiblePrimaryAccent().copy(alpha = 0.35f)),
                                             modifier = Modifier.testTag(
                                                 "medicine_form_${medicineIndex}_dose_unit_dropdown_$slotTag"
                                             )
@@ -470,7 +497,7 @@ fun MedicineFormSlotItem(
                                                     text = displayDoseUnit,
                                                     style = MaterialTheme.typography.labelMedium,
                                                     fontWeight = FontWeight.SemiBold,
-                                                    color = MediciTheme.colors.primary,
+                                                    color = MediciTheme.colors.accessiblePrimaryAccent(),
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis,
                                                     modifier = Modifier.testTag(
@@ -480,7 +507,7 @@ fun MedicineFormSlotItem(
                                                 Icon(
                                                     imageVector = Icons.Default.ArrowDropDown,
                                                     contentDescription = stringResource(R.string.dose_unit_select_desc),
-                                                    tint = MediciTheme.colors.primary,
+                                                    tint = MediciTheme.colors.accessiblePrimaryAccent(),
                                                     modifier = Modifier.size(18.dp)
                                                 )
                                             }
@@ -498,7 +525,7 @@ fun MedicineFormSlotItem(
                                                             text = resolveDisplayDoseUnit(unit, medicineType),
                                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                                             color = if (isSelected) {
-                                                                MediciTheme.colors.primary
+                                                                MediciTheme.colors.accessiblePrimaryAccent()
                                                             } else {
                                                                 MediciTheme.colors.textPrimary
                                                             }
@@ -525,7 +552,7 @@ fun MedicineFormSlotItem(
                                             text = displayDoseUnit,
                                             style = MaterialTheme.typography.labelMedium,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = MediciTheme.colors.primary,
+                                            color = MediciTheme.colors.accessiblePrimaryAccent(),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier
@@ -543,17 +570,17 @@ fun MedicineFormSlotItem(
                         isError = hasAmountError,
                         shape = fieldShape,
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MediciTheme.colors.primary,
+                            focusedBorderColor = MediciTheme.colors.accessiblePrimaryAccent(),
                             unfocusedBorderColor = if (hasAmountError) {
-                                MediciTheme.colors.warning
+                                MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)
                             } else {
                                 MediciTheme.colors.outline
                             },
-                            errorBorderColor = MediciTheme.colors.warning,
-                            errorLabelColor = MediciTheme.colors.warning,
+                            errorBorderColor = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
+                            errorLabelColor = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                             focusedTextColor = MediciTheme.colors.textPrimary,
                             unfocusedTextColor = MediciTheme.colors.textPrimary,
-                            focusedLabelColor = MediciTheme.colors.primary,
+                            focusedLabelColor = MediciTheme.colors.accessiblePrimaryAccent(),
                             unfocusedLabelColor = MediciTheme.colors.textSecondary,
                             focusedContainerColor = MediciTheme.colors.surface,
                             unfocusedContainerColor = MediciTheme.colors.surface
@@ -585,7 +612,7 @@ fun MedicineFormSlotItem(
                             text = stringResource(R.string.warning_dose_amount_high, formattedAmount, unitLabel),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
-                            color = MediciTheme.colors.warning,
+                            color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier
@@ -599,7 +626,7 @@ fun MedicineFormSlotItem(
                         Text(
                             text = stringResource(R.string.error_dose_amount_required),
                             style = MaterialTheme.typography.labelSmall,
-                            color = MediciTheme.colors.warning,
+                            color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.testTag("medicine_form_${medicineIndex}_error_dose_amount_$slotTag")
@@ -609,7 +636,7 @@ fun MedicineFormSlotItem(
                         Text(
                             text = stringResource(R.string.error_dose_amount_invalid),
                             style = MaterialTheme.typography.labelSmall,
-                            color = MediciTheme.colors.warning,
+                            color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.testTag("medicine_form_${medicineIndex}_error_dose_amount_$slotTag")
@@ -621,7 +648,7 @@ fun MedicineFormSlotItem(
                         Text(
                             text = stringResource(R.string.error_dose_unit_required),
                             style = MaterialTheme.typography.labelSmall,
-                            color = MediciTheme.colors.warning,
+                            color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.testTag("medicine_form_${medicineIndex}_error_dose_unit_$slotTag")
@@ -633,9 +660,16 @@ fun MedicineFormSlotItem(
 
                     // Food Rule ExposedDropdownMenuBox (আগে / পরে / সাথে / খালি পেটে / যেকোনো সময়)
                     var foodRuleDropdownExpanded by remember(schedule.slot) { mutableStateOf(false) }
+                    RegisterDropdownFocusScrim(foodRuleDropdownExpanded)
                     LaunchedEffect(isExpanded) {
                         if (!isExpanded) {
                             foodRuleDropdownExpanded = false
+                        }
+                    }
+                    LaunchedEffect(foodRuleDropdownExpanded) {
+                        if (foodRuleDropdownExpanded) {
+                            withFrameNanos {}
+                            foodRuleBringIntoView.bringIntoView()
                         }
                     }
                     val selectedFoodRuleText = schedule.foodRule?.let {
@@ -671,7 +705,7 @@ fun MedicineFormSlotItem(
                                     imageVector = Icons.Outlined.Restaurant,
                                     contentDescription = null,
                                     tint = if (isFoodRuleMissing) {
-                                        MediciTheme.colors.warning
+                                        MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)
                                     } else {
                                         MaterialTheme.colorScheme.onSurfaceVariant
                                     },
@@ -683,19 +717,19 @@ fun MedicineFormSlotItem(
                             },
                             shape = fieldShape,
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = MediciTheme.colors.primary,
+                                focusedBorderColor = MediciTheme.colors.accessiblePrimaryAccent(),
                                 unfocusedBorderColor = if (isFoodRuleMissing) {
-                                    MediciTheme.colors.warning
+                                    MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)
                                 } else {
                                     MediciTheme.colors.outline
                                 },
-                                errorBorderColor = MediciTheme.colors.warning,
-                                errorLabelColor = MediciTheme.colors.warning,
+                                errorBorderColor = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
+                                errorLabelColor = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                                 focusedTextColor = MediciTheme.colors.textPrimary,
                                 unfocusedTextColor = MediciTheme.colors.textPrimary,
-                                focusedLabelColor = MediciTheme.colors.primary,
+                                focusedLabelColor = MediciTheme.colors.accessiblePrimaryAccent(),
                                 unfocusedLabelColor = if (isFoodRuleMissing) {
-                                    MediciTheme.colors.warning
+                                    MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)
                                 } else {
                                     MediciTheme.colors.textSecondary
                                 },
@@ -712,7 +746,9 @@ fun MedicineFormSlotItem(
                         ExposedDropdownMenu(
                             expanded = foodRuleDropdownExpanded,
                             onDismissRequest = { foodRuleDropdownExpanded = false },
-                            modifier = Modifier.testTag("medicine_form_${medicineIndex}_food_rule_menu_$slotTag")
+                            modifier = Modifier
+                                .heightIn(max = 280.dp)
+                                .testTag("medicine_form_${medicineIndex}_food_rule_menu_$slotTag")
                         ) {
                             FoodRule.entries.forEach { rule ->
                                 val isSelected = schedule.foodRule == rule
@@ -722,7 +758,7 @@ fun MedicineFormSlotItem(
                                             text = stringResource(getFoodRuleResId(rule)),
                                             style = MaterialTheme.typography.bodyLarge,
                                             color = if (isSelected) {
-                                                MediciTheme.colors.primary
+                                                MediciTheme.colors.accessiblePrimaryAccent()
                                             } else {
                                                 MediciTheme.colors.textPrimary
                                             },
@@ -736,7 +772,7 @@ fun MedicineFormSlotItem(
                                             Icon(
                                                 imageVector = Icons.Default.Check,
                                                 contentDescription = null,
-                                                tint = MediciTheme.colors.primary
+                                                tint = MediciTheme.colors.accessiblePrimaryAccent()
                                             )
                                         }
                                     } else {
@@ -780,7 +816,7 @@ fun MedicineFormSlotItem(
                         Text(
                             text = stringResource(R.string.food_rule_required),
                             style = MaterialTheme.typography.labelSmall,
-                            color = MediciTheme.colors.warning,
+                            color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.testTag("medicine_form_${medicineIndex}_error_food_rule_$slotTag")
@@ -807,7 +843,7 @@ fun MedicineFormSlotItem(
                                     text = stringResource(R.string.slot_reset_common_button),
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = MediciTheme.colors.primary,
+                                    color = MediciTheme.colors.accessiblePrimaryAccent(),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )

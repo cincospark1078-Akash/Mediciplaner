@@ -114,13 +114,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mediciplanner.app.MediciApplication
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccent
+import com.mediciplanner.app.core.theme.accessibleSemanticAccent
 import com.mediciplanner.app.ui.components.LateDoseConfirmDialog
 import com.mediciplanner.app.ui.components.ApplyModalWindowBlurBehind
+import com.mediciplanner.app.ui.components.mediciBackdrop
 import com.mediciplanner.app.ui.components.modalBackdropScrimColor
 import com.mediciplanner.app.core.util.formatTime
 import com.mediciplanner.app.data.local.entity.DoseSlot
@@ -220,33 +224,26 @@ fun TrackScreen(
         uiState.selectedTypes.size +
         uiState.selectedFoodRules.size
 
+    LifecycleResumeEffect(trackViewModel) {
+        trackViewModel.refreshTime()
+        onPauseOrDispose { }
+    }
     LaunchedEffect(trackViewModel) {
+        trackViewModel.refreshTime()
         while (true) {
             delay(15_000L)
             trackViewModel.refreshTime()
         }
     }
 
-    val backgroundGradient = Brush.verticalGradient(
-        colors = listOf(
-            MediciTheme.colors.primaryContainer.copy(alpha = 0.45f),
-            MediciTheme.colors.surface,
-            MediciTheme.colors.surface
-        )
-    )
-
     val horizontalPadding = MediciTheme.spacing.medium
 
-    val accentColor = if (MediciTheme.colors.isDark) {
-        MediciTheme.colors.primary
-    } else {
-        lerp(MediciTheme.colors.primary, MediciTheme.colors.textPrimary, 0.42f)
-    }
+    val accentColor = MediciTheme.colors.accessiblePrimaryAccent()
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(backgroundGradient)
+            .mediciBackdrop()
             .statusBarsPadding()
             .pointerInput(Unit) {
                 detectTapGestures(onTap = {
@@ -373,10 +370,8 @@ fun TrackScreen(
                             fontWeight = FontWeight.SemiBold,
                             color = if (isFutureDate) {
                                 MediciTheme.colors.textSecondary
-                            } else if (MediciTheme.colors.isDark) {
-                                MediciTheme.colors.primary
                             } else {
-                                lerp(MediciTheme.colors.primary, MediciTheme.colors.textPrimary, 0.42f)
+                                MediciTheme.colors.accessiblePrimaryAccent()
                             },
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -534,7 +529,7 @@ fun TrackScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             CircularProgressIndicator(
-                                color = MediciTheme.colors.primary,
+                                color = MediciTheme.colors.accessiblePrimaryAccent(),
                                 strokeWidth = 3.dp
                             )
                         }
@@ -585,6 +580,7 @@ fun TrackScreen(
                     }
 
                     uiState.filteredGroupedHistory.isEmpty() -> {
+                        val isDarkTheme = MediciTheme.colors.isDark
                         Card(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -593,11 +589,34 @@ fun TrackScreen(
                             colors = CardDefaults.cardColors(
                                 containerColor = MediciTheme.colors.card
                             ),
+                            border = BorderStroke(
+                                width = 1.dp,
+                                color = MediciTheme.colors.actionButtonFill.copy(alpha = 0.22f)
+                            ),
                             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                         ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .background(
+                                        Brush.verticalGradient(
+                                            colors = if (isDarkTheme) {
+                                                listOf(
+                                                    MediciTheme.colors.primaryContainer.copy(alpha = 0.18f),
+                                                    MediciTheme.colors.card
+                                                )
+                                            } else {
+                                                listOf(
+                                                    MediciTheme.colors.primaryContainer.copy(alpha = 0.72f),
+                                                    lerp(
+                                                        MediciTheme.colors.primaryContainer,
+                                                        MediciTheme.colors.card,
+                                                        0.48f
+                                                    )
+                                                )
+                                            }
+                                        )
+                                    )
                                     .padding(horizontal = 20.dp, vertical = 20.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -751,7 +770,7 @@ fun TrackScreen(
                 ) {
                     Text(
                         text = stringResource(R.string.track_undo_confirm),
-                        color = MediciTheme.colors.warning,
+                        color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -1099,9 +1118,28 @@ private fun FloatingLabelFilterDropdown(
             .testTag(testTag),
         contentAlignment = Alignment.Center
     ) {
-        Box {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+            horizontalAlignment = Alignment.Start
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 10.sp,
+                    lineHeight = 12.sp
+                ),
+                fontWeight = if (isActive || isExpanded) FontWeight.SemiBold else FontWeight.Medium,
+                color = labelColor,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .padding(start = 6.dp)
+                    .widthIn(max = 120.dp)
+                    .testTag(labelTestTag)
+            )
+
             Surface(
-                modifier = Modifier.padding(top = 6.dp),
                 shape = RoundedCornerShape(12.dp),
                 color = containerColor,
                 border = BorderStroke(if (isExpanded || isActive) 1.25.dp else 1.dp, borderColor),
@@ -1138,30 +1176,6 @@ private fun FloatingLabelFilterDropdown(
                     )
                 }
             }
-
-            // Compact notched floating label sitting cleanly on top border
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 10.sp,
-                    lineHeight = 12.sp
-                ),
-                fontWeight = if (isActive || isExpanded) FontWeight.SemiBold else FontWeight.Medium,
-                color = labelColor,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(start = 9.dp)
-                    .widthIn(max = 120.dp)
-                    .background(
-                        color = MediciTheme.colors.surface,
-                        shape = RoundedCornerShape(4.dp)
-                    )
-                    .padding(horizontal = 4.dp)
-                    .testTag(labelTestTag)
-            )
         }
     }
 }
@@ -1213,7 +1227,7 @@ private fun AdvanceFilterSheet(
     }
 
     val chipColors = FilterChipDefaults.filterChipColors(
-        containerColor = MediciTheme.colors.card,
+        containerColor = MediciTheme.colors.surface,
         labelColor = MediciTheme.colors.textPrimary,
         selectedContainerColor = accentColor.copy(alpha = if (MediciTheme.colors.isDark) 0.22f else 0.12f),
         selectedLabelColor = accentColor,
@@ -1239,7 +1253,7 @@ private fun AdvanceFilterSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MediciTheme.colors.surface,
+        containerColor = MediciTheme.colors.card,
         scrimColor = modalBackdropScrimColor(
             isDark = MediciTheme.colors.isDark,
             useRealBlur = MediciTheme.capabilities.useRealBlur
@@ -1535,8 +1549,8 @@ private fun AdvanceFilterSheet(
                     onClick = onDismiss,
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MediciTheme.colors.primary,
-                        contentColor = MediciTheme.colors.onPrimary
+                        containerColor = MediciTheme.colors.actionButtonFill,
+                        contentColor = MediciTheme.colors.onActionButtonFill
                     ),
                     modifier = Modifier
                         .weight(1.4f)
@@ -1806,16 +1820,28 @@ private fun DateStrip(
         }
     }
 
-    val selectedPillBg = if (MediciTheme.colors.isDark) {
-        MediciTheme.colors.primary
-    } else {
-        lerp(MediciTheme.colors.primary, MediciTheme.colors.textPrimary, 0.45f)
-    }
-    val selectedPillFg = if (MediciTheme.colors.isDark) {
-        MediciTheme.colors.surface
-    } else {
-        MediciTheme.colors.onPrimary
-    }
+    val selectedPillBg = MediciTheme.colors.actionButtonFill
+    val selectedPillFg = MediciTheme.colors.onActionButtonFill
+    val accentInk = MediciTheme.colors.accessiblePrimaryAccent()
+
+    val isDark = MediciTheme.colors.isDark
+    val cardGradient = Brush.verticalGradient(
+        colors = if (isDark) {
+            listOf(
+                MediciTheme.colors.primaryContainer.copy(alpha = 0.22f),
+                MediciTheme.colors.card
+            )
+        } else {
+            listOf(
+                MediciTheme.colors.primaryContainer.copy(alpha = 0.82f),
+                lerp(
+                    MediciTheme.colors.primaryContainer,
+                    MediciTheme.colors.card,
+                    0.45f
+                )
+            )
+        }
+    )
 
     Card(
         modifier = modifier.testTag("date_strip_card"),
@@ -1823,12 +1849,17 @@ private fun DateStrip(
         colors = CardDefaults.cardColors(
             containerColor = MediciTheme.colors.card
         ),
+        border = BorderStroke(
+            width = 1.dp,
+            color = MediciTheme.colors.actionButtonFill.copy(alpha = 0.22f)
+        ),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
         LazyRow(
             state = listState,
             modifier = Modifier
                 .fillMaxWidth()
+                .background(cardGradient)
                 .padding(vertical = MediciTheme.spacing.small)
                 .testTag("date_strip_row"),
             contentPadding = PaddingValues(horizontal = 8.dp),
@@ -1885,7 +1916,7 @@ private fun DateStrip(
                         text = dayOfWeekBengali,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Medium,
-                        color = if (isSelected || isToday) selectedPillBg else MediciTheme.colors.textSecondary,
+                        color = if (isSelected || isToday) accentInk else MediciTheme.colors.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -1902,7 +1933,7 @@ private fun DateStrip(
                                 if (isToday && !isSelected) {
                                     Modifier.border(
                                         width = 1.5.dp,
-                                        color = selectedPillBg.copy(alpha = 0.75f),
+                                        color = accentInk.copy(alpha = 0.75f),
                                         shape = CircleShape
                                     )
                                 } else {
@@ -1917,7 +1948,7 @@ private fun DateStrip(
                             fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.SemiBold,
                             color = when {
                                 isSelected -> selectedPillFg
-                                isToday -> selectedPillBg
+                                isToday -> accentInk
                                 else -> MediciTheme.colors.textSecondary
                             },
                             maxLines = 1,
@@ -1931,7 +1962,7 @@ private fun DateStrip(
                             modifier = Modifier
                                 .size(4.dp)
                                 .background(
-                                    color = selectedPillBg,
+                                    color = accentInk,
                                     shape = CircleShape
                                 )
                         )
@@ -1990,11 +2021,7 @@ private fun MissedDoseSummaryCard(
         isAllTaken -> mintGreenColor.copy(alpha = 0.22f)
         else -> MediciTheme.colors.textSecondary.copy(alpha = 0.12f)
     }
-    val allGoodTextColor = if (MediciTheme.colors.isDark) {
-        mintGreenColor
-    } else {
-        lerp(mintGreenColor, MediciTheme.colors.textPrimary, 0.38f)
-    }
+    val allGoodTextColor = MediciTheme.colors.accessibleSemanticAccent(mintGreenColor)
     val borderColor = when {
         hasMissed -> amberColor.copy(alpha = 0.4f)
         isAllTaken -> mintGreenColor.copy(alpha = 0.45f)
@@ -2331,7 +2358,7 @@ private fun HistoryDoseCard(
                                 },
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = mintGreen,
+                                color = MediciTheme.colors.accessibleSemanticAccent(mintGreen),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -2345,9 +2372,9 @@ private fun HistoryDoseCard(
                                     onUndoTaken()
                                 },
                                 colors = ButtonDefaults.outlinedButtonColors(
-                                    contentColor = softAmber
+                                    contentColor = MediciTheme.colors.accessibleSemanticAccent(softAmber)
                                 ),
-                                border = BorderStroke(1.dp, softAmber),
+                                border = BorderStroke(1.dp, MediciTheme.colors.accessibleSemanticAccent(softAmber)),
                                 shape = RoundedCornerShape(20.dp),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                                 modifier = Modifier
@@ -2382,9 +2409,9 @@ private fun HistoryDoseCard(
                         },
                         enabled = !isFutureDate,
                         colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = softAmber
+                            contentColor = MediciTheme.colors.accessibleSemanticAccent(softAmber)
                         ),
-                        border = BorderStroke(1.dp, softAmber),
+                        border = BorderStroke(1.dp, MediciTheme.colors.accessibleSemanticAccent(softAmber)),
                         shape = RoundedCornerShape(20.dp),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                         modifier = Modifier
@@ -2449,7 +2476,7 @@ private fun HistoryDoseCard(
                                 imageVector = Icons.Default.Check,
                                 contentDescription = stringResource(R.string.action_mark_taken),
                                 tint = if (canMarkPending) {
-                                    MediciTheme.colors.primary
+                                    MediciTheme.colors.accessiblePrimaryAccent()
                                 } else {
                                     MediciTheme.colors.textSecondary.copy(alpha = 0.55f)
                                 },
@@ -2486,7 +2513,7 @@ private fun MissedDosesBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MediciTheme.colors.surface,
+        containerColor = MediciTheme.colors.card,
         scrimColor = modalBackdropScrimColor(
             isDark = MediciTheme.colors.isDark,
             useRealBlur = MediciTheme.capabilities.useRealBlur
@@ -2580,7 +2607,7 @@ private fun MissedDosesBottomSheet(
                                     text = slotTitle,
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = MediciTheme.colors.primary,
+                                    color = MediciTheme.colors.accessiblePrimaryAccent(),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -2728,9 +2755,9 @@ private fun MissedItemRow(
                 },
                 enabled = enabled,
                 colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = amberColor
+                    contentColor = MediciTheme.colors.accessibleSemanticAccent(amberColor)
                 ),
-                border = BorderStroke(1.dp, amberColor),
+                border = BorderStroke(1.dp, MediciTheme.colors.accessibleSemanticAccent(amberColor)),
                 shape = RoundedCornerShape(20.dp),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                 modifier = Modifier

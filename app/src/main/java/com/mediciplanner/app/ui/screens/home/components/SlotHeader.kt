@@ -3,6 +3,7 @@ package com.mediciplanner.app.ui.screens.home.components
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -106,6 +107,11 @@ fun SlotHeader(
                     .background(
                         color = MediciTheme.colors.primaryContainer,
                         shape = CircleShape
+                    )
+                    .border(
+                        width = 1.dp,
+                        color = MediciTheme.colors.primary.copy(alpha = 0.24f),
+                        shape = CircleShape
                     ),
                 contentAlignment = Alignment.Center
             ) {
@@ -135,7 +141,12 @@ fun SlotHeader(
             Box(
                 modifier = Modifier
                     .background(
-                        color = MediciTheme.colors.surface,
+                        color = MediciTheme.colors.card.copy(alpha = if (MediciTheme.colors.isDark) 0.72f else 0.80f),
+                        shape = RoundedCornerShape(20.dp)
+                    )
+                    .border(
+                        width = 1.dp,
+                        color = MediciTheme.colors.outlineVariant,
                         shape = RoundedCornerShape(20.dp)
                     )
                     .padding(horizontal = MediciTheme.spacing.small, vertical = 2.dp)

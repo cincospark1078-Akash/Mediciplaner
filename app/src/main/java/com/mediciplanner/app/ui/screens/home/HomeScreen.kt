@@ -14,6 +14,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,6 +47,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -55,11 +57,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mediciplanner.app.MediciApplication
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccent
 import com.mediciplanner.app.ui.components.mediciBackdrop
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -69,14 +73,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.mediciplanner.app.core.util.SlotActivationHelper
-import com.mediciplanner.app.core.util.isSlotEnabled
+import com.mediciplanner.app.core.util.SlotTimeState
+import com.mediciplanner.app.core.util.slotTimeState
 import com.mediciplanner.app.data.local.entity.DoseScheduleEntity
 import com.mediciplanner.app.data.local.entity.DoseSlot
 import com.mediciplanner.app.data.local.entity.MedicineEntity
 import com.mediciplanner.app.data.local.entity.PatientEntity
 import com.mediciplanner.app.data.local.entity.ReminderStatus
 import kotlinx.coroutines.delay
-import java.time.LocalDateTime
 import com.mediciplanner.app.ui.components.AboutAppDialog
 import com.mediciplanner.app.ui.components.BouncingButton
 import com.mediciplanner.app.ui.components.FrostedCard
@@ -279,11 +283,16 @@ fun HomeScreen(
         }
     }
 
-    var currentTime by remember { mutableStateOf(LocalDateTime.now()) }
+    val currentTime by homeViewModel.nowDateTime.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(homeViewModel) {
+        homeViewModel.refreshTime()
+        onPauseOrDispose { }
+    }
     LaunchedEffect(Unit) {
+        homeViewModel.refreshTime()
         while (true) {
             delay(15_000L)
-            currentTime = LocalDateTime.now()
+            homeViewModel.refreshTime()
         }
     }
     var selectedMedicineForDetail by remember { mutableStateOf<MedicineEntity?>(null) }
@@ -303,14 +312,6 @@ fun HomeScreen(
             onOverlayVisibilityChanged(false)
         }
     }
-
-    // 1. BACKGROUND GRADIENT (Global): Very light blue/purple to off-white
-    val backgroundGradient = Brush.verticalGradient(
-        colors = listOf(
-            MediciTheme.colors.primaryContainer, // Very light blue/purple/teal
-            MediciTheme.colors.surface // Off-white
-        )
-    )
 
     Scaffold(
         modifier = modifier
@@ -388,7 +389,10 @@ fun HomeScreen(
                                         .padding(vertical = MediciTheme.spacing.small)
                                         .testTag("empty_state_a_card"),
                                     shape = RoundedCornerShape(20.dp),
-                                    backgroundColor = MediciTheme.colors.card,
+                                    backgroundColor = MediciTheme.colors.card.copy(alpha = 0.92f),
+                                    borderColor = MediciTheme.colors.actionButtonFill.copy(
+                                        alpha = if (MediciTheme.colors.isDark) 0.28f else 0.26f
+                                    ),
                                     elevation = 4.dp
                                 ) {
                                     Column(
@@ -396,10 +400,21 @@ fun HomeScreen(
                                             .fillMaxWidth()
                                             .background(
                                                 Brush.verticalGradient(
-                                                    colors = listOf(
-                                                        MediciTheme.colors.primaryContainer.copy(alpha = 0.4f),
-                                                        MediciTheme.colors.card
-                                                    )
+                                                    colors = if (MediciTheme.colors.isDark) {
+                                                        listOf(
+                                                            MediciTheme.colors.primaryContainer.copy(alpha = 0.44f),
+                                                            MediciTheme.colors.card.copy(alpha = 0.96f)
+                                                        )
+                                                    } else {
+                                                        listOf(
+                                                            MediciTheme.colors.primaryContainer.copy(alpha = 0.85f),
+                                                            lerp(
+                                                                MediciTheme.colors.primaryContainer,
+                                                                MediciTheme.colors.card,
+                                                                0.40f
+                                                            )
+                                                        )
+                                                    }
                                                 )
                                             )
                                             .padding(MediciTheme.spacing.large),
@@ -410,7 +425,12 @@ fun HomeScreen(
                                             modifier = Modifier
                                                 .size(72.dp)
                                                 .background(
-                                                    color = MediciTheme.colors.primaryContainer.copy(alpha = 0.6f),
+                                                    color = MediciTheme.colors.primaryContainer.copy(alpha = 0.72f),
+                                                    shape = CircleShape
+                                                )
+                                                .border(
+                                                    width = 1.dp,
+                                                    color = MediciTheme.colors.primary.copy(alpha = 0.24f),
                                                     shape = CircleShape
                                                 ),
                                             contentAlignment = Alignment.Center
@@ -418,7 +438,7 @@ fun HomeScreen(
                                             Icon(
                                                 imageVector = Icons.Outlined.Medication,
                                                 contentDescription = null,
-                                                tint = MediciTheme.colors.primary,
+                                                tint = MediciTheme.colors.accessiblePrimaryAccent(),
                                                 modifier = Modifier.size(40.dp)
                                             )
                                         }
@@ -452,8 +472,8 @@ fun HomeScreen(
                                             shape = RoundedCornerShape(20.dp),
                                             scaleDown = 0.96f,
                                             colors = ButtonDefaults.buttonColors(
-                                                containerColor = MediciTheme.colors.primary,
-                                                contentColor = MediciTheme.colors.onPrimary
+                                                containerColor = MediciTheme.colors.actionButtonFill,
+                                                contentColor = MediciTheme.colors.onActionButtonFill
                                             ),
                                             modifier = Modifier
                                                 .fillMaxWidth()
@@ -479,7 +499,10 @@ fun HomeScreen(
                                         .padding(vertical = MediciTheme.spacing.small)
                                         .testTag("empty_state_b_card"),
                                     shape = RoundedCornerShape(20.dp),
-                                    backgroundColor = MediciTheme.colors.card,
+                                    backgroundColor = MediciTheme.colors.card.copy(alpha = 0.92f),
+                                    borderColor = MediciTheme.colors.actionButtonFill.copy(
+                                        alpha = if (MediciTheme.colors.isDark) 0.28f else 0.26f
+                                    ),
                                     elevation = 4.dp
                                 ) {
                                     Column(
@@ -487,10 +510,21 @@ fun HomeScreen(
                                             .fillMaxWidth()
                                             .background(
                                                 Brush.verticalGradient(
-                                                    colors = listOf(
-                                                        MediciTheme.colors.primaryContainer.copy(alpha = 0.4f),
-                                                        MediciTheme.colors.card
-                                                    )
+                                                    colors = if (MediciTheme.colors.isDark) {
+                                                        listOf(
+                                                            MediciTheme.colors.primaryContainer.copy(alpha = 0.44f),
+                                                            MediciTheme.colors.card.copy(alpha = 0.96f)
+                                                        )
+                                                    } else {
+                                                        listOf(
+                                                            MediciTheme.colors.primaryContainer.copy(alpha = 0.85f),
+                                                            lerp(
+                                                                MediciTheme.colors.primaryContainer,
+                                                                MediciTheme.colors.card,
+                                                                0.40f
+                                                            )
+                                                        )
+                                                    }
                                                 )
                                             )
                                             .padding(MediciTheme.spacing.large),
@@ -501,7 +535,12 @@ fun HomeScreen(
                                             modifier = Modifier
                                                 .size(72.dp)
                                                 .background(
-                                                    color = MediciTheme.colors.primaryContainer.copy(alpha = 0.6f),
+                                                    color = MediciTheme.colors.primaryContainer.copy(alpha = 0.72f),
+                                                    shape = CircleShape
+                                                )
+                                                .border(
+                                                    width = 1.dp,
+                                                    color = MediciTheme.colors.primary.copy(alpha = 0.24f),
                                                     shape = CircleShape
                                                 ),
                                             contentAlignment = Alignment.Center
@@ -509,7 +548,7 @@ fun HomeScreen(
                                             Icon(
                                                 imageVector = Icons.Default.Schedule,
                                                 contentDescription = null,
-                                                tint = MediciTheme.colors.primary,
+                                                tint = MediciTheme.colors.accessiblePrimaryAccent(),
                                                 modifier = Modifier.size(40.dp)
                                             )
                                         }
@@ -540,8 +579,8 @@ fun HomeScreen(
                                             onClick = onNavigateToPrescription,
                                             shape = RoundedCornerShape(50),
                                             colors = ButtonDefaults.buttonColors(
-                                                containerColor = MediciTheme.colors.primaryContainer,
-                                                contentColor = MediciTheme.colors.primary
+                                                containerColor = MediciTheme.colors.actionButtonFill,
+                                                contentColor = MediciTheme.colors.onActionButtonFill
                                             ),
                                             modifier = Modifier
                                                 .fillMaxWidth()
@@ -552,7 +591,6 @@ fun HomeScreen(
                                                 text = stringResource(R.string.empty_state_b_cta),
                                                 style = MaterialTheme.typography.labelLarge,
                                                 fontWeight = FontWeight.Bold,
-                                                color = MediciTheme.colors.primary,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -565,13 +603,24 @@ fun HomeScreen(
                             }
                             else -> {
                                 // 2. Next Reminder Card (Shows Next Dose or Mint Success when all completed)
-                                val isNextReminderActive = uiState.nextReminderSchedule?.let { nextSched ->
-                                    isSlotEnabled(
-                                        now = currentTime.toLocalTime(),
-                                        slot = nextSched.slot,
-                                        customStartTime = SlotActivationHelper.parseScheduledTime(nextSched.time)
-                                    )
-                                } ?: true
+                                val nextTimeState = uiState.nextReminderSchedule?.let { nextSched ->
+                                    val matchedInfo = uiState.todayScheduleInfoList.find { it.schedule.id == nextSched.id }
+                                    if (matchedInfo != null) {
+                                        when {
+                                            matchedInfo.isSlotActive -> SlotTimeState.ACTIVE
+                                            matchedInfo.isSlotPast -> SlotTimeState.PAST
+                                            else -> SlotTimeState.NOT_YET
+                                        }
+                                    } else {
+                                        slotTimeState(
+                                            now = currentTime.toLocalTime(),
+                                            slot = nextSched.slot,
+                                            customStartTime = SlotActivationHelper.parseScheduledTime(nextSched.time)
+                                        )
+                                    }
+                                }
+                                val isNextReminderActive = nextTimeState?.let { it == SlotTimeState.ACTIVE } ?: true
+                                val isNextReminderPast = nextTimeState == SlotTimeState.PAST
                                 NextReminderCard(
                                     reminder = uiState.nextReminder,
                                     medicine = uiState.nextReminderMedicine,
@@ -583,7 +632,8 @@ fun HomeScreen(
                                     },
                                     onNavigateToTrack = onNavigateToTrack,
                                     is24Hour = uiState.is24Hour,
-                                    isSlotActive = isNextReminderActive
+                                    isSlotActive = isNextReminderActive,
+                                    isSlotPast = isNextReminderPast
                                 )
 
                                 // 3. Progress Ring Section (FrostedCard + Canvas 12.dp stroke)
@@ -666,13 +716,8 @@ fun HomeScreen(
                                                             it.medicine.id == medicine.id && it.schedule.slot.name == slotName
                                                         }
                                                         val isTaken = scheduleInfo?.reminder?.status == ReminderStatus.TAKEN
-                                                        val isCardSlotActive = scheduleInfo?.schedule?.let { sched ->
-                                                            isSlotEnabled(
-                                                                now = currentTime.toLocalTime(),
-                                                                slot = sched.slot,
-                                                                customStartTime = SlotActivationHelper.parseScheduledTime(sched.time)
-                                                            )
-                                                        } ?: true
+                                                        val isCardSlotActive = scheduleInfo?.isSlotActive ?: true
+                                                        val isCardSlotPast = scheduleInfo?.isSlotPast ?: false
 
                                                         MedicineCard(
                                                             medicine = medicine,
@@ -681,6 +726,7 @@ fun HomeScreen(
                                                             slotName = slotName,
                                                             staggerIndex = slotIndex,
                                                             isSlotActive = isCardSlotActive,
+                                                            isSlotPast = isCardSlotPast,
                                                             allSchedules = scheduleInfo?.allSchedules ?: listOfNotNull(scheduleInfo?.schedule),
                                                             remainingNeededQuantity = scheduleInfo?.remainingNeededQuantity,
                                                             onMarkAsTaken = {
@@ -744,8 +790,7 @@ fun HomeScreen(
             if (currentSelectedMed != null) {
                 val detailPages = remember(
                     uiState.todayMedicinesGrouped,
-                    uiState.todayScheduleInfoList,
-                    currentTime
+                    uiState.todayScheduleInfoList
                 ) {
                     uiState.todayMedicinesGrouped.flatMap { (slotName, medicines) ->
                         val parsedSlot = try {
@@ -766,11 +811,12 @@ fun HomeScreen(
                             val isPageSlotActive = if (isPageTaken || isPageMissed || slotSchedInfo == null) {
                                 true
                             } else {
-                                isSlotEnabled(
-                                    now = currentTime.toLocalTime(),
-                                    slot = slotSchedInfo.schedule.slot,
-                                    customStartTime = SlotActivationHelper.parseScheduledTime(slotSchedInfo.schedule.time)
-                                )
+                                slotSchedInfo.isSlotActive
+                            }
+                            val isPageSlotPast = if (isPageTaken || isPageMissed || slotSchedInfo == null) {
+                                false
+                            } else {
+                                slotSchedInfo.isSlotPast
                             }
                             com.mediciplanner.app.ui.screens.home.components.MedicineDetailPage(
                                 medicine = med,
@@ -778,7 +824,8 @@ fun HomeScreen(
                                 slot = slotSchedInfo?.schedule?.slot ?: parsedSlot,
                                 reminderId = slotSchedInfo?.reminder?.id,
                                 isTaken = isPageTaken,
-                                isSlotActive = isPageSlotActive
+                                isSlotActive = isPageSlotActive,
+                                isSlotPast = isPageSlotPast
                             )
                         }
                     }
@@ -794,11 +841,12 @@ fun HomeScreen(
                     val isSlotActive = if (isTaken || isMissed || targetScheduleInfo == null) {
                         true
                     } else {
-                        isSlotEnabled(
-                            now = currentTime.toLocalTime(),
-                            slot = targetScheduleInfo.schedule.slot,
-                            customStartTime = SlotActivationHelper.parseScheduledTime(targetScheduleInfo.schedule.time)
-                        )
+                        targetScheduleInfo.isSlotActive
+                    }
+                    val isSlotPast = if (isTaken || isMissed || targetScheduleInfo == null) {
+                        false
+                    } else {
+                        targetScheduleInfo.isSlotPast
                     }
                     listOf(
                         com.mediciplanner.app.ui.screens.home.components.MedicineDetailPage(
@@ -807,7 +855,8 @@ fun HomeScreen(
                             slot = selectedScheduleForDetail?.slot ?: targetScheduleInfo?.schedule?.slot,
                             reminderId = targetScheduleInfo?.reminder?.id,
                             isTaken = isTaken,
-                            isSlotActive = isSlotActive
+                            isSlotActive = isSlotActive,
+                            isSlotPast = isSlotPast
                         )
                     )
                 } else {

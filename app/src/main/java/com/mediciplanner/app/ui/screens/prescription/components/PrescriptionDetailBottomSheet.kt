@@ -77,6 +77,8 @@ import com.mediciplanner.app.MediciApplication
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
 import com.mediciplanner.app.ui.components.ApplyModalWindowBlurBehind
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccent
+import com.mediciplanner.app.core.theme.accessibleSemanticAccent
 import com.mediciplanner.app.ui.components.modalBackdropScrimColor
 import com.mediciplanner.app.core.util.TimeFormatHelper
 import com.mediciplanner.app.core.util.parsePrescriptionDateToLocalDate as sharedParsePrescriptionDateToLocalDate
@@ -361,7 +363,7 @@ fun PrescriptionDetailBottomSheet(
                             text = "V${prescription.versionNumber}",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
-                            color = MediciTheme.colors.primary,
+                            color = MediciTheme.colors.accessiblePrimaryAccent(),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -404,7 +406,7 @@ fun PrescriptionDetailBottomSheet(
                                     Icon(
                                         imageVector = Icons.Default.Edit,
                                         contentDescription = null,
-                                        tint = MediciTheme.colors.primary,
+                                        tint = MediciTheme.colors.accessiblePrimaryAccent(),
                                         modifier = Modifier.size(18.dp)
                                     )
                                 },
@@ -421,7 +423,7 @@ fun PrescriptionDetailBottomSheet(
                                         text = stringResource(R.string.prescription_menu_delete),
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.Medium,
-                                        color = MediciTheme.colors.warning,
+                                        color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -430,7 +432,7 @@ fun PrescriptionDetailBottomSheet(
                                     Icon(
                                         imageVector = Icons.Default.Delete,
                                         contentDescription = null,
-                                        tint = MediciTheme.colors.warning,
+                                        tint = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                                         modifier = Modifier.size(18.dp)
                                     )
                                 },
@@ -467,7 +469,7 @@ fun PrescriptionDetailBottomSheet(
                         text = stringResource(R.string.prescription_version_current, prescription.versionNumber),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
-                        color = MediciTheme.colors.primary,
+                        color = MediciTheme.colors.accessiblePrimaryAccent(),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.testTag("prescription_version_text")
@@ -494,12 +496,12 @@ fun PrescriptionDetailBottomSheet(
                     },
                     colors = AssistChipDefaults.assistChipColors(
                         containerColor = MediciTheme.colors.surface,
-                        labelColor = MediciTheme.colors.primary,
-                        leadingIconContentColor = MediciTheme.colors.primary
+                        labelColor = MediciTheme.colors.accessiblePrimaryAccent(),
+                        leadingIconContentColor = MediciTheme.colors.accessiblePrimaryAccent()
                     ),
                     border = AssistChipDefaults.assistChipBorder(
                         enabled = true,
-                        borderColor = MediciTheme.colors.primary.copy(alpha = 0.35f)
+                        borderColor = MediciTheme.colors.accessiblePrimaryAccent().copy(alpha = 0.35f)
                     ),
                     shape = RoundedCornerShape(20.dp),
                     modifier = Modifier.testTag("version_history_button")
@@ -527,14 +529,14 @@ fun PrescriptionDetailBottomSheet(
                         Icon(
                             imageVector = Icons.Default.Info,
                             contentDescription = null,
-                            tint = MediciTheme.colors.warning,
+                            tint = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
                             text = stringResource(R.string.prescription_version_readonly_notice),
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Medium,
-                            color = MediciTheme.colors.warning,
+                            color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.testTag("prescription_readonly_warning_text")
@@ -576,7 +578,7 @@ fun PrescriptionDetailBottomSheet(
                             Icon(
                                 imageVector = Icons.Default.DateRange,
                                 contentDescription = null,
-                                tint = MediciTheme.colors.primary,
+                                tint = MediciTheme.colors.accessiblePrimaryAccent(),
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -627,7 +629,7 @@ fun PrescriptionDetailBottomSheet(
                             Icon(
                                 imageVector = Icons.Default.Person,
                                 contentDescription = null,
-                                tint = MediciTheme.colors.primary,
+                                tint = MediciTheme.colors.accessiblePrimaryAccent(),
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -785,7 +787,7 @@ fun PrescriptionDetailBottomSheet(
                         text = stringResource(R.string.prescription_medicines_count, countStr),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = MediciTheme.colors.primary,
+                        color = MediciTheme.colors.accessiblePrimaryAccent(),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -940,8 +942,8 @@ fun PrescriptionDetailBottomSheet(
                             onAddNewMedicineClick(syncItem)
                         },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MediciTheme.colors.primary,
-                            contentColor = MediciTheme.colors.onPrimary
+                            containerColor = MediciTheme.colors.actionButtonFill,
+                            contentColor = MediciTheme.colors.onActionButtonFill
                         ),
                         shape = RoundedCornerShape(20.dp),
                         modifier = Modifier
@@ -953,7 +955,7 @@ fun PrescriptionDetailBottomSheet(
                             text = stringResource(R.string.prescription_add_medicine_cta),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
-                            color = MediciTheme.colors.onPrimary,
+                            color = MediciTheme.colors.onActionButtonFill,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -976,7 +978,7 @@ fun PrescriptionDetailBottomSheet(
                     Icon(
                         imageVector = Icons.Default.History,
                         contentDescription = null,
-                        tint = MediciTheme.colors.primary
+                        tint = MediciTheme.colors.accessiblePrimaryAccent()
                     )
                     Text(
                         text = stringResource(R.string.prescription_version_history_title),
@@ -1026,7 +1028,7 @@ fun PrescriptionDetailBottomSheet(
                                     }
                                 ),
                                 border = if (isSelected) {
-                                    BorderStroke(1.5.dp, MediciTheme.colors.primary)
+                                    BorderStroke(1.5.dp, MediciTheme.colors.accessiblePrimaryAccent())
                                 } else null
                             ) {
                                 Row(
@@ -1053,7 +1055,7 @@ fun PrescriptionDetailBottomSheet(
                                                 Box(
                                                     modifier = Modifier
                                                         .background(
-                                                            color = MediciTheme.colors.primary,
+                                                            color = MediciTheme.colors.actionButtonFill,
                                                             shape = CircleShape
                                                         )
                                                         .padding(horizontal = 6.dp, vertical = 2.dp)
@@ -1061,7 +1063,7 @@ fun PrescriptionDetailBottomSheet(
                                                     Text(
                                                         text = stringResource(R.string.prescription_version_latest),
                                                         style = MaterialTheme.typography.labelSmall,
-                                                        color = MediciTheme.colors.onPrimary,
+                                                        color = MediciTheme.colors.onActionButtonFill,
                                                         fontSize = 10.sp,
                                                         fontWeight = FontWeight.Bold,
                                                         maxLines = 1,
@@ -1115,7 +1117,7 @@ fun PrescriptionDetailBottomSheet(
                 ) {
                     Text(
                         text = stringResource(R.string.prescription_cancel),
-                        color = MediciTheme.colors.primary,
+                        color = MediciTheme.colors.accessiblePrimaryAccent(),
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -1162,7 +1164,7 @@ fun PrescriptionDetailBottomSheet(
                 ) {
                     Text(
                         text = stringResource(R.string.prescription_delete),
-                        color = MediciTheme.colors.warning,
+                        color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis

@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccent
 
 /**
  * Shown before recording a dose whose slot window has already passed. The app cannot know whether
@@ -40,7 +41,7 @@ fun LateDoseConfirmDialog(
         },
         confirmButton = {
             TextButton(onClick = onConfirm, modifier = Modifier.testTag("late_dose_confirm_action")) {
-                Text(stringResource(R.string.late_dose_confirm_action), color = MediciTheme.colors.primary)
+                Text(stringResource(R.string.late_dose_confirm_action), color = MediciTheme.colors.accessiblePrimaryAccent())
             }
         },
         dismissButton = {

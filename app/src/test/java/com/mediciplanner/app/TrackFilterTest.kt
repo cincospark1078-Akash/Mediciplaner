@@ -759,7 +759,7 @@ class TrackFilterTest {
         // TrackScreen 3-dropdown floating-label quick-filter row reflects pre-seeded ViewModel state concisely ("একাধিক (২)")
         composeTestRule.onNodeWithTag("track_active_filter_trail").assertDoesNotExist()
         composeTestRule.onNodeWithTag("track_quick_filter_row").performScrollTo().assertIsDisplayed()
-        composeTestRule.onNodeWithTag("track_quick_filter_slot_label", useUnmergedTree = true).assertTextEquals("সময়সূচী")
+        composeTestRule.onNodeWithTag("track_quick_filter_slot_label", useUnmergedTree = true).assertTextEquals("সময়সূচি")
         composeTestRule.onNodeWithTag("track_quick_filter_slot_value", useUnmergedTree = true).assertTextEquals("সকাল")
         composeTestRule.onNodeWithTag("track_quick_filter_type_label", useUnmergedTree = true).assertTextEquals("ধরন")
         composeTestRule.onNodeWithTag("track_quick_filter_type_value", useUnmergedTree = true).assertTextEquals("একাধিক (২)")

@@ -6,9 +6,11 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.mediciplanner.app.core.theme.AppThemeMode
 import com.mediciplanner.app.core.util.SlotActivationHelper
+import com.mediciplanner.app.core.util.SlotTimeState
 import com.mediciplanner.app.core.util.UnitHelper
 import com.mediciplanner.app.core.util.isSlotEnabled
 import com.mediciplanner.app.core.util.parsePrescriptionDateToLocalDate
+import com.mediciplanner.app.core.util.slotTimeState
 import com.mediciplanner.app.data.local.entity.DoseScheduleEntity
 import com.mediciplanner.app.data.local.entity.DoseSlot
 import com.mediciplanner.app.data.local.entity.MedicineEntity
@@ -60,6 +62,11 @@ data class MedicineScheduleInfo(
         slot = schedule.slot,
         customStartTime = SlotActivationHelper.parseScheduledTime(schedule.time)
     ),
+    val isSlotPast: Boolean = slotTimeState(
+        now = LocalTime.now(),
+        slot = schedule.slot,
+        customStartTime = SlotActivationHelper.parseScheduledTime(schedule.time)
+    ) == SlotTimeState.PAST,
     val patientId: Long? = null,
     val allSchedules: List<DoseScheduleEntity> = listOf(schedule),
     val remainingNeededQuantity: Double? = null
@@ -221,11 +228,15 @@ class HomeViewModel(
     private val activePatientRepository: ActivePatientRepository? = null
 ) : ViewModel() {
 
-    private val today: LocalDate get() = LocalDate.now()
-    private val todayPrefix: String get() = today.format(DateTimeFormatter.ISO_LOCAL_DATE)
-
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean> = _isRefreshing
+
+    private val _nowDateTime = MutableStateFlow(LocalDateTime.now())
+    val nowDateTime: StateFlow<LocalDateTime> = _nowDateTime.asStateFlow()
+
+    fun refreshTime(now: LocalDateTime = LocalDateTime.now()) {
+        _nowDateTime.value = now
+    }
 
     private val _toastMessage = MutableStateFlow<HomeToastMessage?>(null)
     val toastMessage: StateFlow<HomeToastMessage?> = _toastMessage.asStateFlow()
@@ -271,8 +282,12 @@ class HomeViewModel(
                 timeFormat = timeFormat,
                 customGreeting = customGreeting
             )
-        }
-    ) { prescriptionsWithMeds, allReminders, prefs ->
+        },
+        _nowDateTime
+    ) { prescriptionsWithMeds, allReminders, prefs, nowDateTime ->
+        val today = nowDateTime.toLocalDate()
+        val todayPrefix = today.format(DateTimeFormatter.ISO_LOCAL_DATE)
+        val nowTime = nowDateTime.toLocalTime()
         val themeMode = prefs.themeMode
         val userName = prefs.userName
         val userProfilePicPath = prefs.userProfilePicPath
@@ -346,7 +361,6 @@ class HomeViewModel(
         val scheduleInfoList = mutableListOf<MedicineScheduleInfo>()
         val groupedMap = mutableMapOf<String, MutableList<MedicineEntity>>()
 
-        val nowDateTime = LocalDateTime.now()
         for ((med, schedule, presPatientId) in activeSchedulesWithMeds) {
             val slotKey = schedule.slot.name
             val list = groupedMap.getOrPut(slotKey) { mutableListOf() }
@@ -384,16 +398,18 @@ class HomeViewModel(
                 )?.first
             }
 
+            val timeState = slotTimeState(
+                now = nowTime,
+                slot = schedule.slot,
+                customStartTime = SlotActivationHelper.parseScheduledTime(schedule.time)
+            )
             scheduleInfoList.add(
                 MedicineScheduleInfo(
                     medicine = med,
                     schedule = schedule,
                     reminder = reminder,
-                    isSlotActive = isSlotEnabled(
-                        now = nowDateTime.toLocalTime(),
-                        slot = schedule.slot,
-                        customStartTime = SlotActivationHelper.parseScheduledTime(schedule.time)
-                    ),
+                    isSlotActive = timeState == SlotTimeState.ACTIVE,
+                    isSlotPast = timeState == SlotTimeState.PAST,
                     patientId = presPatientId,
                     allSchedules = medAllSchedules,
                     remainingNeededQuantity = remainingQty
@@ -490,6 +506,7 @@ class HomeViewModel(
         val computedFinalGreeting = buildGreetingString(
             greetingPreference = greetingPref,
             userName = userName,
+            hour = nowDateTime.hour,
             customGreeting = customGreeting
         )
 
@@ -521,11 +538,17 @@ class HomeViewModel(
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
-            initialValue = HomeUiState(
-                isLoading = false,
-                finalGreeting = buildGreetingString("universal", ""),
-                todayDateFormatted = formatBengaliDate(LocalDate.now())
-            )
+            initialValue = _nowDateTime.value.let { initNow ->
+                HomeUiState(
+                    isLoading = false,
+                    finalGreeting = buildGreetingString(
+                        greetingPreference = "universal",
+                        userName = "",
+                        hour = initNow.hour
+                    ),
+                    todayDateFormatted = formatBengaliDate(initNow.toLocalDate())
+                )
+            }
         )
 
     fun markAsTaken(reminderId: String) {
@@ -538,17 +561,16 @@ class HomeViewModel(
 
             val isMissedInDb = existing?.status == ReminderStatus.MISSED ||
                 targetInfo?.reminder?.status == ReminderStatus.MISSED
-            val isPastBy30Minutes = if (targetInfo != null) {
-                try {
-                    val schedDateTime = LocalDateTime.parse("${todayPrefix}T${targetInfo.schedule.time}:00")
-                    nowDateTime.isAfter(schedDateTime.plusMinutes(30))
-                } catch (_: Exception) {
-                    false
-                }
+            val isPastSlotWindow = if (targetInfo != null) {
+                slotTimeState(
+                    now = nowDateTime.toLocalTime(),
+                    slot = targetInfo.schedule.slot,
+                    customStartTime = SlotActivationHelper.parseScheduledTime(targetInfo.schedule.time)
+                ) == SlotTimeState.PAST
             } else {
                 false
             }
-            val wasMissed = isMissedInDb || isPastBy30Minutes
+            val wasMissed = isMissedInDb || isPastSlotWindow
 
             val slot = targetInfo?.schedule?.slot
             val remainingInSlot = if (slot != null) {
@@ -568,7 +590,8 @@ class HomeViewModel(
             if (existing != null) {
                 reminderRepository.markAsTaken(reminderId, nowIso)
             } else if (targetInfo != null) {
-                val scheduledAt = "${todayPrefix}T${targetInfo.schedule.time}:00"
+                val actionDatePrefix = nowDateTime.toLocalDate().format(DateTimeFormatter.ISO_LOCAL_DATE)
+                val scheduledAt = "${actionDatePrefix}T${targetInfo.schedule.time}:00"
                 reminderRepository.insertReminder(
                     ReminderEntity(
                         id = reminderId,
@@ -671,7 +694,8 @@ class HomeViewModel(
                     reminderRepository.markAsMissed(reminderId)
                 }
             } else if (targetInfo != null) {
-                val scheduledAt = "${todayPrefix}T${targetInfo.schedule.time}:00"
+                val actionDatePrefix = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
+                val scheduledAt = "${actionDatePrefix}T${targetInfo.schedule.time}:00"
                 reminderRepository.insertReminder(
                     ReminderEntity(
                         id = reminderId,

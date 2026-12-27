@@ -82,6 +82,8 @@ import com.mediciplanner.app.R
 import com.mediciplanner.app.core.data.preferences.ThemePreferences
 import com.mediciplanner.app.core.theme.AppThemeMode
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccent
+import com.mediciplanner.app.core.theme.accessibleSemanticAccent
 import com.mediciplanner.app.notification.NotificationHelper
 import com.mediciplanner.app.ui.components.ApplyModalWindowBlurBehind
 import com.mediciplanner.app.ui.components.mediciBackdrop
@@ -248,7 +250,7 @@ fun SettingsScreen(
                                 Icon(
                                     imageVector = Icons.Default.Palette,
                                     contentDescription = null,
-                                    tint = MediciTheme.colors.primary,
+                                    tint = MediciTheme.colors.accessiblePrimaryAccent(),
                                     modifier = Modifier.size(22.dp)
                                 )
                             }
@@ -283,7 +285,11 @@ fun SettingsScreen(
                             shape = RoundedCornerShape(20.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MediciTheme.colors.primaryContainer,
-                                contentColor = MediciTheme.colors.primary
+                                contentColor = if (MediciTheme.colors.isDark) {
+                                    MediciTheme.colors.accessiblePrimaryAccent()
+                                } else {
+                                    MediciTheme.colors.actionButtonFill
+                                }
                             ),
                             shadowElevation = 0.dp,
                             modifier = Modifier
@@ -334,7 +340,7 @@ fun SettingsScreen(
                             Icon(
                                 imageVector = Icons.Default.DarkMode,
                                 contentDescription = null,
-                                tint = MediciTheme.colors.primary,
+                                tint = MediciTheme.colors.accessiblePrimaryAccent(),
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -372,9 +378,9 @@ fun SettingsScreen(
                             ).show()
                         },
                         colors = SwitchDefaults.colors(
-                            checkedThumbColor = if (isDark) MediciTheme.colors.surface else MediciTheme.colors.onPrimary,
-                            checkedTrackColor = MediciTheme.colors.primary,
-                            checkedBorderColor = MediciTheme.colors.primary,
+                            checkedThumbColor = if (isDark) MediciTheme.colors.surface else MediciTheme.colors.onActionButtonFill,
+                            checkedTrackColor = MediciTheme.colors.actionButtonFill,
+                            checkedBorderColor = MediciTheme.colors.actionButtonFill,
                             uncheckedThumbColor = if (isDark) MediciTheme.colors.textPrimary.copy(alpha = 0.85f) else MediciTheme.colors.textSecondary,
                             uncheckedTrackColor = if (isDark) MediciTheme.colors.surface else MediciTheme.colors.primaryContainer.copy(alpha = 0.5f),
                             uncheckedBorderColor = if (isDark) MediciTheme.colors.textSecondary.copy(alpha = 0.65f) else MediciTheme.colors.outline
@@ -419,7 +425,7 @@ fun SettingsScreen(
                                 Icon(
                                     imageVector = Icons.Default.Language,
                                     contentDescription = null,
-                                    tint = MediciTheme.colors.primary,
+                                    tint = MediciTheme.colors.accessiblePrimaryAccent(),
                                     modifier = Modifier.size(22.dp)
                                 )
                             }
@@ -489,7 +495,7 @@ fun SettingsScreen(
                                         modifier = Modifier
                                             .border(
                                                 1.dp,
-                                                if (isSelected) MediciTheme.colors.primary else MediciTheme.colors.textSecondary.copy(alpha = 0.5f),
+                                                if (isSelected) MediciTheme.colors.accessiblePrimaryAccent() else MediciTheme.colors.textSecondary.copy(alpha = 0.5f),
                                                 RoundedCornerShape(20.dp)
                                             )
                                             .background(
@@ -506,7 +512,7 @@ fun SettingsScreen(
                                             text = stringResource(labelRes),
                                             style = MaterialTheme.typography.bodyMedium,
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                            color = if (isSelected) MediciTheme.colors.primary else MediciTheme.colors.textSecondary,
+                                            color = if (isSelected) MediciTheme.colors.accessiblePrimaryAccent() else MediciTheme.colors.textSecondary,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -546,7 +552,7 @@ fun SettingsScreen(
                             Icon(
                                 imageVector = Icons.Default.AccessTime,
                                 contentDescription = null,
-                                tint = MediciTheme.colors.primary,
+                                tint = MediciTheme.colors.accessiblePrimaryAccent(),
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -578,7 +584,7 @@ fun SettingsScreen(
                         val selectedChipContentColor = if (MediciTheme.colors.isDark) {
                             MediciTheme.colors.surface
                         } else {
-                            MediciTheme.colors.onPrimary
+                            MediciTheme.colors.onActionButtonFill
                         }
                         FilterChip(
                             selected = !is24Hour,
@@ -601,7 +607,7 @@ fun SettingsScreen(
                                 )
                             },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MediciTheme.colors.primary,
+                                selectedContainerColor = MediciTheme.colors.actionButtonFill,
                                 selectedLabelColor = selectedChipContentColor,
                                 containerColor = MediciTheme.colors.surface,
                                 labelColor = MediciTheme.colors.textPrimary
@@ -610,7 +616,7 @@ fun SettingsScreen(
                                 enabled = true,
                                 selected = !is24Hour,
                                 borderColor = MediciTheme.colors.outline,
-                                selectedBorderColor = MediciTheme.colors.primary
+                                selectedBorderColor = MediciTheme.colors.accessiblePrimaryAccent()
                             ),
                             shape = RoundedCornerShape(20.dp),
                             modifier = Modifier
@@ -640,7 +646,7 @@ fun SettingsScreen(
                                 )
                             },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MediciTheme.colors.primary,
+                                selectedContainerColor = MediciTheme.colors.actionButtonFill,
                                 selectedLabelColor = selectedChipContentColor,
                                 containerColor = MediciTheme.colors.surface,
                                 labelColor = MediciTheme.colors.textPrimary
@@ -649,7 +655,7 @@ fun SettingsScreen(
                                 enabled = true,
                                 selected = is24Hour,
                                 borderColor = MediciTheme.colors.outline,
-                                selectedBorderColor = MediciTheme.colors.primary
+                                selectedBorderColor = MediciTheme.colors.accessiblePrimaryAccent()
                             ),
                             shape = RoundedCornerShape(20.dp),
                             modifier = Modifier
@@ -687,7 +693,7 @@ fun SettingsScreen(
                             Icon(
                                 imageVector = Icons.Default.Storage,
                                 contentDescription = null,
-                                tint = MediciTheme.colors.primary,
+                                tint = MediciTheme.colors.accessiblePrimaryAccent(),
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -741,8 +747,8 @@ fun SettingsScreen(
                             },
                             shape = RoundedCornerShape(20.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = MediciTheme.colors.primary,
-                                contentColor = MediciTheme.colors.onPrimary
+                                containerColor = MediciTheme.colors.actionButtonFill,
+                                contentColor = MediciTheme.colors.onActionButtonFill
                             ),
                             enabled = !uiState.isBackingUp && !uiState.isRestoring,
                             modifier = Modifier
@@ -753,7 +759,7 @@ fun SettingsScreen(
                             if (uiState.isBackingUp) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(20.dp),
-                                    color = MediciTheme.colors.onPrimary,
+                                    color = MediciTheme.colors.onActionButtonFill,
                                     strokeWidth = 2.dp
                                 )
                                 Spacer(modifier = Modifier.size(8.dp))
@@ -788,7 +794,7 @@ fun SettingsScreen(
                             if (uiState.isRestoring) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(20.dp),
-                                    color = MediciTheme.colors.primary,
+                                    color = MediciTheme.colors.accessiblePrimaryAccent(),
                                     strokeWidth = 2.dp
                                 )
                                 Spacer(modifier = Modifier.size(8.dp))
@@ -796,7 +802,7 @@ fun SettingsScreen(
                                 Icon(
                                     imageVector = Icons.Default.CloudDownload,
                                     contentDescription = null,
-                                    tint = MediciTheme.colors.primary,
+                                    tint = MediciTheme.colors.accessiblePrimaryAccent(),
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Spacer(modifier = Modifier.size(8.dp))
@@ -804,7 +810,7 @@ fun SettingsScreen(
                             Text(
                                 text = stringResource(R.string.settings_restore_button),
                                 fontWeight = FontWeight.Bold,
-                                color = MediciTheme.colors.primary,
+                                color = MediciTheme.colors.accessiblePrimaryAccent(),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -896,16 +902,39 @@ fun SettingsScreen(
                             AppThemeMode.FEMALE -> MediciTheme.colors.femaleSwatch
                             AppThemeMode.NEUTRAL -> MediciTheme.colors.neutralSwatch
                         }
+                        val isDarkDialog = MediciTheme.colors.isDark
+                        val rowShape = RoundedCornerShape(14.dp)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .defaultMinSize(minHeight = 48.dp)
+                                .clip(rowShape)
+                                .then(
+                                    if (isSelected) {
+                                        Modifier
+                                            .background(
+                                                color = MediciTheme.colors.primaryContainer.copy(
+                                                    alpha = if (isDarkDialog) 0.55f else 0.85f
+                                                ),
+                                                shape = rowShape
+                                            )
+                                            .border(
+                                                width = 1.dp,
+                                                color = MediciTheme.colors.actionButtonFill.copy(
+                                                    alpha = if (isDarkDialog) 0.35f else 0.26f
+                                                ),
+                                                shape = rowShape
+                                            )
+                                    } else {
+                                        Modifier.background(Color.Transparent, rowShape)
+                                    }
+                                )
                                 .selectable(
                                     selected = isSelected,
                                     onClick = { selectThemeMode(mode) },
                                     role = Role.RadioButton
                                 )
-                                .padding(vertical = 4.dp)
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
                                 .testTag(tag),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -921,7 +950,7 @@ fun SettingsScreen(
                                 selected = isSelected,
                                 onClick = { selectThemeMode(mode) },
                                 colors = RadioButtonDefaults.colors(
-                                    selectedColor = MediciTheme.colors.primary,
+                                    selectedColor = MediciTheme.colors.accessiblePrimaryAccent(),
                                     unselectedColor = MediciTheme.colors.textSecondary
                                 )
                             )
@@ -929,7 +958,7 @@ fun SettingsScreen(
                             Text(
                                 text = label,
                                 style = MaterialTheme.typography.bodyLarge,
-                                color = if (isSelected) MediciTheme.colors.primary else MediciTheme.colors.textPrimary,
+                                color = if (isSelected) MediciTheme.colors.accessiblePrimaryAccent() else MediciTheme.colors.textPrimary,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -943,8 +972,8 @@ fun SettingsScreen(
                     onClick = { settingsViewModel.showThemeDialog(false) },
                     shape = RoundedCornerShape(20.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MediciTheme.colors.primary,
-                        contentColor = MediciTheme.colors.onPrimary
+                        containerColor = MediciTheme.colors.actionButtonFill,
+                        contentColor = MediciTheme.colors.onActionButtonFill
                     ),
                     modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                 ) {
@@ -970,7 +999,7 @@ fun SettingsScreen(
                     text = stringResource(R.string.settings_restore_confirm_title),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = MediciTheme.colors.warning,
+                    color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

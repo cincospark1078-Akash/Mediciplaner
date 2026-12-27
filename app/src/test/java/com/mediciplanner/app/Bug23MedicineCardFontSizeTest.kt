@@ -15,7 +15,9 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.sp
 import com.mediciplanner.app.core.theme.MediciTheme
 import com.mediciplanner.app.core.theme.NeutralTextSecondary
+import com.mediciplanner.app.core.theme.NeutralThemeTokens
 import com.mediciplanner.app.core.theme.WarningAmber
+import com.mediciplanner.app.core.theme.accessibleSemanticAccent
 import com.mediciplanner.app.data.local.entity.DoseScheduleEntity
 import com.mediciplanner.app.data.local.entity.DoseSlot
 import com.mediciplanner.app.data.local.entity.FoodRule
@@ -232,7 +234,7 @@ class Bug23MedicineCardFontSizeTest {
         assertEquals(12f, normalResults.first().layoutInput.style.fontSize.value, 0.01f)
         assertEquals(NeutralTextSecondary, normalResults.first().layoutInput.style.color)
 
-        // stockCount <= 5 -> displayed in WarningAmber
+        // stockCount <= 5 -> displayed in accessibleSemanticAccent(WarningAmber)
         val lowNode = composeTestRule.onNodeWithTag("medicine_card_stock_med-stock-low", useUnmergedTree = true)
             .performScrollTo()
             .assertIsDisplayed()
@@ -241,7 +243,7 @@ class Bug23MedicineCardFontSizeTest {
         val lowResults = mutableListOf<TextLayoutResult>()
         lowNode.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(lowResults)
         assertEquals(12f, lowResults.first().layoutInput.style.fontSize.value, 0.01f)
-        assertEquals(WarningAmber, lowResults.first().layoutInput.style.color)
+        assertEquals(NeutralThemeTokens.accessibleSemanticAccent(WarningAmber), lowResults.first().layoutInput.style.color)
     }
 }
 

@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccent
 import com.mediciplanner.app.core.util.ParsedMedicine
 
 @Composable
@@ -111,7 +112,7 @@ fun OcrPreviewCard(
                 shape = RoundedCornerShape(20.dp),
                 border = BorderStroke(1.dp, MediciTheme.colors.outline),
                 colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = MediciTheme.colors.primary
+                    contentColor = MediciTheme.colors.accessiblePrimaryAccent()
                 )
             ) {
                 Icon(
@@ -151,8 +152,8 @@ fun OcrPreviewCard(
                     .testTag("ocr_add_medicine_button"),
                 shape = RoundedCornerShape(20.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = MediciTheme.colors.primary,
-                    contentColor = MediciTheme.colors.onPrimary
+                    containerColor = MediciTheme.colors.actionButtonFill,
+                    contentColor = MediciTheme.colors.onActionButtonFill
                 )
             ) {
                 Icon(
@@ -247,7 +248,7 @@ fun OcrPreviewCard(
                                     shape = RoundedCornerShape(20.dp),
                                     border = BorderStroke(1.dp, MediciTheme.colors.primary),
                                     colors = ButtonDefaults.outlinedButtonColors(
-                                        contentColor = MediciTheme.colors.primary
+                                        contentColor = MediciTheme.colors.accessiblePrimaryAccent()
                                     )
                                 ) {
                                     Icon(

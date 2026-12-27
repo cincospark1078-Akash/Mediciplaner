@@ -3,6 +3,7 @@ package com.mediciplanner.app.core.theme
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 
 /**
  * Supported gender/preference-based visual theme modes for MediciPlanner.
@@ -39,11 +40,27 @@ data class MediciThemeTokens(
     val maleSwatch: Color = MalePreviewSwatch,
     val femaleSwatch: Color = FemalePreviewSwatch,
     val neutralSwatch: Color = NeutralPreviewSwatch,
-    val isDark: Boolean = false
+    val isDark: Boolean = false,
+    val actionFill: Color? = null
 ) {
     val card: Color
         get() = cardBackground
+
+    /**
+     * Dedicated theme-matched fill for primary filled CTAs and the active floating nav pill.
+     * Light Mode uses a crisp icy slate-blue/accent [actionFill] (falling back to deepening
+     * [primary] toward [textPrimary]) so [Color.White] labels exceed WCAG AA across all themes
+     * without mutating raw pastel primaries; Dark Mode keeps soft dimmed [primary] with dark
+     * [onPrimary] ink.
+     */
+    val actionButtonFill: Color
+        get() = if (isDark) primary else (actionFill ?: lerp(primary, textPrimary, ACTION_BUTTON_FILL_LERP))
+
+    val onActionButtonFill: Color
+        get() = if (isDark) onPrimary else Color.White
 }
+
+private const val ACTION_BUTTON_FILL_LERP = 0.48f
 
 
 // Light themes: the primaries are pastels, so text/icons on them are dark (white gave ~2:1 contrast).
@@ -53,7 +70,8 @@ val MaleThemeTokens = MediciThemeTokens(
     primaryContainer = MalePrimaryContainer,
     surface = MaleSurface,
     textPrimary = MaleTextPrimary,
-    textSecondary = MaleTextSecondary
+    textSecondary = MaleTextSecondary,
+    actionFill = Color(0xFF447294)
 )
 
 val FemaleThemeTokens = MediciThemeTokens(
@@ -62,7 +80,8 @@ val FemaleThemeTokens = MediciThemeTokens(
     primaryContainer = FemalePrimaryContainer,
     surface = FemaleSurface,
     textPrimary = FemaleTextPrimary,
-    textSecondary = FemaleTextSecondary
+    textSecondary = FemaleTextSecondary,
+    actionFill = Color(0xFF655896)
 )
 
 val NeutralThemeTokens = MediciThemeTokens(
@@ -71,7 +90,8 @@ val NeutralThemeTokens = MediciThemeTokens(
     primaryContainer = NeutralPrimaryContainer,
     surface = NeutralSurface,
     textPrimary = NeutralTextPrimary,
-    textSecondary = NeutralTextSecondary
+    textSecondary = NeutralTextSecondary,
+    actionFill = Color(0xFF467185)
 )
 
 val MaleDarkThemeTokens = MediciThemeTokens(

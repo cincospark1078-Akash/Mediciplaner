@@ -76,7 +76,7 @@ fun ActivePatientChip(
                 modifier = Modifier
                     .size(32.dp)
                     .clip(CircleShape)
-                    .background(MediciTheme.colors.primary, CircleShape)
+                    .background(MediciTheme.colors.actionButtonFill, CircleShape)
                     .clickable(onClick = onClick)
                     .semantics {
                         role = Role.Button
@@ -100,7 +100,7 @@ fun ActivePatientChip(
                         text = avatarInitial,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
-                        color = MediciTheme.colors.onPrimary,
+                        color = MediciTheme.colors.onActionButtonFill,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.testTag("user_avatar_initial")
@@ -109,7 +109,7 @@ fun ActivePatientChip(
                     Icon(
                         imageVector = Icons.Default.Person,
                         contentDescription = avatarDesc,
-                        tint = MediciTheme.colors.onPrimary,
+                        tint = MediciTheme.colors.onActionButtonFill,
                         modifier = Modifier
                             .size(18.dp)
                             .testTag("user_avatar_icon")

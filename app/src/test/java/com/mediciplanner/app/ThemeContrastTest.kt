@@ -1,6 +1,7 @@
 package com.mediciplanner.app
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import com.mediciplanner.app.core.theme.FemaleDarkThemeTokens
 import com.mediciplanner.app.core.theme.FemaleThemeTokens
@@ -76,6 +77,25 @@ class ThemeContrastTest {
         assertTrue(NeutralThemeTokens.primary == Color(0xFF9BBCC7))
         assertTrue(MaleThemeTokens.primary == Color(0xFF8BB8D6))
         assertTrue(FemaleThemeTokens.primary == Color(0xFFA99CD5))
+    }
+
+    @Test
+    fun actionButtonFill_reachesWcagAA_inEveryTheme() {
+        all.forEach { (name, t) ->
+            if (!t.isDark) {
+                assertTrue(
+                    "$name: light onActionButtonFill must be Color.White",
+                    t.onActionButtonFill == Color.White
+                )
+            }
+            val ratio = contrast(t.onActionButtonFill, t.actionButtonFill)
+            assertTrue("$name: onActionButtonFill on actionButtonFill is $ratio:1 (needs >= 4.5)", ratio >= 4.5)
+            if (t.isDark) {
+                val gradientEnd = lerp(t.primary, t.primaryContainer, 0.20f)
+                val tailContrast = contrast(t.onPrimary, gradientEnd)
+                assertTrue("$name: dark NextReminderCard gradient tail contrast is $tailContrast:1 (needs >= 4.5)", tailContrast >= 4.5)
+            }
+        }
     }
 
     @Suppress("unused")

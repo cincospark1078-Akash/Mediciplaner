@@ -213,8 +213,8 @@ fun TutorialScreen(
                     },
                     shape = RoundedCornerShape(20.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MediciTheme.colors.primary,
-                        contentColor = MediciTheme.colors.onPrimary
+                        containerColor = MediciTheme.colors.actionButtonFill,
+                        contentColor = MediciTheme.colors.onActionButtonFill
                     ),
                     modifier = Modifier
                         .fillMaxWidth()

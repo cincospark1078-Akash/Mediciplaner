@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -126,14 +127,14 @@ fun GreetingHeader(
                     modifier = Modifier
                         .size(48.dp)
                         .clip(CircleShape)
-                        .background(MediciTheme.colors.primary, CircleShape),
+                        .background(MediciTheme.colors.actionButtonFill, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     val profileFile = if (userProfilePicPath.isNotBlank()) File(userProfilePicPath) else null
                     val avatarForeground = if (MediciTheme.colors.isDark) {
                         MediciTheme.colors.surface
                     } else {
-                        MediciTheme.colors.onPrimary
+                        MediciTheme.colors.onActionButtonFill
                     }
                     if (profileFile != null && profileFile.exists()) {
                         AsyncImage(
@@ -168,16 +169,16 @@ fun GreetingHeader(
                 }
 
                 if (!activePatientInitial.isNullOrEmpty()) {
-                    val isDark = MediciTheme.colors.isDark
                     Box(
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
-                            .size(20.dp)
+                            .offset(x = (-1).dp, y = (-1).dp)
+                            .size(19.dp)
                             .clip(CircleShape)
                             .background(MediciTheme.colors.primaryContainer, CircleShape)
                             .border(
                                 width = 1.5.dp,
-                                color = if (isDark) MediciTheme.colors.surface else MediciTheme.colors.card,
+                                color = MediciTheme.colors.surface,
                                 shape = CircleShape
                             )
                             .testTag("active_patient_badge"),
@@ -189,7 +190,7 @@ fun GreetingHeader(
                                 fontSize = 10.sp,
                                 lineHeight = 12.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = if (isDark) MediciTheme.colors.textPrimary else MediciTheme.colors.primary,
+                                color = MediciTheme.colors.textPrimary,
                                 platformStyle = PlatformTextStyle(includeFontPadding = false)
                             ),
                             maxLines = 1,

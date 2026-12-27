@@ -66,6 +66,8 @@ import java.io.File
 import java.util.UUID
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccent
+import com.mediciplanner.app.core.theme.accessibleSemanticAccent
 import com.mediciplanner.app.core.util.UnitHelper
 import com.mediciplanner.app.data.local.entity.MedicineType
 import com.mediciplanner.app.ui.screens.prescription.DraftMedicine
@@ -474,7 +476,7 @@ fun Card2MedicineDetails(
                             Icon(
                                 imageVector = Icons.Default.Medication,
                                 contentDescription = stringResource(R.string.field_medicine_type),
-                                tint = if (isTypeError) MediciTheme.tokens.warning else MediciTheme.tokens.primary
+                                tint = if (isTypeError) MediciTheme.colors.accessibleSemanticAccent(MediciTheme.tokens.warning) else MediciTheme.colors.accessiblePrimaryAccent()
                             )
                         },
                         trailingIcon = {
@@ -484,24 +486,24 @@ fun Card2MedicineDetails(
                         colors = OutlinedTextFieldDefaults.colors(
                             disabledTextColor = MediciTheme.tokens.textPrimary,
                             disabledBorderColor = when {
-                                isTypeError -> MediciTheme.tokens.warning
-                                typeDropdownExpanded -> MediciTheme.tokens.primary
+                                isTypeError -> MediciTheme.colors.accessibleSemanticAccent(MediciTheme.tokens.warning)
+                                typeDropdownExpanded -> MediciTheme.colors.accessiblePrimaryAccent()
                                 else -> MediciTheme.tokens.outline
                             },
                             disabledLabelColor = if (isTypeError) {
-                                MediciTheme.tokens.warning
+                                MediciTheme.colors.accessibleSemanticAccent(MediciTheme.tokens.warning)
                             } else if (typeDropdownExpanded) {
-                                MediciTheme.tokens.primary
+                                MediciTheme.colors.accessiblePrimaryAccent()
                             } else {
                                 MediciTheme.tokens.textSecondary
                             },
                             disabledLeadingIconColor = if (isTypeError) {
-                                MediciTheme.tokens.warning
+                                MediciTheme.colors.accessibleSemanticAccent(MediciTheme.tokens.warning)
                             } else {
-                                MediciTheme.tokens.primary
+                                MediciTheme.colors.accessiblePrimaryAccent()
                             },
                             disabledTrailingIconColor = if (typeDropdownExpanded) {
-                                MediciTheme.tokens.primary
+                                MediciTheme.colors.accessiblePrimaryAccent()
                             } else {
                                 MediciTheme.tokens.textSecondary
                             },
@@ -541,7 +543,7 @@ fun Card2MedicineDetails(
                                             text = stringResource(getMedicineTypeResId(type)),
                                             style = MaterialTheme.typography.bodyLarge,
                                             color = if (isSelected) {
-                                                MediciTheme.tokens.primary
+                                                MediciTheme.colors.accessiblePrimaryAccent()
                                             } else {
                                                 MediciTheme.tokens.textPrimary
                                             },
@@ -555,7 +557,7 @@ fun Card2MedicineDetails(
                                             Icon(
                                                 imageVector = Icons.Default.Check,
                                                 contentDescription = null,
-                                                tint = MediciTheme.tokens.primary
+                                                tint = MediciTheme.colors.accessiblePrimaryAccent()
                                             )
                                         }
                                     } else {

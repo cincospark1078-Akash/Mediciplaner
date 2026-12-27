@@ -169,7 +169,7 @@ private fun FloatingNavItem(
 ) {
     val label = stringResource(destination.labelResId)
     val backgroundColor by animateColorAsState(
-        targetValue = if (isSelected) MediciTheme.colors.primary else MediciTheme.colors.surface,
+        targetValue = if (isSelected) MediciTheme.colors.actionButtonFill else MediciTheme.colors.surface,
         animationSpec = tween(durationMillis = 250),
         label = "nav_item_bg_${destination.route}"
     )
@@ -215,14 +215,14 @@ private fun FloatingNavItem(
                     Icon(
                         imageVector = destination.selectedIcon,
                         contentDescription = null,
-                        tint = MediciTheme.colors.onPrimary,
+                        tint = MediciTheme.colors.onActionButtonFill,
                         modifier = Modifier.size(22.dp)
                     )
                     Text(
                         text = label,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
-                        color = MediciTheme.colors.onPrimary,
+                        color = MediciTheme.colors.onActionButtonFill,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.testTag("${destination.testTag}_label")

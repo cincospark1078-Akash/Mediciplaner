@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccent
 import kotlinx.coroutines.CoroutineScope
 
 @Composable
@@ -62,8 +63,8 @@ fun CarouselFooter(
                     enabled = !isSaving,
                     shape = RoundedCornerShape(20.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MediciTheme.colors.primary,
-                        contentColor = MediciTheme.colors.onPrimary,
+                        containerColor = MediciTheme.colors.actionButtonFill,
+                        contentColor = MediciTheme.colors.onActionButtonFill,
                         disabledContainerColor = MediciTheme.colors.outlineVariant,
                         disabledContentColor = MediciTheme.colors.textSecondary
                     ),
@@ -91,9 +92,9 @@ fun CarouselFooter(
                         onClick = onPreviousClick,
                         shape = RoundedCornerShape(20.dp),
                         colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = MediciTheme.colors.primary
+                            contentColor = MediciTheme.colors.accessiblePrimaryAccent()
                         ),
-                        border = androidx.compose.foundation.BorderStroke(1.5.dp, MediciTheme.colors.primary),
+                        border = BorderStroke(1.5.dp, MediciTheme.colors.accessiblePrimaryAccent()),
                         modifier = Modifier
                             .weight(1f)
                             .height(50.dp)
@@ -112,8 +113,8 @@ fun CarouselFooter(
                         enabled = !isSaving,
                         shape = RoundedCornerShape(20.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MediciTheme.colors.primary,
-                            contentColor = MediciTheme.colors.onPrimary,
+                            containerColor = MediciTheme.colors.actionButtonFill,
+                            contentColor = MediciTheme.colors.onActionButtonFill,
                             disabledContainerColor = MediciTheme.colors.outlineVariant,
                             disabledContentColor = MediciTheme.colors.textSecondary
                         ),
@@ -143,9 +144,9 @@ fun CarouselFooter(
                         enabled = !isSaving,
                         shape = RoundedCornerShape(20.dp),
                         colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = MediciTheme.colors.primary
+                            contentColor = MediciTheme.colors.accessiblePrimaryAccent()
                         ),
-                        border = androidx.compose.foundation.BorderStroke(1.5.dp, MediciTheme.colors.primary),
+                        border = BorderStroke(1.5.dp, MediciTheme.colors.accessiblePrimaryAccent()),
                         modifier = Modifier
                             .weight(1f)
                             .height(50.dp)
@@ -164,8 +165,8 @@ fun CarouselFooter(
                         enabled = !isSaving,
                         shape = RoundedCornerShape(20.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MediciTheme.colors.primary,
-                            contentColor = MediciTheme.colors.onPrimary
+                            containerColor = MediciTheme.colors.actionButtonFill,
+                            contentColor = MediciTheme.colors.onActionButtonFill
                         ),
                         modifier = Modifier
                             .weight(1f)
@@ -174,7 +175,7 @@ fun CarouselFooter(
                     ) {
                         if (isSaving) {
                             CircularProgressIndicator(
-                                color = MediciTheme.colors.onPrimary,
+                                color = MediciTheme.colors.onActionButtonFill,
                                 strokeWidth = 2.dp,
                                 modifier = Modifier
                                     .size(18.dp)
@@ -204,9 +205,9 @@ fun CarouselFooter(
                         shape = RoundedCornerShape(20.dp),
                         colors = ButtonDefaults.outlinedButtonColors(
                             containerColor = MediciTheme.colors.primaryContainer.copy(alpha = 0.45f),
-                            contentColor = MediciTheme.colors.primary
+                            contentColor = MediciTheme.colors.accessiblePrimaryAccent()
                         ),
-                        border = BorderStroke(1.5.dp, MediciTheme.colors.primary),
+                        border = BorderStroke(1.5.dp, MediciTheme.colors.accessiblePrimaryAccent()),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(50.dp)

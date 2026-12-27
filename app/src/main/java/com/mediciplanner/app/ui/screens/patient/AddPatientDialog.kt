@@ -240,8 +240,8 @@ fun AddPatientDialog(
                         onClick = { onSave(name, selectedRelation) },
                         shape = RoundedCornerShape(20.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MediciTheme.colors.primary,
-                            contentColor = MediciTheme.colors.onPrimary
+                            containerColor = MediciTheme.colors.actionButtonFill,
+                            contentColor = MediciTheme.colors.onActionButtonFill
                         ),
                         modifier = Modifier
                             .weight(1f)

@@ -158,8 +158,8 @@ fun WelcomeScreen(
             // Bottom CTA: Exactly ONE button "পরবর্তী" (Next) with bouncyClickable press animation (0.95f)
             Surface(
                 shape = RoundedCornerShape(20.dp),
-                color = MediciTheme.colors.primary,
-                contentColor = MediciTheme.colors.onPrimary,
+                color = MediciTheme.colors.actionButtonFill,
+                contentColor = MediciTheme.colors.onActionButtonFill,
                 shadowElevation = 2.dp,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -176,7 +176,7 @@ fun WelcomeScreen(
                         text = stringResource(R.string.action_next),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = MediciTheme.colors.onPrimary,
+                        color = MediciTheme.colors.onActionButtonFill,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )

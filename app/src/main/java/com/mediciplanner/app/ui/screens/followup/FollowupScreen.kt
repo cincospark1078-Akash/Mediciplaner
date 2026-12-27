@@ -3,6 +3,7 @@ package com.mediciplanner.app.ui.screens.followup
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -62,7 +63,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -77,6 +77,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mediciplanner.app.MediciApplication
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccent
+import com.mediciplanner.app.core.theme.accessibleSemanticAccent
 import com.mediciplanner.app.core.util.formatTime
 import com.mediciplanner.app.ui.components.BouncingExtendedFab
 import com.mediciplanner.app.ui.components.BouncingOutlinedButton
@@ -86,6 +88,7 @@ import com.mediciplanner.app.ui.components.EmptyStateIllustrationStyle
 import com.mediciplanner.app.ui.components.FrostedCard
 import com.mediciplanner.app.ui.components.FullScreenImageDialog
 import com.mediciplanner.app.ui.components.IllustratedEmptyState
+import com.mediciplanner.app.ui.components.mediciBackdrop
 import com.mediciplanner.app.ui.components.StaggeredEntryItem
 import java.io.File
 import com.mediciplanner.app.ui.screens.home.formatBengaliDate
@@ -136,18 +139,10 @@ fun FollowupScreen(
     var viewingDocuments by remember { mutableStateOf<List<String>?>(null) }
     var viewingDocumentIndex by remember { mutableIntStateOf(0) }
 
-    val backgroundGradient = Brush.verticalGradient(
-        colors = listOf(
-            MediciTheme.colors.primaryContainer.copy(alpha = 0.45f),
-            MediciTheme.colors.surface,
-            MediciTheme.colors.surface
-        )
-    )
-
     Scaffold(
         modifier = modifier
             .fillMaxSize()
-            .background(backgroundGradient)
+            .mediciBackdrop()
             .statusBarsPadding()
             .testTag("followup_screen"),
         containerColor = MediciTheme.colors.surface.copy(alpha = 0f),
@@ -158,8 +153,8 @@ fun FollowupScreen(
                     followUpViewModel.resetDrafts()
                     showBottomSheet = true
                 },
-                containerColor = MediciTheme.colors.primary,
-                contentColor = MediciTheme.colors.onPrimary,
+                containerColor = MediciTheme.colors.actionButtonFill,
+                contentColor = MediciTheme.colors.onActionButtonFill,
                 shape = CircleShape,
                 modifier = Modifier
                     .navigationBarsPadding()
@@ -224,17 +219,17 @@ fun FollowupScreen(
                 )
             }
 
-            // 2. TabRow: "আসন্ন" (Upcoming) and "ইতিহাস" (History)
+            val isDark = MediciTheme.colors.isDark
             TabRow(
                 selectedTabIndex = if (uiState.selectedTab == FollowUpTab.UPCOMING) 0 else 1,
-                containerColor = MediciTheme.colors.surface,
-                contentColor = MediciTheme.colors.primary,
+                containerColor = MediciTheme.colors.card.copy(alpha = if (isDark) 0.72f else 0.70f),
+                contentColor = MediciTheme.colors.accessiblePrimaryAccent(),
                 indicator = { tabPositions ->
                     if (tabPositions.isNotEmpty()) {
                         val currentPos = if (uiState.selectedTab == FollowUpTab.UPCOMING) tabPositions[0] else tabPositions[1]
                         TabRowDefaults.SecondaryIndicator(
                             modifier = Modifier.tabIndicatorOffset(currentPos),
-                            color = MediciTheme.colors.primary,
+                            color = MediciTheme.colors.actionButtonFill,
                             height = 3.dp
                         )
                     }
@@ -247,6 +242,12 @@ fun FollowupScreen(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .border(
+                        width = 1.dp,
+                        color = MediciTheme.colors.primary.copy(alpha = if (isDark) 0.20f else 0.24f),
+                        shape = RoundedCornerShape(16.dp)
+                    )
                     .testTag("followup_tabs")
             ) {
                 Tab(
@@ -261,7 +262,9 @@ fun FollowupScreen(
                                 text = stringResource(R.string.followup_tab_upcoming),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = if (uiState.selectedTab == FollowUpTab.UPCOMING) FontWeight.Bold else FontWeight.Medium,
-                                color = if (uiState.selectedTab == FollowUpTab.UPCOMING) MediciTheme.colors.primary else MediciTheme.colors.textSecondary,
+                                color = if (uiState.selectedTab == FollowUpTab.UPCOMING) {
+                                    MediciTheme.colors.accessiblePrimaryAccent()
+                                } else MediciTheme.colors.textSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -269,7 +272,7 @@ fun FollowupScreen(
                                 Box(
                                     modifier = Modifier
                                         .background(
-                                            color = if (uiState.selectedTab == FollowUpTab.UPCOMING) MediciTheme.colors.primary else MediciTheme.colors.primaryContainer,
+                                            color = if (uiState.selectedTab == FollowUpTab.UPCOMING) MediciTheme.colors.actionButtonFill else MediciTheme.colors.primaryContainer,
                                             shape = CircleShape
                                         )
                                         .padding(horizontal = 7.dp, vertical = 2.dp)
@@ -278,7 +281,7 @@ fun FollowupScreen(
                                         text = toBengaliDigits(uiState.upcomingFollowUps.size.toString()),
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (uiState.selectedTab == FollowUpTab.UPCOMING) MediciTheme.colors.onPrimary else MediciTheme.colors.textPrimary,
+                                        color = if (uiState.selectedTab == FollowUpTab.UPCOMING) MediciTheme.colors.onActionButtonFill else MediciTheme.colors.textPrimary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -303,7 +306,9 @@ fun FollowupScreen(
                                 text = stringResource(R.string.followup_tab_history),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = if (uiState.selectedTab == FollowUpTab.HISTORY) FontWeight.Bold else FontWeight.Medium,
-                                color = if (uiState.selectedTab == FollowUpTab.HISTORY) MediciTheme.colors.primary else MediciTheme.colors.textSecondary,
+                                color = if (uiState.selectedTab == FollowUpTab.HISTORY) {
+                                    MediciTheme.colors.accessiblePrimaryAccent()
+                                } else MediciTheme.colors.textSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -311,7 +316,7 @@ fun FollowupScreen(
                                 Box(
                                     modifier = Modifier
                                         .background(
-                                            color = if (uiState.selectedTab == FollowUpTab.HISTORY) MediciTheme.colors.primary else MediciTheme.colors.primaryContainer,
+                                            color = if (uiState.selectedTab == FollowUpTab.HISTORY) MediciTheme.colors.actionButtonFill else MediciTheme.colors.primaryContainer,
                                             shape = CircleShape
                                         )
                                         .padding(horizontal = 7.dp, vertical = 2.dp)
@@ -320,7 +325,7 @@ fun FollowupScreen(
                                         text = toBengaliDigits(uiState.historyFollowUps.size.toString()),
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (uiState.selectedTab == FollowUpTab.HISTORY) MediciTheme.colors.onPrimary else MediciTheme.colors.textPrimary,
+                                        color = if (uiState.selectedTab == FollowUpTab.HISTORY) MediciTheme.colors.onActionButtonFill else MediciTheme.colors.textPrimary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -343,7 +348,7 @@ fun FollowupScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     CircularProgressIndicator(
-                        color = MediciTheme.colors.primary,
+                        color = MediciTheme.colors.accessiblePrimaryAccent(),
                         strokeWidth = 3.dp
                     )
                 }
@@ -571,7 +576,7 @@ private fun FollowUpDraftBannerCard(
                 Icon(
                     imageVector = Icons.Outlined.EditNote,
                     contentDescription = stringResource(R.string.followup_draft_card_title),
-                    tint = MediciTheme.colors.primary,
+                    tint = MediciTheme.colors.accessiblePrimaryAccent(),
                     modifier = Modifier.size(22.dp)
                 )
             }
@@ -600,7 +605,7 @@ private fun FollowUpDraftBannerCard(
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = stringResource(R.string.followup_draft_card_subtitle),
-                tint = MediciTheme.colors.primary,
+                tint = MediciTheme.colors.accessiblePrimaryAccent(),
                 modifier = Modifier.size(22.dp)
             )
         }
@@ -661,7 +666,7 @@ private fun UpcomingFollowUpCardItem(
                     Icon(
                         imageVector = iconVector,
                         contentDescription = null,
-                        tint = MediciTheme.colors.primary,
+                        tint = MediciTheme.colors.accessiblePrimaryAccent(),
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -806,14 +811,14 @@ private fun UpcomingFollowUpCardItem(
                             Icon(
                                 imageVector = Icons.Default.AttachFile,
                                 contentDescription = stringResource(R.string.followup_documents_label),
-                                tint = MediciTheme.colors.primary,
+                                tint = MediciTheme.colors.accessiblePrimaryAccent(),
                                 modifier = Modifier.size(14.dp)
                             )
                             Text(
                                 text = stringResource(R.string.followup_documents_count, followUp.documentPaths.size),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
-                                color = MediciTheme.colors.primary,
+                                color = MediciTheme.colors.accessiblePrimaryAccent(),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -830,14 +835,14 @@ private fun UpcomingFollowUpCardItem(
                             Icon(
                                 imageVector = Icons.Default.NotificationsActive,
                                 contentDescription = null,
-                                tint = MediciTheme.colors.primary,
+                                tint = MediciTheme.colors.accessiblePrimaryAccent(),
                                 modifier = Modifier.size(13.dp)
                             )
                             Text(
                                 text = "${stringResource(R.string.followup_reminder_on)} (${formatDisplayTime(followUp.reminderTime, is24Hour)})",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
-                                color = MediciTheme.colors.primary,
+                                color = MediciTheme.colors.accessiblePrimaryAccent(),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -862,9 +867,9 @@ private fun UpcomingFollowUpCardItem(
                 BouncingOutlinedButton(
                     onClick = onMarkCompleted,
                     colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = MediciTheme.colors.success
+                        contentColor = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.success)
                     ),
-                    border = BorderStroke(1.dp, MediciTheme.colors.success),
+                    border = BorderStroke(1.dp, MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.success)),
                     shape = RoundedCornerShape(20.dp),
                     modifier = Modifier
                         .heightIn(min = 48.dp)
@@ -873,7 +878,7 @@ private fun UpcomingFollowUpCardItem(
                     Icon(
                         imageVector = Icons.Default.Check,
                         contentDescription = null,
-                        tint = MediciTheme.colors.success,
+                        tint = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.success),
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
@@ -881,7 +886,7 @@ private fun UpcomingFollowUpCardItem(
                         text = stringResource(R.string.followup_action_mark_completed),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
-                        color = MediciTheme.colors.success,
+                        color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.success),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -937,7 +942,7 @@ private fun HistoryFollowUpCardItem(
                 Icon(
                     imageVector = Icons.Default.CheckCircle,
                     contentDescription = stringResource(R.string.followup_status_completed),
-                    tint = MediciTheme.colors.success,
+                    tint = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.success),
                     modifier = Modifier.size(26.dp)
                 )
             }
@@ -998,7 +1003,7 @@ private fun HistoryFollowUpCardItem(
                             text = stringResource(R.string.followup_status_completed),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
-                            color = MediciTheme.colors.success,
+                            color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.success),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -1064,7 +1069,7 @@ private fun HistoryFollowUpCardItem(
                     text = stringResource(R.string.followup_completed_on, completionDateText),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
-                    color = MediciTheme.colors.success,
+                    color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.success),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1085,14 +1090,14 @@ private fun HistoryFollowUpCardItem(
                         Icon(
                             imageVector = Icons.Default.AttachFile,
                             contentDescription = stringResource(R.string.followup_documents_label),
-                            tint = MediciTheme.colors.primary,
+                            tint = MediciTheme.colors.accessiblePrimaryAccent(),
                             modifier = Modifier.size(14.dp)
                         )
                         Text(
                             text = stringResource(R.string.followup_documents_count, followUp.documentPaths.size),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
-                            color = MediciTheme.colors.primary,
+                            color = MediciTheme.colors.accessiblePrimaryAccent(),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )

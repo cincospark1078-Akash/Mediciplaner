@@ -259,8 +259,8 @@ fun EmptyStateView(
                     onClick = onActionClick,
                     shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = primaryColor,
-                        contentColor = MediciTheme.colors.onPrimary
+                        containerColor = MediciTheme.colors.actionButtonFill,
+                        contentColor = MediciTheme.colors.onActionButtonFill
                     ),
                     modifier = Modifier
                         .fillMaxWidth(0.85f)

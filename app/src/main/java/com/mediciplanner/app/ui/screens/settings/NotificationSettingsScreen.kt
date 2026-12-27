@@ -58,6 +58,7 @@ import com.mediciplanner.app.MediciApplication
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.data.preferences.ThemePreferences
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccent
 import com.mediciplanner.app.ui.components.mediciBackdrop
 import com.mediciplanner.app.ui.components.BouncingOutlinedButton
 import com.mediciplanner.app.ui.components.FrostedCard
@@ -208,7 +209,7 @@ fun NotificationSettingsScreen(
                 },
                 shape = RoundedCornerShape(20.dp),
                 colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = MediciTheme.colors.primary
+                    contentColor = MediciTheme.colors.accessiblePrimaryAccent()
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -270,7 +271,7 @@ private fun NotificationToggleCard(
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
-                        tint = MediciTheme.colors.primary,
+                        tint = MediciTheme.colors.accessiblePrimaryAccent(),
                         modifier = Modifier.size(22.dp)
                     )
                 }
@@ -299,9 +300,9 @@ private fun NotificationToggleCard(
                 checked = checked,
                 onCheckedChange = onCheckedChange,
                 colors = SwitchDefaults.colors(
-                    checkedThumbColor = if (isDark) MediciTheme.colors.surface else MediciTheme.colors.onPrimary,
-                    checkedTrackColor = MediciTheme.colors.primary,
-                    checkedBorderColor = MediciTheme.colors.primary,
+                    checkedThumbColor = if (isDark) MediciTheme.colors.surface else MediciTheme.colors.onActionButtonFill,
+                    checkedTrackColor = MediciTheme.colors.actionButtonFill,
+                    checkedBorderColor = MediciTheme.colors.actionButtonFill,
                     uncheckedThumbColor = if (isDark) MediciTheme.colors.textPrimary.copy(alpha = 0.85f) else MediciTheme.colors.textSecondary,
                     uncheckedTrackColor = if (isDark) MediciTheme.colors.surface else MediciTheme.colors.primaryContainer.copy(alpha = 0.5f),
                     uncheckedBorderColor = if (isDark) MediciTheme.colors.textSecondary.copy(alpha = 0.65f) else MediciTheme.colors.outline

@@ -75,6 +75,8 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccent
+import com.mediciplanner.app.core.theme.accessibleSemanticAccent
 import com.mediciplanner.app.ui.components.ApplyModalWindowBlurBehind
 import com.mediciplanner.app.ui.components.modalBackdropScrimColor
 import com.mediciplanner.app.core.util.formatTime
@@ -213,7 +215,7 @@ fun FollowUpDetailsBottomSheet(
                                 Icon(
                                     imageVector = Icons.Default.Edit,
                                     contentDescription = null,
-                                    tint = MediciTheme.colors.primary,
+                                    tint = MediciTheme.colors.accessiblePrimaryAccent(),
                                     modifier = Modifier.size(18.dp)
                                 )
                             },
@@ -231,7 +233,7 @@ fun FollowUpDetailsBottomSheet(
                                     text = stringResource(R.string.medicine_menu_delete),
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Medium,
-                                    color = MediciTheme.colors.warning,
+                                    color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -240,7 +242,7 @@ fun FollowUpDetailsBottomSheet(
                                 Icon(
                                     imageVector = Icons.Default.Delete,
                                     contentDescription = null,
-                                    tint = MediciTheme.colors.warning,
+                                    tint = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                                     modifier = Modifier.size(18.dp)
                                 )
                             },
@@ -273,7 +275,7 @@ fun FollowUpDetailsBottomSheet(
                     Icon(
                         imageVector = if (isDoctor) Icons.Default.MedicalServices else Icons.Default.Science,
                         contentDescription = null,
-                        tint = MediciTheme.colors.primary,
+                        tint = MediciTheme.colors.accessiblePrimaryAccent(),
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
@@ -282,7 +284,7 @@ fun FollowUpDetailsBottomSheet(
                         ),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
-                        color = MediciTheme.colors.primary,
+                        color = MediciTheme.colors.accessiblePrimaryAccent(),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -394,7 +396,7 @@ fun FollowUpDetailsBottomSheet(
                                 },
                                 contentDescription = null,
                                 tint = if (followUp.reminderEnabled) {
-                                    MediciTheme.colors.primary
+                                    MediciTheme.colors.accessiblePrimaryAccent()
                                 } else {
                                     MediciTheme.colors.textSecondary
                                 },
@@ -410,7 +412,7 @@ fun FollowUpDetailsBottomSheet(
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.SemiBold,
                             color = if (followUp.reminderEnabled) {
-                                MediciTheme.colors.primary
+                                MediciTheme.colors.accessiblePrimaryAccent()
                             } else {
                                 MediciTheme.colors.textSecondary
                             },
@@ -494,7 +496,7 @@ fun FollowUpDetailsBottomSheet(
                                 Icon(
                                     imageVector = Icons.Default.AttachFile,
                                     contentDescription = null,
-                                    tint = MediciTheme.colors.primary,
+                                    tint = MediciTheme.colors.accessiblePrimaryAccent(),
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
@@ -517,7 +519,7 @@ fun FollowUpDetailsBottomSheet(
                                     text = stringResource(R.string.followup_documents_count, followUp.documentPaths.size),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = MediciTheme.colors.primary
+                                    color = MediciTheme.colors.accessiblePrimaryAccent()
                                 )
                             }
                         }
@@ -591,7 +593,7 @@ fun FollowUpDetailsBottomSheet(
                 ) {
                     Text(
                         text = stringResource(R.string.followup_delete_action),
-                        color = MediciTheme.colors.warning,
+                        color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -647,7 +649,7 @@ private fun DetailInfoRow(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = MediciTheme.colors.primary,
+                tint = MediciTheme.colors.accessiblePrimaryAccent(),
                 modifier = Modifier.size(16.dp)
             )
         }

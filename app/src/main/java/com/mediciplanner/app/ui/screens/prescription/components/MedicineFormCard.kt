@@ -121,7 +121,10 @@ import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccent
+import com.mediciplanner.app.core.theme.accessibleSemanticAccent
 import com.mediciplanner.app.ui.components.ApplyModalWindowBlurBehind
+import com.mediciplanner.app.ui.components.RegisterDropdownFocusScrim
 import com.mediciplanner.app.core.util.DoseAmountHelper
 import com.mediciplanner.app.core.util.OngoingStockCalculator
 import com.mediciplanner.app.core.util.UnitHelper
@@ -285,7 +288,7 @@ fun MedicineFormCard(
         border = BorderStroke(
             width = 1.dp,
             color = if (isExpanded) {
-                MediciTheme.colors.primary.copy(alpha = 0.5f)
+                MediciTheme.colors.accessiblePrimaryAccent().copy(alpha = 0.5f)
             } else {
                 MediciTheme.colors.outlineVariant
             }
@@ -399,7 +402,11 @@ fun MedicineFormCard(
                             Icon(
                                 imageVector = Icons.Default.Medication,
                                 contentDescription = stringResource(R.string.field_medicine_name),
-                                tint = if (isNameMissing || hasStrengthUnitIssue) MediciTheme.colors.warning else MediciTheme.colors.primary
+                                tint = if (isNameMissing || hasStrengthUnitIssue) {
+                                    MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)
+                                } else {
+                                    MediciTheme.colors.accessiblePrimaryAccent()
+                                }
                             )
                         },
                         singleLine = false,
@@ -419,7 +426,7 @@ fun MedicineFormCard(
                         Text(
                             text = stringResource(R.string.error_name_required),
                             style = MaterialTheme.typography.labelMedium,
-                            color = MediciTheme.colors.warning,
+                            color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.testTag("medicine_form_${index}_error_name")
@@ -434,7 +441,7 @@ fun MedicineFormCard(
                                 stringResource(R.string.error_strength_unit_match_type)
                             },
                             style = MaterialTheme.typography.labelMedium,
-                            color = MediciTheme.colors.warning,
+                            color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.testTag("medicine_form_${index}_error_strength_unit")
@@ -446,9 +453,16 @@ fun MedicineFormCard(
 
                     // 2. ওষুধের ধরন (ExposedDropdownMenuBox on the same Row as label)
                     var typeDropdownExpanded by remember { mutableStateOf(false) }
+                    RegisterDropdownFocusScrim(typeDropdownExpanded)
                     LaunchedEffect(isExpanded) {
                         if (!isExpanded) {
                             typeDropdownExpanded = false
+                        }
+                    }
+                    LaunchedEffect(typeDropdownExpanded) {
+                        if (typeDropdownExpanded) {
+                            withFrameNanos {}
+                            typeBringIntoView.bringIntoView()
                         }
                     }
                     val selectedTypeText = medicine.type?.let {
@@ -472,7 +486,7 @@ fun MedicineFormCard(
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = if (isTypeMissing) {
-                                MediciTheme.colors.warning
+                                MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)
                             } else {
                                 MediciTheme.colors.textPrimary
                             },
@@ -506,7 +520,9 @@ fun MedicineFormCard(
                             ExposedDropdownMenu(
                                 expanded = typeDropdownExpanded,
                                 onDismissRequest = { typeDropdownExpanded = false },
-                                modifier = Modifier.testTag("medicine_form_${index}_type_menu")
+                                modifier = Modifier
+                                    .heightIn(max = 280.dp)
+                                    .testTag("medicine_form_${index}_type_menu")
                             ) {
                                 MedicineType.entries.forEach { type ->
                                     val isSelected = medicine.type == type
@@ -516,7 +532,7 @@ fun MedicineFormCard(
                                                 text = stringResource(getMedicineTypeResId(type)),
                                                 style = MaterialTheme.typography.bodyLarge,
                                                 color = if (isSelected) {
-                                                    MediciTheme.colors.primary
+                                                    MediciTheme.colors.accessiblePrimaryAccent()
                                                 } else {
                                                     MediciTheme.colors.textPrimary
                                                 },
@@ -530,7 +546,7 @@ fun MedicineFormCard(
                                                 Icon(
                                                     imageVector = Icons.Default.Check,
                                                     contentDescription = null,
-                                                    tint = MediciTheme.colors.primary
+                                                    tint = MediciTheme.colors.accessiblePrimaryAccent()
                                                 )
                                             }
                                         } else {
@@ -561,7 +577,7 @@ fun MedicineFormCard(
                         Text(
                             text = stringResource(R.string.error_type_required),
                             style = MaterialTheme.typography.labelMedium,
-                            color = MediciTheme.colors.warning,
+                            color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.testTag("medicine_form_${index}_error_type")
@@ -588,7 +604,7 @@ fun MedicineFormCard(
                             .border(
                                 width = 1.dp,
                                 color = if (medicine.isAsNeeded) {
-                                    MediciTheme.colors.primary
+                                    MediciTheme.colors.accessiblePrimaryAccent()
                                 } else {
                                     MediciTheme.colors.outlineVariant
                                 },
@@ -609,7 +625,7 @@ fun MedicineFormCard(
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = if (medicine.isAsNeeded) {
-                                MediciTheme.colors.primary
+                                MediciTheme.colors.accessiblePrimaryAccent()
                             } else {
                                 MediciTheme.colors.textPrimary
                             },
@@ -659,7 +675,7 @@ fun MedicineFormCard(
                                 .border(
                                     width = 1.dp,
                                     color = if (medicine.isOngoing) {
-                                        MediciTheme.colors.primary
+                                        MediciTheme.colors.accessiblePrimaryAccent()
                                     } else {
                                         MediciTheme.colors.outlineVariant
                                     },
@@ -680,7 +696,7 @@ fun MedicineFormCard(
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = if (medicine.isOngoing) {
-                                    MediciTheme.colors.primary
+                                    MediciTheme.colors.accessiblePrimaryAccent()
                                 } else {
                                     MediciTheme.colors.textPrimary
                                 },
@@ -726,7 +742,7 @@ fun MedicineFormCard(
                                 )
                                 .border(
                                     width = 1.dp,
-                                    color = MediciTheme.colors.primary.copy(alpha = 0.25f),
+                                    color = MediciTheme.colors.accessiblePrimaryAccent().copy(alpha = 0.3f),
                                     shape = RoundedCornerShape(20.dp)
                                 )
                                 .padding(horizontal = 16.dp, vertical = 14.dp)
@@ -740,7 +756,7 @@ fun MedicineFormCard(
                                 Icon(
                                     imageVector = Icons.Default.Info,
                                     contentDescription = null,
-                                    tint = MediciTheme.colors.primary,
+                                    tint = MediciTheme.colors.accessiblePrimaryAccent(),
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Text(
@@ -801,7 +817,7 @@ fun MedicineFormCard(
                         Text(
                             text = stringResource(R.string.error_slot_required),
                             style = MaterialTheme.typography.labelMedium,
-                            color = MediciTheme.colors.warning,
+                            color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.testTag("medicine_form_${index}_error_slots")
@@ -831,10 +847,24 @@ fun MedicineFormCard(
                         val isCommonUnitDropdownEnabled = commonUnitChoices.size > 1
                         var commonUnitMenuExpanded by remember(medicine.type) { mutableStateOf(false) }
                         var commonFoodRuleDropdownExpanded by remember { mutableStateOf(false) }
+                        RegisterDropdownFocusScrim(commonUnitMenuExpanded)
+                        RegisterDropdownFocusScrim(commonFoodRuleDropdownExpanded)
                         LaunchedEffect(isExpanded, isPerSlotMode) {
                             if (!isExpanded || isPerSlotMode) {
                                 commonUnitMenuExpanded = false
                                 commonFoodRuleDropdownExpanded = false
+                            }
+                        }
+                        LaunchedEffect(commonUnitMenuExpanded) {
+                            if (commonUnitMenuExpanded) {
+                                withFrameNanos {}
+                                commonDoseAmountBringIntoView.bringIntoView()
+                            }
+                        }
+                        LaunchedEffect(commonFoodRuleDropdownExpanded) {
+                            if (commonFoodRuleDropdownExpanded) {
+                                withFrameNanos {}
+                                commonFoodRuleBringIntoView.bringIntoView()
                             }
                         }
 
@@ -849,7 +879,7 @@ fun MedicineFormCard(
                         )
                         val commonModeBorder by animateColorAsState(
                             targetValue = if (!isPerSlotMode) {
-                                MediciTheme.colors.primary.copy(alpha = 0.45f)
+                                MediciTheme.colors.accessiblePrimaryAccent().copy(alpha = 0.5f)
                             } else {
                                 Color.Transparent
                             },
@@ -858,7 +888,7 @@ fun MedicineFormCard(
                         )
                         val commonModeContentColor by animateColorAsState(
                             targetValue = if (!isPerSlotMode) {
-                                MediciTheme.colors.primary
+                                MediciTheme.colors.accessiblePrimaryAccent()
                             } else {
                                 MediciTheme.colors.textSecondary.copy(alpha = 0.72f)
                             },
@@ -876,7 +906,7 @@ fun MedicineFormCard(
                         )
                         val perSlotModeBorder by animateColorAsState(
                             targetValue = if (isPerSlotMode) {
-                                MediciTheme.colors.primary.copy(alpha = 0.45f)
+                                MediciTheme.colors.accessiblePrimaryAccent().copy(alpha = 0.5f)
                             } else {
                                 Color.Transparent
                             },
@@ -885,7 +915,7 @@ fun MedicineFormCard(
                         )
                         val perSlotModeContentColor by animateColorAsState(
                             targetValue = if (isPerSlotMode) {
-                                MediciTheme.colors.primary
+                                MediciTheme.colors.accessiblePrimaryAccent()
                             } else {
                                 MediciTheme.colors.textSecondary.copy(alpha = 0.72f)
                             },
@@ -1022,7 +1052,7 @@ fun MedicineFormCard(
                                     Icon(
                                         imageVector = Icons.Default.Tune,
                                         contentDescription = null,
-                                        tint = MediciTheme.colors.primary,
+                                        tint = MediciTheme.colors.accessiblePrimaryAccent(),
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Text(
@@ -1045,7 +1075,7 @@ fun MedicineFormCard(
                             border = BorderStroke(
                                 width = 1.dp,
                                 color = if (hasCommonError) {
-                                    MediciTheme.colors.warning.copy(alpha = 0.7f)
+                                    MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning).copy(alpha = 0.7f)
                                 } else {
                                     MediciTheme.colors.outlineVariant
                                 }
@@ -1066,9 +1096,9 @@ fun MedicineFormCard(
                                         imageVector = Icons.Default.Tune,
                                         contentDescription = stringResource(R.string.common_dose_header),
                                         tint = if (hasCommonError) {
-                                            MediciTheme.colors.warning
+                                            MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)
                                         } else {
-                                            MediciTheme.colors.primary
+                                            MediciTheme.colors.accessiblePrimaryAccent()
                                         },
                                         modifier = Modifier.size(16.dp)
                                     )
@@ -1109,7 +1139,7 @@ fun MedicineFormCard(
                                                 imageVector = Icons.Outlined.Medication,
                                                 contentDescription = null,
                                                 tint = if (hasCommonAmountError) {
-                                                    MediciTheme.colors.warning
+                                                    MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)
                                                 } else {
                                                     MaterialTheme.colorScheme.onSurfaceVariant
                                                 },
@@ -1126,7 +1156,7 @@ fun MedicineFormCard(
                                                             color = MediciTheme.colors.primaryContainer,
                                                             border = BorderStroke(
                                                                 1.dp,
-                                                                MediciTheme.colors.primary.copy(alpha = 0.25f)
+                                                                MediciTheme.colors.accessiblePrimaryAccent().copy(alpha = 0.35f)
                                                             ),
                                                             modifier = Modifier
                                                                 .minimumInteractiveComponentSize()
@@ -1146,7 +1176,7 @@ fun MedicineFormCard(
                                                                     text = displayCommonDoseUnit,
                                                                     style = MaterialTheme.typography.labelMedium,
                                                                     fontWeight = FontWeight.SemiBold,
-                                                                    color = MediciTheme.colors.primary,
+                                                                    color = MediciTheme.colors.accessiblePrimaryAccent(),
                                                                     maxLines = 1,
                                                                     overflow = TextOverflow.Ellipsis,
                                                                     modifier = Modifier.testTag(
@@ -1156,7 +1186,7 @@ fun MedicineFormCard(
                                                                 Icon(
                                                                     imageVector = Icons.Default.ArrowDropDown,
                                                                     contentDescription = stringResource(R.string.dose_unit_select_desc),
-                                                                    tint = MediciTheme.colors.primary,
+                                                                    tint = MediciTheme.colors.accessiblePrimaryAccent(),
                                                                     modifier = Modifier.size(18.dp)
                                                                 )
                                                             }
@@ -1174,7 +1204,7 @@ fun MedicineFormCard(
                                                                             text = resolveDisplayDoseUnit(unit, medicine.type),
                                                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                                                             color = if (isSelected) {
-                                                                                MediciTheme.colors.primary
+                                                                                MediciTheme.colors.accessiblePrimaryAccent()
                                                                             } else {
                                                                                 MediciTheme.colors.textPrimary
                                                                             }
@@ -1201,7 +1231,7 @@ fun MedicineFormCard(
                                                             text = displayCommonDoseUnit,
                                                             style = MaterialTheme.typography.labelMedium,
                                                             fontWeight = FontWeight.SemiBold,
-                                                            color = MediciTheme.colors.primary,
+                                                            color = MediciTheme.colors.accessiblePrimaryAccent(),
                                                             maxLines = 1,
                                                             overflow = TextOverflow.Ellipsis,
                                                             modifier = Modifier
@@ -1247,7 +1277,7 @@ fun MedicineFormCard(
                                                 text = stringResource(R.string.warning_dose_amount_high, formattedAmount, unitLabel),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 fontWeight = FontWeight.SemiBold,
-                                                color = MediciTheme.colors.warning,
+                                                color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                                                 maxLines = 2,
                                                 overflow = TextOverflow.Ellipsis,
                                                 modifier = Modifier
@@ -1262,7 +1292,7 @@ fun MedicineFormCard(
                                         Text(
                                             text = stringResource(R.string.error_dose_amount_required),
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MediciTheme.colors.warning,
+                                            color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.testTag("medicine_form_${index}_error_common_dose_amount")
@@ -1272,7 +1302,7 @@ fun MedicineFormCard(
                                         Text(
                                             text = stringResource(R.string.error_dose_amount_invalid),
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MediciTheme.colors.warning,
+                                            color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.testTag("medicine_form_${index}_error_common_dose_amount")
@@ -1284,7 +1314,7 @@ fun MedicineFormCard(
                                         Text(
                                             text = stringResource(R.string.error_dose_unit_required),
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MediciTheme.colors.warning,
+                                            color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.testTag("medicine_form_${index}_error_common_dose_unit")
@@ -1328,7 +1358,7 @@ fun MedicineFormCard(
                                                     imageVector = Icons.Outlined.Restaurant,
                                                     contentDescription = null,
                                                     tint = if (isCommonFoodRuleMissing) {
-                                                        MediciTheme.colors.warning
+                                                        MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)
                                                     } else {
                                                         MaterialTheme.colorScheme.onSurfaceVariant
                                                     },
@@ -1352,7 +1382,9 @@ fun MedicineFormCard(
                                         ExposedDropdownMenu(
                                             expanded = commonFoodRuleDropdownExpanded,
                                             onDismissRequest = { commonFoodRuleDropdownExpanded = false },
-                                            modifier = Modifier.testTag("medicine_form_${index}_common_food_rule_menu")
+                                            modifier = Modifier
+                                                .heightIn(max = 280.dp)
+                                                .testTag("medicine_form_${index}_common_food_rule_menu")
                                         ) {
                                             FoodRule.entries.forEach { rule ->
                                                 val isSelected = medicine.commonFoodRule == rule
@@ -1362,7 +1394,7 @@ fun MedicineFormCard(
                                                             text = stringResource(getFoodRuleResId(rule)),
                                                             style = MaterialTheme.typography.bodyLarge,
                                                             color = if (isSelected) {
-                                                                MediciTheme.colors.primary
+                                                                MediciTheme.colors.accessiblePrimaryAccent()
                                                             } else {
                                                                 MediciTheme.colors.textPrimary
                                                             },
@@ -1376,7 +1408,7 @@ fun MedicineFormCard(
                                                             Icon(
                                                                 imageVector = Icons.Default.Check,
                                                                 contentDescription = null,
-                                                                tint = MediciTheme.colors.primary
+                                                                tint = MediciTheme.colors.accessiblePrimaryAccent()
                                                             )
                                                         }
                                                     } else {
@@ -1420,7 +1452,7 @@ fun MedicineFormCard(
                                         Text(
                                             text = stringResource(R.string.food_rule_required),
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MediciTheme.colors.warning,
+                                            color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.testTag("medicine_form_${index}_error_common_food_rule")
@@ -1588,7 +1620,7 @@ fun MedicineFormCard(
                                         imageVector = Icons.Default.Tune,
                                         contentDescription = null,
                                         tint = if (isCustomIntervalActive) {
-                                            MediciTheme.colors.primary
+                                            MediciTheme.colors.accessiblePrimaryAccent()
                                         } else {
                                             MediciTheme.colors.textPrimary
                                         },
@@ -1618,7 +1650,7 @@ fun MedicineFormCard(
                                         fontSize = 10.sp,
                                         lineHeight = 12.sp
                                     ),
-                                    color = MediciTheme.colors.primary,
+                                    color = MediciTheme.colors.accessiblePrimaryAccent(),
                                     maxLines = 1,
                                     softWrap = false,
                                     overflow = TextOverflow.Ellipsis,
@@ -1654,7 +1686,7 @@ fun MedicineFormCard(
                         Text(
                             text = stringResource(R.string.error_interval_greater_than_duration),
                             style = MaterialTheme.typography.labelMedium,
-                            color = MediciTheme.colors.warning,
+                            color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.testTag("medicine_form_${index}_error_interval")
@@ -1682,7 +1714,7 @@ fun MedicineFormCard(
                                 )
                                 .border(
                                     width = 1.dp,
-                                    color = MediciTheme.colors.primary.copy(alpha = 0.25f),
+                                    color = MediciTheme.colors.accessiblePrimaryAccent().copy(alpha = 0.3f),
                                     shape = RoundedCornerShape(20.dp)
                                 )
                                 .padding(horizontal = 16.dp, vertical = 14.dp)
@@ -1696,7 +1728,7 @@ fun MedicineFormCard(
                                 Icon(
                                     imageVector = Icons.Default.Info,
                                     contentDescription = null,
-                                    tint = MediciTheme.colors.primary,
+                                    tint = MediciTheme.colors.accessiblePrimaryAccent(),
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Text(
@@ -1741,7 +1773,7 @@ fun MedicineFormCard(
                                 shape = RoundedCornerShape(20.dp),
                                 colors = IconButtonDefaults.filledIconButtonColors(
                                     containerColor = MediciTheme.colors.primaryContainer,
-                                    contentColor = MediciTheme.colors.primary
+                                    contentColor = MediciTheme.colors.accessiblePrimaryAccent()
                                 ),
                                 modifier = Modifier
                                     .size(48.dp)
@@ -1769,7 +1801,11 @@ fun MedicineFormCard(
                                     Icon(
                                         imageVector = Icons.Default.DateRange,
                                         contentDescription = durationLabelText,
-                                        tint = if (isDurationInvalid) MediciTheme.colors.warning else MediciTheme.colors.primary
+                                        tint = if (isDurationInvalid) {
+                                            MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)
+                                        } else {
+                                            MediciTheme.colors.accessiblePrimaryAccent()
+                                        }
                                     )
                                 },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -1791,7 +1827,7 @@ fun MedicineFormCard(
                                 shape = RoundedCornerShape(20.dp),
                                 colors = IconButtonDefaults.filledIconButtonColors(
                                     containerColor = MediciTheme.colors.primaryContainer,
-                                    contentColor = MediciTheme.colors.primary
+                                    contentColor = MediciTheme.colors.accessiblePrimaryAccent()
                                 ),
                                 modifier = Modifier
                                     .size(48.dp)
@@ -1809,7 +1845,7 @@ fun MedicineFormCard(
                             Text(
                                 text = stringResource(R.string.error_duration_required),
                                 style = MaterialTheme.typography.labelMedium,
-                                color = MediciTheme.colors.warning,
+                                color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.testTag("medicine_form_${index}_error_duration")
@@ -1844,7 +1880,7 @@ fun MedicineFormCard(
                             shape = RoundedCornerShape(20.dp),
                             colors = IconButtonDefaults.filledIconButtonColors(
                                 containerColor = MediciTheme.colors.primaryContainer,
-                                contentColor = MediciTheme.colors.primary
+                                contentColor = MediciTheme.colors.accessiblePrimaryAccent()
                             ),
                             modifier = Modifier
                                 .size(48.dp)
@@ -1873,7 +1909,7 @@ fun MedicineFormCard(
                                 Icon(
                                     imageVector = Icons.Default.Inventory2,
                                     contentDescription = stringResource(R.string.field_stock_quantity),
-                                    tint = MediciTheme.colors.primary
+                                    tint = MediciTheme.colors.accessiblePrimaryAccent()
                                 )
                             },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -1892,7 +1928,7 @@ fun MedicineFormCard(
                             shape = RoundedCornerShape(20.dp),
                             colors = IconButtonDefaults.filledIconButtonColors(
                                 containerColor = MediciTheme.colors.primaryContainer,
-                                contentColor = MediciTheme.colors.primary
+                                contentColor = MediciTheme.colors.accessiblePrimaryAccent()
                             ),
                             modifier = Modifier
                                 .size(48.dp)
@@ -1934,7 +1970,7 @@ fun MedicineFormCard(
                             text = stringResource(R.string.warning_stock_less_than_single_dose),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = MediciTheme.colors.warning,
+                            color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier
@@ -1966,9 +2002,9 @@ fun MedicineFormCard(
                             val isSubDayPositive = medicine.stockCount > 0 && ongoingPlan.isBelowOneDayStock
                             val isWarningState = !showEstimate || ongoingPlan.isLowStock || isSubDayPositive
                             val accentColor = if (isWarningState) {
-                                MediciTheme.colors.warning
+                                MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)
                             } else {
-                                MediciTheme.colors.primary
+                                MediciTheme.colors.accessiblePrimaryAccent()
                             }
                             val containerColor = if (isWarningState) {
                                 MediciTheme.colors.warning.copy(alpha = 0.10f)
@@ -1978,7 +2014,7 @@ fun MedicineFormCard(
                             val borderColor = if (isWarningState) {
                                 MediciTheme.colors.warning.copy(alpha = 0.35f)
                             } else {
-                                MediciTheme.colors.primary.copy(alpha = 0.25f)
+                                MediciTheme.colors.accessiblePrimaryAccent().copy(alpha = 0.30f)
                             }
                             val guidanceText = when {
                                 showEstimate -> stringResource(
@@ -2020,7 +2056,7 @@ fun MedicineFormCard(
                                                 lineHeight = 18.sp,
                                                 fontWeight = FontWeight.Medium
                                             ),
-                                            color = if (!showEstimate) MediciTheme.colors.warning else MediciTheme.colors.textPrimary,
+                                            color = if (!showEstimate) MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning) else MediciTheme.colors.textPrimary,
                                             maxLines = 3,
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.testTag("medicine_form_${index}_ongoing_stock_guidance")
@@ -2035,7 +2071,7 @@ fun MedicineFormCard(
                                             ),
                                             style = MaterialTheme.typography.labelMedium,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = MediciTheme.colors.warning,
+                                            color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier
@@ -2083,7 +2119,7 @@ fun MedicineFormCard(
                                     Icon(
                                         imageVector = Icons.Default.Medication,
                                         contentDescription = null,
-                                        tint = MediciTheme.colors.primary,
+                                        tint = MediciTheme.colors.accessiblePrimaryAccent(),
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Text(
@@ -2092,7 +2128,7 @@ fun MedicineFormCard(
                                             fontSize = 14.sp,
                                             fontWeight = FontWeight.Bold
                                         ),
-                                        color = MediciTheme.colors.primary,
+                                        color = MediciTheme.colors.accessiblePrimaryAccent(),
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -2120,7 +2156,7 @@ fun MedicineFormCard(
                                                 text = stringResource(R.string.stock_shortfall, bengaliShortfall),
                                                 style = MaterialTheme.typography.labelMedium,
                                                 fontWeight = FontWeight.SemiBold,
-                                                color = MediciTheme.colors.warning,
+                                                color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                                                 maxLines = 2,
                                                 overflow = TextOverflow.Ellipsis,
                                                 modifier = Modifier
@@ -2179,7 +2215,7 @@ fun MedicineFormCard(
                             Icon(
                                 imageVector = Icons.Default.EditNote,
                                 contentDescription = null,
-                                tint = MediciTheme.colors.primary,
+                                tint = MediciTheme.colors.accessiblePrimaryAccent(),
                                 modifier = Modifier.size(20.dp)
                             )
                             Column(
@@ -2198,7 +2234,7 @@ fun MedicineFormCard(
                                     text = additionalInfoSummary,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = if (hasNote || hasImage) {
-                                        MediciTheme.colors.primary
+                                        MediciTheme.colors.accessiblePrimaryAccent()
                                     } else {
                                         MediciTheme.colors.textSecondary
                                     },
@@ -2220,7 +2256,7 @@ fun MedicineFormCard(
                                         R.string.additional_info_expand_desc
                                     }
                                 ),
-                                tint = MediciTheme.colors.primary,
+                                tint = MediciTheme.colors.accessiblePrimaryAccent(),
                                 modifier = Modifier
                                     .size(22.dp)
                                     .testTag("medicine_form_${index}_additional_info_toggle")
@@ -2270,7 +2306,7 @@ fun MedicineFormCard(
                                         Icon(
                                             imageVector = Icons.Default.EditNote,
                                             contentDescription = stringResource(R.string.field_notes),
-                                            tint = MediciTheme.colors.primary
+                                            tint = MediciTheme.colors.accessiblePrimaryAccent()
                                         )
                                     },
                                     minLines = 3,
@@ -2332,7 +2368,7 @@ fun MedicineFormCard(
                                                 Icon(
                                                     imageVector = Icons.Default.AddPhotoAlternate,
                                                     contentDescription = stringResource(R.string.action_upload_image),
-                                                    tint = MediciTheme.colors.primary,
+                                                    tint = MediciTheme.colors.accessiblePrimaryAccent(),
                                                     modifier = Modifier.size(22.dp)
                                                 )
                                             }
@@ -2340,7 +2376,7 @@ fun MedicineFormCard(
                                                 text = stringResource(R.string.action_upload_image),
                                                 style = MaterialTheme.typography.labelLarge,
                                                 fontWeight = FontWeight.Medium,
-                                                color = MediciTheme.colors.primary,
+                                                color = MediciTheme.colors.accessiblePrimaryAccent(),
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -2378,9 +2414,9 @@ fun MedicineFormCard(
                                             OutlinedButton(
                                                 onClick = { imageLauncher.launch("image/*") },
                                                 shape = RoundedCornerShape(20.dp),
-                                                border = BorderStroke(1.dp, MediciTheme.colors.primary),
+                                                border = BorderStroke(1.dp, MediciTheme.colors.accessiblePrimaryAccent()),
                                                 colors = ButtonDefaults.outlinedButtonColors(
-                                                    contentColor = MediciTheme.colors.primary
+                                                    contentColor = MediciTheme.colors.accessiblePrimaryAccent()
                                                 ),
                                                 modifier = Modifier
                                                     .weight(1f)
@@ -2403,9 +2439,9 @@ fun MedicineFormCard(
                                             OutlinedButton(
                                                 onClick = { onImagePathChanged(null) },
                                                 shape = RoundedCornerShape(20.dp),
-                                                border = BorderStroke(1.dp, MediciTheme.colors.warning),
+                                                border = BorderStroke(1.dp, MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)),
                                                 colors = ButtonDefaults.outlinedButtonColors(
-                                                    contentColor = MediciTheme.colors.warning
+                                                    contentColor = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)
                                                 ),
                                                 modifier = Modifier
                                                     .weight(1f)
@@ -2514,7 +2550,7 @@ fun MedicineFormCardHeader(
             Icon(
                 imageVector = Icons.Default.Medication,
                 contentDescription = null,
-                tint = MediciTheme.colors.primary,
+                tint = MediciTheme.colors.accessiblePrimaryAccent(),
                 modifier = Modifier.size(20.dp)
             )
         }
@@ -2545,7 +2581,7 @@ fun MedicineFormCardHeader(
                             )
                             .border(
                                 width = 1.dp,
-                                color = MediciTheme.colors.primary.copy(alpha = 0.25f),
+                                color = MediciTheme.colors.accessiblePrimaryAccent().copy(alpha = 0.3f),
                                 shape = RoundedCornerShape(20.dp)
                             )
                             .padding(horizontal = 8.dp, vertical = 2.dp)
@@ -2556,7 +2592,7 @@ fun MedicineFormCardHeader(
                             text = stringResource(R.string.as_needed_badge),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
-                            color = MediciTheme.colors.primary,
+                            color = MediciTheme.colors.accessiblePrimaryAccent(),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -2585,7 +2621,7 @@ fun MedicineFormCardHeader(
                     if (isExpanded) R.string.medicine_card_collapse_desc
                     else R.string.medicine_card_expand_desc
                 ),
-                tint = MediciTheme.colors.primary
+                tint = MediciTheme.colors.accessiblePrimaryAccent()
             )
         }
 
@@ -2598,7 +2634,7 @@ fun MedicineFormCardHeader(
             Icon(
                 imageVector = Icons.Default.Close,
                 contentDescription = stringResource(R.string.card2_delete_medicine_desc),
-                tint = MediciTheme.colors.warning
+                tint = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)
             )
         }
     }
@@ -2730,8 +2766,8 @@ internal fun CustomIntervalDialog(
                         enabled = isInputValid,
                         shape = RoundedCornerShape(20.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MediciTheme.colors.primary,
-                            contentColor = MediciTheme.colors.onPrimary
+                            containerColor = MediciTheme.colors.actionButtonFill,
+                            contentColor = MediciTheme.colors.onActionButtonFill
                         ),
                         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
                         modifier = Modifier
@@ -2768,17 +2804,17 @@ private fun FormSectionHeader(
 
 @Composable
 private fun medicineOutlinedFieldColors(isError: Boolean) = OutlinedTextFieldDefaults.colors(
-    focusedBorderColor = MediciTheme.colors.primary,
+    focusedBorderColor = MediciTheme.colors.accessiblePrimaryAccent(),
     unfocusedBorderColor = if (isError) {
-        MediciTheme.colors.warning
+        MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)
     } else {
         MediciTheme.colors.outline
     },
-    errorBorderColor = MediciTheme.colors.warning,
-    errorLabelColor = MediciTheme.colors.warning,
+    errorBorderColor = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
+    errorLabelColor = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
     focusedTextColor = MediciTheme.colors.textPrimary,
     unfocusedTextColor = MediciTheme.colors.textPrimary,
-    focusedLabelColor = MediciTheme.colors.primary,
+    focusedLabelColor = MediciTheme.colors.accessiblePrimaryAccent(),
     unfocusedLabelColor = MediciTheme.colors.textSecondary,
     focusedContainerColor = MediciTheme.colors.surface,
     unfocusedContainerColor = MediciTheme.colors.surface
@@ -2787,7 +2823,7 @@ private fun medicineOutlinedFieldColors(isError: Boolean) = OutlinedTextFieldDef
 @Composable
 private fun medicineFilterChipColors() = FilterChipDefaults.filterChipColors(
     selectedContainerColor = MediciTheme.colors.primaryContainer,
-    selectedLabelColor = MediciTheme.colors.primary,
+    selectedLabelColor = MediciTheme.colors.accessiblePrimaryAccent(),
     containerColor = MediciTheme.colors.surface,
     labelColor = MediciTheme.colors.textPrimary
 )
@@ -2797,7 +2833,7 @@ private fun medicineFilterChipBorder(isSelected: Boolean) = FilterChipDefaults.f
     enabled = true,
     selected = isSelected,
     borderColor = MediciTheme.colors.outline,
-    selectedBorderColor = MediciTheme.colors.primary,
+    selectedBorderColor = MediciTheme.colors.accessiblePrimaryAccent(),
     borderWidth = 1.dp,
     selectedBorderWidth = 1.5.dp
 )

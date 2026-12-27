@@ -8,6 +8,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,7 @@ import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -39,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -49,6 +52,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccent
+import com.mediciplanner.app.core.theme.accessibleSemanticAccent
 import com.mediciplanner.app.core.util.SlotActivationHelper
 import com.mediciplanner.app.core.util.formatTime
 import com.mediciplanner.app.core.util.isSlotEnabled
@@ -99,7 +104,9 @@ fun NextReminderCard(
         // Design: A Mint Green (MediciTheme.colors.success with 0.15f alpha) background card
         // Content: CheckCircle icon (Mint Green) + "আজকের সব ডোজ সম্পন্ন!" + "আপনি সময়মতো সব ওষুধ খেয়েছেন।"
         val hasMissed = missedCount > 0
-        val cardAccent = if (hasMissed) MediciTheme.colors.warning else MediciTheme.colors.success
+        val cardAccent = MediciTheme.colors.accessibleSemanticAccent(
+            if (hasMissed) MediciTheme.colors.warning else MediciTheme.colors.success
+        )
         val cardTitle = if (hasMissed) {
             stringResource(R.string.track_missed_doses_summary, toBengaliDigits(missedCount.toString()))
         } else {
@@ -211,13 +218,45 @@ fun NextReminderCard(
         val slotLabel = stringResource(getDoseSlotResId(schedule.slot))
         val formattedTime = "$slotLabel ${toBengaliDigits(formatTime(schedule.time, is24Hour))}"
 
-        // Background: Soft gradient using MediciTheme.colors.primary and MediciTheme.colors.primaryContainer
-        val cardGradient = Brush.linearGradient(
-            colors = listOf(
-                MediciTheme.colors.primary,
-                MediciTheme.colors.primaryContainer
+        val isDark = MediciTheme.colors.isDark
+        // Keep Dark Mode gradient tail bright enough that dark onPrimary ink remains >= 4.5:1 across the card.
+        val cardGradient = if (isDark) {
+            Brush.linearGradient(
+                colors = listOf(
+                    MediciTheme.colors.primary,
+                    lerp(MediciTheme.colors.primary, MediciTheme.colors.primaryContainer, 0.20f)
+                )
             )
-        )
+        } else {
+            Brush.linearGradient(
+                colors = listOf(
+                    MediciTheme.colors.primaryContainer.copy(alpha = 0.92f),
+                    lerp(MediciTheme.colors.primaryContainer, MediciTheme.colors.cardBackground, 0.38f)
+                )
+            )
+        }
+        val cardInk = if (isDark) MediciTheme.colors.onPrimary else MediciTheme.colors.textPrimary
+        val cardSubtleInk = if (isDark) MediciTheme.colors.onPrimary else MediciTheme.colors.textSecondary
+        val pillBg = if (isDark) {
+            MediciTheme.colors.onPrimary.copy(alpha = 0.25f)
+        } else {
+            MediciTheme.colors.cardBackground.copy(alpha = 0.88f)
+        }
+        val pillFg = if (isDark) MediciTheme.colors.onPrimary else MediciTheme.colors.accessiblePrimaryAccent()
+        val pillBorderModifier = if (isDark) {
+            Modifier
+        } else {
+            Modifier.border(
+                width = 1.dp,
+                color = MediciTheme.colors.actionButtonFill.copy(alpha = 0.22f),
+                shape = RoundedCornerShape(50)
+            )
+        }
+        val sectionDividerColor = if (isDark) {
+            MediciTheme.colors.onPrimary.copy(alpha = 0.16f)
+        } else {
+            MediciTheme.colors.actionButtonFill.copy(alpha = 0.16f)
+        }
 
         AnimatedVisibility(
             visible = isCardVisible,
@@ -230,8 +269,9 @@ fun NextReminderCard(
                     .testTag("next_reminder_card"),
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = MediciTheme.colors.primary
+                    containerColor = if (isDark) MediciTheme.colors.primary else MediciTheme.colors.cardBackground
                 ),
+                border = if (isDark) null else BorderStroke(1.dp, MediciTheme.colors.actionButtonFill.copy(alpha = 0.24f)),
                 elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
             ) {
                 Box(
@@ -250,54 +290,56 @@ fun NextReminderCard(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            // Label: "পরবর্তী ডোজ" using semi-transparent pill shape
+                            // Label: "পরবর্তী ডোজ" using soft pill shape
                             Box(
                                 modifier = Modifier
                                     .background(
-                                        color = MediciTheme.colors.onPrimary.copy(alpha = 0.25f),
+                                        color = pillBg,
                                         shape = RoundedCornerShape(50)
                                     )
+                                    .then(pillBorderModifier)
                                     .padding(horizontal = 12.dp, vertical = 4.dp)
                             ) {
                                 Text(
                                     text = stringResource(R.string.next_dose_label),
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = MediciTheme.colors.onPrimary,
+                                    color = pillFg,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
 
-                            // Time chip in subtle semi-transparent pill
+                            // Time chip in soft pill
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 modifier = Modifier
                                     .background(
-                                        color = MediciTheme.colors.onPrimary.copy(alpha = 0.25f),
+                                        color = pillBg,
                                         shape = RoundedCornerShape(50)
                                     )
+                                    .then(pillBorderModifier)
                                     .padding(horizontal = 10.dp, vertical = 4.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Schedule,
                                     contentDescription = null,
-                                    tint = MediciTheme.colors.onPrimary,
+                                    tint = pillFg,
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Text(
                                     text = formattedTime,
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = MediciTheme.colors.onPrimary,
+                                    color = pillFg,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
 
-                        // Middle: Medicine Name (High contrast White text) and Strength
+                        // Middle: Medicine Name and Strength
                         Column(
                             modifier = Modifier.fillMaxWidth(),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -308,7 +350,7 @@ fun NextReminderCard(
                                     fontSize = 22.sp,
                                     fontWeight = FontWeight.Bold
                                 ),
-                                color = MediciTheme.colors.onPrimary,
+                                color = cardInk,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -322,12 +364,17 @@ fun NextReminderCard(
                                 Text(
                                     text = strengthText,
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = MediciTheme.colors.onPrimary.copy(alpha = 0.9f),
+                                    color = cardSubtleInk,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
+
+                        HorizontalDivider(
+                            thickness = 1.dp,
+                            color = sectionDividerColor
+                        )
 
                         // Bottom: CTA Button "গ্রহণ করেছি"
                         // A passed window stays actionable; late take asks for confirmation first.
@@ -355,8 +402,18 @@ fun NextReminderCard(
                                 onDismiss = { showLateConfirm = false }
                             )
                         }
+                        val buttonContainerColor = if (isDark) {
+                            MediciTheme.colors.cardBackground
+                        } else {
+                            MediciTheme.colors.actionButtonFill
+                        }
+                        val buttonContentColor = if (isDark) {
+                            MediciTheme.colors.accessiblePrimaryAccent()
+                        } else {
+                            MediciTheme.colors.onActionButtonFill
+                        }
                         val buttonTextColor = if (canAct) {
-                            MediciTheme.colors.primary
+                            buttonContentColor
                         } else {
                             MediciTheme.colors.textSecondary.copy(alpha = 0.7f)
                         }
@@ -374,12 +431,12 @@ fun NextReminderCard(
                                 enabled = canAct && !isMarkedCompleted,
                                 shape = RoundedCornerShape(50),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = MediciTheme.colors.cardBackground,
-                                    contentColor = MediciTheme.colors.primary,
+                                    containerColor = buttonContainerColor,
+                                    contentColor = buttonContentColor,
                                     disabledContainerColor = MediciTheme.colors.surface.copy(alpha = 0.55f),
                                     disabledContentColor = MediciTheme.colors.textSecondary.copy(alpha = 0.7f)
                                 ),
-                                shadowElevation = if (canAct) 3.dp else 0.dp,
+                                shadowElevation = if (canAct && isDark) 3.dp else 0.dp,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = 48.dp)
@@ -420,7 +477,7 @@ fun NextReminderCard(
                                     ),
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Medium,
-                                    color = MediciTheme.colors.onPrimary.copy(alpha = 0.9f),
+                                    color = cardSubtleInk,
                                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,

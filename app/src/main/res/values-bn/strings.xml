@@ -9,7 +9,7 @@
     <string name="nav_followup">ফলো-আপ</string>
 
     <!-- Screen Headers -->
-    <string name="home_title">দৈনিক সময়সূচী</string>
+    <string name="home_title">দৈনিক সময়সূচি</string>
     <string name="home_subtitle">আজকের ওষুধের তালিকা ও সুস্থতা পরিকল্পনা</string>
 
     <string name="prescription_title">প্রেসক্রিপশন</string>
@@ -19,7 +19,7 @@
     <string name="track_subtitle">আজকের ডোজ ও অগ্রগতি পর্যবেক্ষণ করুন</string>
 
     <string name="followup_title">ফলো-আপ</string>
-    <string name="followup_subtitle">ডাক্তারের অ্যাপয়েন্টমেন্ট এবং টেস্টের সময়সূচী</string>
+    <string name="followup_subtitle">ডাক্তারের অ্যাপয়েন্টমেন্ট এবং টেস্টের সময়সূচি</string>
 
     <!-- Theme Picker & Onboarding -->
     <string name="theme_picker_title">থিম নির্বাচন করুন</string>
@@ -35,17 +35,17 @@
     <string name="theme_change_action">থিম পরিবর্তন করুন</string>
 
     <!-- Empty States -->
-    <string name="empty_schedule_title">আজ কোনো ওষুধের সময়সূচী নেই</string>
+    <string name="empty_schedule_title">আজ কোনো ওষুধের সময়সূচি নেই</string>
     <string name="empty_schedule_desc">প্রেসক্রিপশন যোগ করার পর আপনার দৈনিক ডোজ রিমাইন্ডার এখানে প্রদর্শিত হবে।</string>
 
     <string name="empty_prescription_title">কোনো প্রেসক্রিপশন নেই</string>
-    <string name="empty_prescription_desc">নতুন প্রেসক্রিপশন যোগ করে ওষুধের সময়সূচী নির্ধারণ করুন।</string>
+    <string name="empty_prescription_desc">নতুন প্রেসক্রিপশন যোগ করে ওষুধের সময়সূচি নির্ধারণ করুন।</string>
 
     <string name="empty_track_title">এই দিনের জন্য কোনো ডোজ নেই</string>
     <string name="empty_track_desc">প্রেসক্রিপশন যোগ করলে দৈনিক ডোজ ও অগ্রগতি এখানে দেখা যাবে।</string>
 
     <string name="empty_followup_title">কোনো ফলো-আপ নেই</string>
-    <string name="empty_followup_desc">ডাক্তারের অ্যাপয়েন্টমেন্ট এবং টেস্টের সময়সূচী এখানে দেখা যাবে।</string>
+    <string name="empty_followup_desc">ডাক্তারের অ্যাপয়েন্টমেন্ট এবং টেস্টের সময়সূচি এখানে দেখা যাবে।</string>
 
     <!-- Foundation Actions & Badges -->
     <string name="action_add">নতুন যোগ করুন</string>
@@ -164,7 +164,7 @@
     <string name="error_type_required">ওষুধের ধরন নির্বাচন করুন</string>
 
     <!-- Card 3: Schedule & Dose -->
-    <string name="card3_title">সময়সূচী ও ডোজ</string>
+    <string name="card3_title">সময়সূচি ও ডোজ</string>
     <string name="card3_subtitle">ওষুধ সেবনের সময় এবং পরিমাণ নির্ধারণ করুন</string>
     <string name="field_dose_slots">সেবনের সময় নির্বাচন করুন *</string>
     <string name="field_time_picker">সময়</string>
@@ -361,7 +361,7 @@
     <string name="day_thu">বৃহঃ</string>
     <string name="day_fri">শুক্র</string>
     <string name="day_sat">শনি</string>
-    <string name="track_schedule_title">সময়সূচী</string>
+    <string name="track_schedule_title">সময়সূচি</string>
     <string name="track_missed_doses_title">মিসড ডোজ সতর্কতা</string>
     <string name="track_no_missed_doses">আজ কোনো মিসড ডোজ নেই, সুস্থ থাকুন!</string>
     <string name="track_missed_doses_count">%1$sটি ডোজ মিস হয়েছে</string>
@@ -382,7 +382,7 @@
     <string name="status_taken_label">গৃহীত</string>
     <string name="status_taken_time">গৃহীত · %1$s</string>
     <string name="missed_sheet_title">মিস হওয়া ওষুধের তালিকা</string>
-    <string name="missed_sheet_subtitle">সময়সূচী অনুযায়ী মিসড ডোজগুলো গ্রহণ করুন</string>
+    <string name="missed_sheet_subtitle">সময়সূচি অনুযায়ী মিসড ডোজগুলো গ্রহণ করুন</string>
     <string name="action_take_all_missed">সবগুলো গ্রহণ সম্পন্ন</string>
     <string name="action_take_now">গ্রহণ করেছি</string>
     <string name="track_history_header">ওষুধের ইতিহাস</string>
@@ -423,7 +423,7 @@
 
     <!-- Follow-up Strings -->
     <string name="followup_header_title">ফলো-আপ</string>
-    <string name="followup_header_subtitle">ডাক্তারের অ্যাপয়েন্টমেন্ট এবং টেস্টের সময়সূচী</string>
+    <string name="followup_header_subtitle">ডাক্তারের অ্যাপয়েন্টমেন্ট এবং টেস্টের সময়সূচি</string>
     <string name="followup_tab_upcoming">আসন্ন</string>
     <string name="followup_tab_history">ইতিহাস</string>
     <string name="followup_time_label">রিমাইন্ডার সময়</string>
@@ -434,7 +434,7 @@
     <string name="test_completed">টেস্ট সম্পন্ন হয়েছে</string>
     <string name="followup_completed_on">সম্পন্ন: %1$s</string>
     <string name="empty_followup_upcoming_title">কোনো আসন্ন ফলো-আপ নেই</string>
-    <string name="empty_followup_upcoming_desc">নতুন ডাক্তার ভিজিট বা টেস্টের সময়সূচী যোগ করুন।</string>
+    <string name="empty_followup_upcoming_desc">নতুন ডাক্তার ভিজিট বা টেস্টের সময়সূচি যোগ করুন।</string>
     <string name="empty_followup_history_title">কোনো সম্পন্ন ফলো-আপ নেই</string>
     <string name="empty_followup_history_desc">আপনার অতীতের সম্পন্ন ফলো-আপের ইতিহাস এখানে সংরক্ষিত থাকবে।</string>
     <string name="followup_type_doctor">ডাক্তার ভিজিট</string>
@@ -650,11 +650,11 @@
     <string name="notification_system_settings_btn">সিস্টেম নোটিফিকেশন সেটিংস খুলুন</string>
     <string name="about_app_name">মেডিকেয়ার</string>
     <string name="about_app_version">সংস্করণ ১.০.০</string>
-    <string name="about_app_desc">মেডিকেয়ার আপনার দৈনিক ওষুধের সময়সূচী, প্রেসক্রিপশন এবং ডাক্তারের ফলো-আপ সহজে পরিচালনা করার জন্য তৈরি একটি নিরাপদ ও অফলাইন-বান্ধব স্বাস্থ্য সহায়ক অ্যাপ।</string>
+    <string name="about_app_desc">মেডিকেয়ার আপনার দৈনিক ওষুধের সময়সূচি, প্রেসক্রিপশন এবং ডাক্তারের ফলো-আপ সহজে পরিচালনা করার জন্য তৈরি একটি নিরাপদ ও অফলাইন-বান্ধব স্বাস্থ্য সহায়ক অ্যাপ।</string>
     <string name="about_privacy_policy">Privacy Policy</string>
     <string name="about_terms">Terms</string>
     <string name="about_privacy_summary">আপনার সমস্ত প্রেসক্রিপশন, ওষুধ ও স্বাস্থ্য সংক্রান্ত তথ্য সম্পূর্ণরূপে আপনার ডিভাইসেই সংরক্ষিত থাকে। কোনো ব্যক্তিগত তথ্য বাইরে পাঠানো হয় না।</string>
-    <string name="about_terms_summary">এই অ্যাপটি ব্যক্তিগত ওষুধের সময়সূচী মনে রাখার সহায়তার জন্য তৈরি। কোনো চিকিৎসা সিদ্ধান্তের আগে অবশ্যই চিকিৎসকের পরামর্শ নিন।</string>
+    <string name="about_terms_summary">এই অ্যাপটি ব্যক্তিগত ওষুধের সময়সূচি মনে রাখার সহায়তার জন্য তৈরি। কোনো চিকিৎসা সিদ্ধান্তের আগে অবশ্যই চিকিৎসকের পরামর্শ নিন।</string>
     <string name="about_close">বন্ধ করুন</string>
 
     <!-- Slot Filter Strings -->
@@ -664,7 +664,7 @@
     <string name="track_filter_food_rule_label">খাবারের নিয়ম</string>
     <string name="track_name_filter_placeholder">ওষুধের নাম খুঁজুন</string>
     <string name="track_clear_filters">সব মুছুন</string>
-    <string name="track_filter_schedule_label">সময়সূচী</string>
+    <string name="track_filter_schedule_label">সময়সূচি</string>
     <string name="track_filter_rule_label">নিয়ম</string>
     <string name="track_clear_search_desc">খোঁজা মুছুন</string>
     <string name="track_filtered_empty_desc">অন্য ফিল্টার চেষ্টা করুন অথবা সব মুছে আবার দেখুন।</string>
@@ -673,7 +673,7 @@
     <string name="track_search_action_desc">খুঁজুন</string>
     <string name="track_filters_button_label">ফিল্টার</string>
     <string name="track_advance_filter_title">অ্যাডভান্স ফিল্টার</string>
-    <string name="track_advance_filter_subtitle">সময়সূচী, ধরন ও খাবারের নিয়ম অনুযায়ী বাছাই করুন</string>
+    <string name="track_advance_filter_subtitle">সময়সূচি, ধরন ও খাবারের নিয়ম অনুযায়ী বাছাই করুন</string>
     <string name="track_advance_filter_apply">প্রয়োগ করুন</string>
     <string name="track_advance_filter_close_desc">বন্ধ করুন</string>
     <string name="track_advance_filter_conflict_notice">পূর্বের ফিল্টারের সাথে মিলিয়ে ফলাফল দেখানো হচ্ছে</string>
@@ -723,8 +723,8 @@
     <string name="msg_followup_draft_saved">ড্রাফট সংরক্ষিত হয়েছে। ফর্মটি আবার খুললে পাবেন।</string>
     <string name="msg_followup_document_added">ডকুমেন্ট যোগ হয়েছে। \'ফলো-আপ\' ডিটেইলসে দেখুন।</string>
 
-    <string name="msg_track_missed_taken">মিসড ডোজ গ্রহণ হয়েছে।</string>
-    <string name="msg_track_all_missed_taken">সব মিসড ডোজ গ্রহণ হয়েছে।</string>
+    <string name="msg_track_missed_taken">মিসড ডোজ গ্রহণ করা হয়েছে।</string>
+    <string name="msg_track_all_missed_taken">সব মিসড ডোজ গ্রহণ করা হয়েছে।</string>
     <string name="track_undo_button">ফেরান</string>
     <string name="track_undo_title">ডোজ ফেরাবেন?</string>
     <string name="track_undo_message">এই ডোজটি আবার \'নেওয়া হয়নি\' হিসেবে চিহ্নিত হবে।</string>

@@ -84,6 +84,8 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccent
+import com.mediciplanner.app.core.theme.accessibleSemanticAccent
 import com.mediciplanner.app.core.util.DoseAmountHelper
 import com.mediciplanner.app.core.util.OcrParser
 import com.mediciplanner.app.core.util.ParsedMedicine
@@ -223,7 +225,7 @@ fun OcrReviewScreen(
                     ),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = MediciTheme.colors.primary,
+                    color = MediciTheme.colors.accessiblePrimaryAccent(),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
@@ -307,7 +309,7 @@ fun OcrReviewScreen(
                                 Icon(
                                     imageVector = Icons.Default.ZoomIn,
                                     contentDescription = stringResource(R.string.ocr_review_original_image),
-                                    tint = MediciTheme.colors.primary,
+                                    tint = MediciTheme.colors.accessiblePrimaryAccent(),
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -344,7 +346,7 @@ fun OcrReviewScreen(
                                 Icon(
                                     imageVector = Icons.Default.Medication,
                                     contentDescription = stringResource(R.string.ocr_review_empty_title),
-                                    tint = MediciTheme.colors.primary,
+                                    tint = MediciTheme.colors.accessiblePrimaryAccent(),
                                     modifier = Modifier.size(24.dp)
                                 )
                             }
@@ -403,9 +405,9 @@ fun OcrReviewScreen(
                         .padding(top = 4.dp, bottom = 8.dp)
                         .testTag("ocr_review_add_new_button"),
                     shape = RoundedCornerShape(20.dp),
-                    border = BorderStroke(1.dp, MediciTheme.colors.primary),
+                    border = BorderStroke(1.dp, MediciTheme.colors.accessiblePrimaryAccent()),
                     colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = MediciTheme.colors.primary
+                        contentColor = MediciTheme.colors.accessiblePrimaryAccent()
                     )
                 ) {
                     Icon(
@@ -435,7 +437,7 @@ fun OcrReviewScreen(
                     .testTag("ocr_review_validation_error"),
                 shape = RoundedCornerShape(20.dp),
                 color = MediciTheme.colors.warning.copy(alpha = 0.14f),
-                border = BorderStroke(1.dp, MediciTheme.colors.warning)
+                border = BorderStroke(1.dp, MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning))
             ) {
                 Row(
                     modifier = Modifier
@@ -447,14 +449,14 @@ fun OcrReviewScreen(
                     Icon(
                         imageVector = Icons.Default.Warning,
                         contentDescription = stringResource(activeErrorResId),
-                        tint = MediciTheme.colors.warning,
+                        tint = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
                         text = stringResource(activeErrorResId),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
-                        color = MediciTheme.colors.warning,
+                        color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
@@ -524,8 +526,8 @@ fun OcrReviewScreen(
                         .testTag("ocr_review_add_all_button"),
                     shape = RoundedCornerShape(20.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MediciTheme.colors.primary,
-                        contentColor = MediciTheme.colors.onPrimary
+                        containerColor = MediciTheme.colors.actionButtonFill,
+                        contentColor = MediciTheme.colors.onActionButtonFill
                     )
                 ) {
                     Icon(
@@ -614,7 +616,7 @@ private fun OcrReviewMedicineCard(
                         Icon(
                             imageVector = Icons.Default.Medication,
                             contentDescription = null,
-                            tint = MediciTheme.colors.primary,
+                            tint = MediciTheme.colors.accessiblePrimaryAccent(),
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -639,7 +641,7 @@ private fun OcrReviewMedicineCard(
                                 text = medicine.strength,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Medium,
-                                color = MediciTheme.colors.primary,
+                                color = MediciTheme.colors.accessiblePrimaryAccent(),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier
@@ -659,7 +661,7 @@ private fun OcrReviewMedicineCard(
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = stringResource(R.string.ocr_review_delete_medicine),
-                        tint = MediciTheme.colors.warning
+                        tint = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)
                     )
                 }
             }
@@ -686,17 +688,17 @@ private fun OcrReviewMedicineCard(
                     Icon(
                         imageVector = Icons.Default.Medication,
                         contentDescription = stringResource(R.string.ocr_review_name_label),
-                        tint = MediciTheme.colors.primary
+                        tint = MediciTheme.colors.accessiblePrimaryAccent()
                     )
                 },
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = MediciTheme.colors.primary,
+                    focusedBorderColor = MediciTheme.colors.accessiblePrimaryAccent(),
                     unfocusedBorderColor = MediciTheme.colors.outline,
                     focusedTextColor = MediciTheme.colors.textPrimary,
                     unfocusedTextColor = MediciTheme.colors.textPrimary,
-                    focusedLabelColor = MediciTheme.colors.primary,
+                    focusedLabelColor = MediciTheme.colors.accessiblePrimaryAccent(),
                     unfocusedLabelColor = MediciTheme.colors.textSecondary
                 ),
                 modifier = Modifier
@@ -708,7 +710,7 @@ private fun OcrReviewMedicineCard(
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = MediciTheme.colors.warning.copy(alpha = 0.14f),
-                    border = BorderStroke(1.dp, MediciTheme.colors.warning),
+                    border = BorderStroke(1.dp, MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .semantics(mergeDescendants = true) {}
@@ -724,14 +726,14 @@ private fun OcrReviewMedicineCard(
                         Icon(
                             imageVector = Icons.Default.Warning,
                             contentDescription = stringResource(R.string.ocr_review_incomplete_combo_warning),
-                            tint = MediciTheme.colors.warning,
+                            tint = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
                             text = stringResource(R.string.ocr_review_incomplete_combo_warning),
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Medium,
-                            color = MediciTheme.colors.warning,
+                            color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                             maxLines = 3,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
@@ -757,7 +759,7 @@ private fun OcrReviewMedicineCard(
                     .border(
                         width = 1.dp,
                         color = if (medicine.isAsNeeded) {
-                            MediciTheme.colors.primary
+                            MediciTheme.colors.accessiblePrimaryAccent()
                         } else {
                             MediciTheme.colors.outlineVariant
                         },
@@ -778,7 +780,7 @@ private fun OcrReviewMedicineCard(
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = if (medicine.isAsNeeded) {
-                        MediciTheme.colors.primary
+                        MediciTheme.colors.accessiblePrimaryAccent()
                     } else {
                         MediciTheme.colors.textPrimary
                     },
@@ -808,7 +810,7 @@ private fun OcrReviewMedicineCard(
                         )
                         .border(
                             width = 1.dp,
-                            color = MediciTheme.colors.primary.copy(alpha = 0.25f),
+                            color = MediciTheme.colors.accessiblePrimaryAccent().copy(alpha = 0.3f),
                             shape = RoundedCornerShape(20.dp)
                         )
                         .padding(horizontal = 16.dp, vertical = 14.dp)
@@ -822,7 +824,7 @@ private fun OcrReviewMedicineCard(
                         Icon(
                             imageVector = Icons.Default.Info,
                             contentDescription = null,
-                            tint = MediciTheme.colors.primary,
+                            tint = MediciTheme.colors.accessiblePrimaryAccent(),
                             modifier = Modifier.size(20.dp)
                         )
                         Text(
@@ -857,17 +859,17 @@ private fun OcrReviewMedicineCard(
                     Icon(
                         imageVector = Icons.Default.Schedule,
                         contentDescription = stringResource(R.string.ocr_review_dose_label),
-                        tint = MediciTheme.colors.primary
+                        tint = MediciTheme.colors.accessiblePrimaryAccent()
                     )
                 },
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = MediciTheme.colors.primary,
+                    focusedBorderColor = MediciTheme.colors.accessiblePrimaryAccent(),
                     unfocusedBorderColor = MediciTheme.colors.outline,
                     focusedTextColor = MediciTheme.colors.textPrimary,
                     unfocusedTextColor = MediciTheme.colors.textPrimary,
-                    focusedLabelColor = MediciTheme.colors.primary,
+                    focusedLabelColor = MediciTheme.colors.accessiblePrimaryAccent(),
                     unfocusedLabelColor = MediciTheme.colors.textSecondary
                 ),
                 modifier = Modifier
@@ -903,14 +905,14 @@ private fun OcrReviewMedicineCard(
                         Icon(
                             imageVector = Icons.Default.Schedule,
                             contentDescription = null,
-                            tint = MediciTheme.colors.primary,
+                            tint = MediciTheme.colors.accessiblePrimaryAccent(),
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
                             text = doseBreakdownText,
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.SemiBold,
-                            color = MediciTheme.colors.primary,
+                            color = MediciTheme.colors.accessiblePrimaryAccent(),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier
@@ -923,7 +925,7 @@ private fun OcrReviewMedicineCard(
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = MediciTheme.colors.warning.copy(alpha = 0.14f),
-                    border = BorderStroke(1.dp, MediciTheme.colors.warning),
+                    border = BorderStroke(1.dp, MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -936,14 +938,14 @@ private fun OcrReviewMedicineCard(
                         Icon(
                             imageVector = Icons.Default.Warning,
                             contentDescription = stringResource(R.string.ocr_review_dose_invalid_hint),
-                            tint = MediciTheme.colors.warning,
+                            tint = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
                             text = stringResource(R.string.ocr_review_dose_invalid_hint),
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Medium,
-                            color = MediciTheme.colors.warning,
+                            color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier
@@ -988,7 +990,7 @@ private fun OcrReviewMedicineCard(
                             shape = RoundedCornerShape(20.dp),
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = MediciTheme.colors.primaryContainer,
-                                selectedLabelColor = MediciTheme.colors.primary,
+                                selectedLabelColor = MediciTheme.colors.accessiblePrimaryAccent(),
                                 containerColor = MediciTheme.colors.surface,
                                 labelColor = MediciTheme.colors.textSecondary
                             ),
@@ -996,7 +998,7 @@ private fun OcrReviewMedicineCard(
                                 enabled = true,
                                 selected = isSelected,
                                 borderColor = MediciTheme.colors.outlineVariant,
-                                selectedBorderColor = MediciTheme.colors.primary
+                                selectedBorderColor = MediciTheme.colors.accessiblePrimaryAccent()
                             ),
                             modifier = Modifier.testTag("ocr_review_dose_chip_${index}_${preset.tagSuffix}")
                         )
@@ -1018,7 +1020,7 @@ private fun OcrReviewMedicineCard(
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = if (isCustomTimeMissing) {
-                            MediciTheme.colors.warning
+                            MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)
                         } else {
                             MediciTheme.colors.textPrimary
                         },
@@ -1033,7 +1035,11 @@ private fun OcrReviewMedicineCard(
                             .clip(RoundedCornerShape(20.dp))
                             .border(
                                 width = 1.dp,
-                                color = if (isCustomTimeMissing) MediciTheme.colors.warning else MediciTheme.colors.outline,
+                                color = if (isCustomTimeMissing) {
+                                    MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)
+                                } else {
+                                    MediciTheme.colors.outline
+                                },
                                 shape = RoundedCornerShape(20.dp)
                             )
                             .background(
@@ -1050,7 +1056,7 @@ private fun OcrReviewMedicineCard(
                             text = stringResource(R.string.field_time_picker),
                             style = MaterialTheme.typography.bodyMedium,
                             color = if (isCustomTimeMissing) {
-                                MediciTheme.colors.warning
+                                MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)
                             } else {
                                 MediciTheme.colors.textSecondary
                             },
@@ -1065,9 +1071,9 @@ private fun OcrReviewMedicineCard(
                                 imageVector = Icons.Default.AccessTime,
                                 contentDescription = stringResource(R.string.field_time_picker),
                                 tint = if (isCustomTimeMissing) {
-                                    MediciTheme.colors.warning
+                                    MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)
                                 } else {
-                                    MediciTheme.colors.primary
+                                    MediciTheme.colors.accessiblePrimaryAccent()
                                 },
                                 modifier = Modifier.size(18.dp)
                             )
@@ -1076,7 +1082,7 @@ private fun OcrReviewMedicineCard(
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = if (formattedCustomTime.isBlank()) {
-                                    MediciTheme.colors.warning
+                                    MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)
                                 } else {
                                     MediciTheme.colors.textPrimary
                                 },
@@ -1100,14 +1106,14 @@ private fun OcrReviewMedicineCard(
                             Icon(
                                 imageVector = Icons.Default.Warning,
                                 contentDescription = stringResource(R.string.error_time_required),
-                                tint = MediciTheme.colors.warning,
+                                tint = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
                                 text = stringResource(R.string.error_time_required),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
-                                color = MediciTheme.colors.warning,
+                                color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)
@@ -1122,7 +1128,7 @@ private fun OcrReviewMedicineCard(
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = MediciTheme.colors.warning.copy(alpha = 0.14f),
-                    border = BorderStroke(1.dp, MediciTheme.colors.warning),
+                    border = BorderStroke(1.dp, MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)),
                     modifier = Modifier
                         .semantics(mergeDescendants = true) {}
                         .testTag("ocr_review_food_rule_warning_chip_$index")
@@ -1135,14 +1141,14 @@ private fun OcrReviewMedicineCard(
                         Icon(
                             imageVector = Icons.Default.Warning,
                             contentDescription = stringResource(R.string.ocr_review_select_rule_chip),
-                            tint = MediciTheme.colors.warning,
+                            tint = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
                             text = stringResource(R.string.ocr_review_select_rule_chip),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = MediciTheme.colors.warning,
+                            color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -1174,7 +1180,7 @@ private fun OcrReviewMedicineCard(
                     placeholder = {
                         Text(
                             text = stringResource(R.string.ocr_review_select_rule_chip),
-                            color = MediciTheme.colors.warning,
+                            color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -1184,9 +1190,9 @@ private fun OcrReviewMedicineCard(
                             imageVector = Icons.Default.Restaurant,
                             contentDescription = stringResource(R.string.field_food_rule),
                             tint = if (isFoodRuleMissing) {
-                                MediciTheme.colors.warning
+                                MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)
                             } else {
-                                MediciTheme.colors.primary
+                                MediciTheme.colors.accessiblePrimaryAccent()
                             }
                         )
                     },
@@ -1195,14 +1201,14 @@ private fun OcrReviewMedicineCard(
                     },
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = if (isFoodRuleMissing) MediciTheme.colors.warning else MediciTheme.colors.primary,
-                        unfocusedBorderColor = if (isFoodRuleMissing) MediciTheme.colors.warning else MediciTheme.colors.outline,
-                        errorBorderColor = MediciTheme.colors.warning,
-                        errorLabelColor = MediciTheme.colors.warning,
+                        focusedBorderColor = if (isFoodRuleMissing) MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning) else MediciTheme.colors.accessiblePrimaryAccent(),
+                        unfocusedBorderColor = if (isFoodRuleMissing) MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning) else MediciTheme.colors.outline,
+                        errorBorderColor = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
+                        errorLabelColor = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                         focusedTextColor = MediciTheme.colors.textPrimary,
                         unfocusedTextColor = MediciTheme.colors.textPrimary,
-                        focusedLabelColor = if (isFoodRuleMissing) MediciTheme.colors.warning else MediciTheme.colors.primary,
-                        unfocusedLabelColor = if (isFoodRuleMissing) MediciTheme.colors.warning else MediciTheme.colors.textSecondary
+                        focusedLabelColor = if (isFoodRuleMissing) MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning) else MediciTheme.colors.accessiblePrimaryAccent(),
+                        unfocusedLabelColor = if (isFoodRuleMissing) MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning) else MediciTheme.colors.textSecondary
                     ),
                     modifier = Modifier
                         .menuAnchor(MenuAnchorType.PrimaryNotEditable)
@@ -1213,7 +1219,9 @@ private fun OcrReviewMedicineCard(
                 ExposedDropdownMenu(
                     expanded = foodDropdownExpanded,
                     onDismissRequest = { foodDropdownExpanded = false },
-                    modifier = Modifier.testTag("ocr_review_food_rule_menu_$index")
+                    modifier = Modifier
+                        .heightIn(max = 280.dp)
+                        .testTag("ocr_review_food_rule_menu_$index")
                 ) {
                     FoodRule.entries.forEach { rule ->
                         val isSelected = medicine.foodRule == rule
@@ -1223,7 +1231,7 @@ private fun OcrReviewMedicineCard(
                                     text = stringResource(getFoodRuleResId(rule)),
                                     style = MaterialTheme.typography.bodyLarge,
                                     color = if (isSelected) {
-                                        MediciTheme.colors.primary
+                                        MediciTheme.colors.accessiblePrimaryAccent()
                                     } else {
                                         MediciTheme.colors.textPrimary
                                     },

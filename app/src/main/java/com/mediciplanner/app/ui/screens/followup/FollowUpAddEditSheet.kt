@@ -87,6 +87,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.core.theme.accessibleSemanticAccent
 import com.mediciplanner.app.ui.components.ApplyModalWindowBlurBehind
 import com.mediciplanner.app.ui.components.modalBackdropScrimColor
 import com.mediciplanner.app.core.util.formatTime
@@ -235,7 +236,7 @@ fun FollowUpAddEditSheet(
             onDismiss()
         },
         sheetState = sheetState,
-        containerColor = MediciTheme.colors.surface,
+        containerColor = MediciTheme.colors.card,
         scrimColor = modalBackdropScrimColor(
             isDark = MediciTheme.colors.isDark,
             useRealBlur = MediciTheme.capabilities.useRealBlur
@@ -958,8 +959,8 @@ fun FollowUpAddEditSheet(
                         }
                     },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MediciTheme.colors.primary,
-                        contentColor = MediciTheme.colors.onPrimary
+                        containerColor = MediciTheme.colors.actionButtonFill,
+                        contentColor = MediciTheme.colors.onActionButtonFill
                     ),
                     shape = RoundedCornerShape(20.dp),
                     modifier = Modifier
@@ -995,9 +996,9 @@ fun FollowUpAddEditSheet(
                     onClick = { onDelete(editingFollowUp!!) },
                     interactionSource = deleteInteraction,
                     colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = MediciTheme.colors.warning
+                        contentColor = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)
                     ),
-                    border = BorderStroke(1.dp, MediciTheme.colors.warning),
+                    border = BorderStroke(1.dp, MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)),
                     shape = RoundedCornerShape(20.dp),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1008,7 +1009,7 @@ fun FollowUpAddEditSheet(
                     Icon(
                         imageVector = Icons.Outlined.DeleteOutline,
                         contentDescription = stringResource(R.string.followup_delete_action),
-                        tint = MediciTheme.colors.warning,
+                        tint = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))

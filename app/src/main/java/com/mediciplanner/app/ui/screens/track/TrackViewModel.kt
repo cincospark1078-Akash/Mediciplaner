@@ -7,7 +7,6 @@ import androidx.lifecycle.viewModelScope
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.util.SlotActivationHelper
 import com.mediciplanner.app.core.util.UnitHelper
-import com.mediciplanner.app.core.util.isSlotEnabled
 import com.mediciplanner.app.core.util.SlotTimeState
 import com.mediciplanner.app.core.util.slotTimeState
 import com.mediciplanner.app.core.util.parsePrescriptionDateToLocalDate
@@ -149,10 +148,11 @@ class TrackViewModel(
     private val _selectedDate = MutableStateFlow(nowProvider().toLocalDate())
     val selectedDate: StateFlow<LocalDate> = _selectedDate
 
-    private val _clockTick = MutableStateFlow(0L)
+    private val _nowDateTime = MutableStateFlow(nowProvider())
+    val nowDateTime: StateFlow<LocalDateTime> = _nowDateTime.asStateFlow()
 
-    fun refreshTime() {
-        _clockTick.update { it + 1 }
+    fun refreshTime(now: LocalDateTime = nowProvider()) {
+        _nowDateTime.value = now
     }
 
     private val _selectedSlots = MutableStateFlow<Set<DoseSlot>>(emptySet())
@@ -203,14 +203,13 @@ class TrackViewModel(
     }
 
     val uiState: StateFlow<TrackUiState> = combine(
-        combine(_selectedDate, _clockTick) { date, _ -> date },
+        combine(_selectedDate, _nowDateTime) { date, now -> date to now },
         scopedPrescriptionsWithMedicines,
         reminderRepository.allReminders,
         themePreferences?.timeFormatFlow ?: flowOf(ThemePreferences.TIME_FORMAT_12H),
         filterStateFlow
-    ) { date, prescriptions, allReminders, timeFormat, filterState ->
+    ) { (date, now), prescriptions, allReminders, timeFormat, filterState ->
         val dateIso = date.format(DateTimeFormatter.ISO_LOCAL_DATE)
-        val now = nowProvider()
         val today = now.toLocalDate()
         val dateStripDates = buildDateStripDates(today)
 
@@ -257,14 +256,19 @@ class TrackViewModel(
                             }
                         }
 
-                        val isSlotActive = when {
-                            date.isBefore(today) -> true
-                            date.isAfter(today) -> false
-                            else -> isSlotEnabled(
+                        val timeState = if (date == today) {
+                            slotTimeState(
                                 now = now.toLocalTime(),
                                 slot = sched.slot,
                                 customStartTime = SlotActivationHelper.parseScheduledTime(sched.time)
                             )
+                        } else {
+                            null
+                        }
+                        val isSlotActive = when {
+                            date.isBefore(today) -> true
+                            date.isAfter(today) -> false
+                            else -> timeState == SlotTimeState.ACTIVE
                         }
 
                         activeDoseItems.add(
@@ -277,11 +281,7 @@ class TrackViewModel(
                                 takenAt = matchingReminder?.takenAt,
                                 patientId = prescWithMeds.prescription.patientId,
                                 isSlotActive = isSlotActive,
-                                isSlotPast = date == today && slotTimeState(
-                                    now = now.toLocalTime(),
-                                    slot = sched.slot,
-                                    customStartTime = SlotActivationHelper.parseScheduledTime(sched.time)
-                                ) == SlotTimeState.PAST
+                                isSlotPast = timeState == SlotTimeState.PAST
                             )
                         )
                     }
@@ -422,7 +422,15 @@ class TrackViewModel(
             if (selected.isAfter(now.toLocalDate())) return@launch
 
             val wasAlreadyTaken = doseItem.status == ReminderStatus.TAKEN
-            val wasMissed = doseItem.status == ReminderStatus.MISSED
+            val existing = doseItem.reminderId?.let { reminderRepository.getReminderById(it) }
+            val isMissedInDb = existing?.status == ReminderStatus.MISSED ||
+                doseItem.status == ReminderStatus.MISSED
+            val isPastSlotWindow = selected == now.toLocalDate() && slotTimeState(
+                now = now.toLocalTime(),
+                slot = doseItem.schedule.slot,
+                customStartTime = SlotActivationHelper.parseScheduledTime(doseItem.schedule.time)
+            ) == SlotTimeState.PAST
+            val wasMissed = isMissedInDb || isPastSlotWindow
             val dateIso = selected.format(DateTimeFormatter.ISO_LOCAL_DATE)
             val nowIso = now.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
 

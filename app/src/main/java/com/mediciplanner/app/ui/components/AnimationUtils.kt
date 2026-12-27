@@ -55,6 +55,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccent
 import kotlinx.coroutines.delay
 
 /**
@@ -152,7 +153,10 @@ fun BouncingButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     shape: Shape = RoundedCornerShape(20.dp),
-    colors: ButtonColors = ButtonDefaults.buttonColors(),
+    colors: ButtonColors = ButtonDefaults.buttonColors(
+        containerColor = MediciTheme.colors.actionButtonFill,
+        contentColor = MediciTheme.colors.onActionButtonFill
+    ),
     elevation: ButtonElevation? = ButtonDefaults.buttonElevation(),
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
     hapticType: HapticFeedbackType = HapticFeedbackType.TextHandleMove,
@@ -259,7 +263,9 @@ fun BouncingOutlinedButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     shape: Shape = RoundedCornerShape(20.dp),
-    colors: ButtonColors = ButtonDefaults.outlinedButtonColors(),
+    colors: ButtonColors = ButtonDefaults.outlinedButtonColors(
+        contentColor = MediciTheme.colors.accessiblePrimaryAccent()
+    ),
     border: BorderStroke? = ButtonDefaults.outlinedButtonBorder(enabled),
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
     hapticType: HapticFeedbackType = HapticFeedbackType.TextHandleMove,
@@ -310,8 +316,8 @@ fun BouncingOutlinedButton(
 fun BouncingExtendedFab(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    containerColor: Color = MediciTheme.colors.primary,
-    contentColor: Color = MediciTheme.colors.onPrimary,
+    containerColor: Color = MediciTheme.colors.actionButtonFill,
+    contentColor: Color = MediciTheme.colors.onActionButtonFill,
     shape: Shape = CircleShape,
     content: @Composable RowScope.() -> Unit
 ) {

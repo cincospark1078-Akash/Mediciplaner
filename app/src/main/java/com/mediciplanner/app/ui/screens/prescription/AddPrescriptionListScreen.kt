@@ -106,12 +106,16 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccent
+import com.mediciplanner.app.core.theme.accessibleSemanticAccent
 import com.mediciplanner.app.core.util.DoseAmountHelper
 import com.mediciplanner.app.core.util.UnitHelper
 import com.mediciplanner.app.core.util.slotWindowTimes
 import com.mediciplanner.app.data.local.entity.DoseSlot
 import com.mediciplanner.app.data.preferences.ThemePreferences
 import com.mediciplanner.app.ui.components.AccessibleTimeInputDialog
+import com.mediciplanner.app.ui.components.DropdownFocusScrimOverlay
+import com.mediciplanner.app.ui.components.LocalDropdownFocusScrim
 import com.mediciplanner.app.ui.screens.home.toBengaliDigits
 import com.mediciplanner.app.ui.screens.prescription.components.Card1BaseInfo
 import com.mediciplanner.app.ui.screens.prescription.components.CreatePrescriptionStep
@@ -561,8 +565,17 @@ fun AddPrescriptionListScreen(
         label = "add_prescription_header_shadow_elevation"
     )
 
+    var activeDropdownCount by remember { mutableIntStateOf(0) }
+    val onDropdownFocusScrimChange = remember {
+        { opened: Boolean ->
+            activeDropdownCount = (activeDropdownCount + if (opened) 1 else -1).coerceAtLeast(0)
+        }
+    }
+
+    CompositionLocalProvider(LocalDropdownFocusScrim provides onDropdownFocusScrimChange) {
+    Box(modifier = modifier.fillMaxSize()) {
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
             .background(MediciTheme.colors.surface)
             .statusBarsPadding()
@@ -631,7 +644,7 @@ fun AddPrescriptionListScreen(
                         Surface(
                             shape = RoundedCornerShape(20.dp),
                             color = MediciTheme.colors.warning.copy(alpha = 0.16f),
-                            border = BorderStroke(1.dp, MediciTheme.colors.warning),
+                            border = BorderStroke(1.dp, MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)),
                             modifier = Modifier
                                 .padding(end = 8.dp)
                                 .testTag("add_prescription_edit_badge")
@@ -640,7 +653,7 @@ fun AddPrescriptionListScreen(
                                 text = stringResource(R.string.carousel_edit_mode_badge),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = MediciTheme.colors.warning,
+                                color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -1075,7 +1088,7 @@ fun AddPrescriptionListScreen(
                     color = MediciTheme.colors.card,
                     border = BorderStroke(
                         width = 1.dp,
-                        color = MediciTheme.colors.primary.copy(alpha = 0.5f)
+                        color = MediciTheme.colors.accessiblePrimaryAccent().copy(alpha = 0.5f)
                     ),
                     shadowElevation = 4.dp
                 ) {
@@ -1133,7 +1146,7 @@ fun AddPrescriptionListScreen(
                     shape = RoundedCornerShape(20.dp),
                     border = BorderStroke(1.dp, MediciTheme.colors.primary),
                     colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = MediciTheme.colors.primary
+                        contentColor = MediciTheme.colors.accessiblePrimaryAccent()
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1252,8 +1265,8 @@ fun AddPrescriptionListScreen(
                     enabled = !isSaving,
                     shape = RoundedCornerShape(20.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MediciTheme.colors.primary,
-                        contentColor = MediciTheme.colors.onPrimary
+                        containerColor = MediciTheme.colors.actionButtonFill,
+                        contentColor = MediciTheme.colors.onActionButtonFill
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1262,7 +1275,7 @@ fun AddPrescriptionListScreen(
                 ) {
                     if (isSaving) {
                         CircularProgressIndicator(
-                            color = MediciTheme.colors.onPrimary,
+                            color = MediciTheme.colors.onActionButtonFill,
                             strokeWidth = 2.dp,
                             modifier = Modifier.size(18.dp)
                         )
@@ -1292,6 +1305,12 @@ fun AddPrescriptionListScreen(
                 }
             }
         }
+    }
+    DropdownFocusScrimOverlay(
+        visible = activeDropdownCount > 0,
+        modifier = Modifier.fillMaxSize()
+    )
+    }
     }
 }
 
@@ -1428,7 +1447,7 @@ private fun ValidationErrorChecklistBanner(
                                         ),
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = MediciTheme.colors.warning,
+                                        color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                                         maxLines = 1
                                     )
                                 }

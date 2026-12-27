@@ -3,8 +3,16 @@ package com.mediciplanner.app.ui.components
 import android.os.Build
 import android.view.WindowManager
 import androidx.annotation.RequiresApi
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -172,5 +180,66 @@ private object Api31WindowBlur {
 
     fun setBlurBehindRadius(attrs: WindowManager.LayoutParams, radiusPx: Int) {
         attrs.blurBehindRadius = radiusPx
+    }
+}
+
+/**
+ * Callback provided by a screen root to track how many in-screen dropdown menus are open
+ * so a subtle focus scrim can dim underlying form chrome and bottom CTAs without stealing focus
+ * from the active `ExposedDropdownMenu` popup window.
+ */
+val LocalDropdownFocusScrim = compositionLocalOf<(Boolean) -> Unit> { {} }
+
+@Composable
+fun RegisterDropdownFocusScrim(expanded: Boolean) {
+    val onExpandedChange = LocalDropdownFocusScrim.current
+    DisposableEffect(expanded, onExpandedChange) {
+        if (expanded) {
+            onExpandedChange(true)
+        }
+        onDispose {
+            if (expanded) {
+                onExpandedChange(false)
+            }
+        }
+    }
+}
+
+@Composable
+fun DropdownFocusScrimOverlay(
+    visible: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val isDark = MediciTheme.colors.isDark
+    val useRealBlur = MediciTheme.capabilities.useRealBlur
+    val baseScrim = modalBackdropScrimColor(isDark = isDark, useRealBlur = useRealBlur)
+    val scrimColor = baseScrim.copy(
+        alpha = when {
+            isDark && useRealBlur -> 0.34f
+            isDark -> 0.42f
+            useRealBlur -> 0.18f
+            else -> 0.24f
+        }
+    )
+    val allowMotion = MediciTheme.capabilities.allowDecorativeMotion
+    if (allowMotion) {
+        AnimatedVisibility(
+            visible = visible,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = modifier
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(scrimColor)
+            )
+        }
+    } else if (visible) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(scrimColor)
+        )
     }
 }

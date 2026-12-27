@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccent
 import com.mediciplanner.app.ui.components.FrostedCard
 import com.mediciplanner.app.ui.screens.home.toBengaliDigits
 
@@ -100,8 +102,10 @@ fun ProgressRing(
         label = "progress_percentage"
     )
 
-    val primaryColor = MediciTheme.colors.primary
-    val trackColor = MediciTheme.colors.textSecondary.copy(alpha = 0.12f)
+    val accentColor = MediciTheme.colors.accessiblePrimaryAccent()
+    val arcColor = MediciTheme.colors.actionButtonFill
+    val trackColor = MediciTheme.colors.textSecondary.copy(alpha = 0.14f)
+    val isDark = MediciTheme.colors.isDark
 
     // FrostedCard Glassmorphism container with RoundedCornerShape(20.dp)
     FrostedCard(
@@ -109,7 +113,8 @@ fun ProgressRing(
             .fillMaxWidth()
             .clickable { onNavigateToTrack() }
             .testTag("progress_ring_card"),
-        shape = RoundedCornerShape(20.dp)
+        shape = RoundedCornerShape(20.dp),
+        borderColor = MediciTheme.colors.primary.copy(alpha = if (isDark) 0.20f else 0.28f)
     ) {
         Column(
             modifier = Modifier
@@ -136,7 +141,12 @@ fun ProgressRing(
                     modifier = Modifier
                         .size(32.dp)
                         .background(
-                            color = MediciTheme.colors.primaryContainer.copy(alpha = 0.6f),
+                            color = MediciTheme.colors.primaryContainer.copy(alpha = 0.72f),
+                            shape = CircleShape
+                        )
+                        .border(
+                            width = 1.dp,
+                            color = MediciTheme.colors.primary.copy(alpha = 0.24f),
                             shape = CircleShape
                         ),
                     contentAlignment = Alignment.Center
@@ -144,7 +154,7 @@ fun ProgressRing(
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                         contentDescription = stringResource(R.string.progress_title),
-                        tint = primaryColor,
+                        tint = accentColor,
                         modifier = Modifier.size(16.dp)
                     )
                 }
@@ -179,7 +189,7 @@ fun ProgressRing(
                             // Progress Arc: Thick (12.dp) stroke using theme Primary color
                             if (animatedSweep > 0f) {
                                 drawArc(
-                                    color = primaryColor,
+                                    color = arcColor,
                                     startAngle = -90f,
                                     sweepAngle = animatedSweep,
                                     useCenter = false,
@@ -240,7 +250,12 @@ fun ProgressRing(
                     Box(
                         modifier = Modifier
                             .background(
-                                color = MediciTheme.colors.primaryContainer.copy(alpha = 0.6f),
+                                color = MediciTheme.colors.primaryContainer.copy(alpha = 0.72f),
+                                shape = RoundedCornerShape(14.dp)
+                            )
+                            .border(
+                                width = 1.dp,
+                                color = MediciTheme.colors.primary.copy(alpha = 0.26f),
                                 shape = RoundedCornerShape(14.dp)
                             )
                             .padding(horizontal = 14.dp, vertical = 8.dp)
@@ -258,7 +273,7 @@ fun ProgressRing(
                                 text = "${toBengaliDigits(progressTaken.toString())} $unitTi",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = primaryColor,
+                                color = accentColor,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -271,7 +286,12 @@ fun ProgressRing(
                     Box(
                         modifier = Modifier
                             .background(
-                                color = MediciTheme.colors.surface,
+                                color = MediciTheme.colors.card.copy(alpha = if (isDark) 0.65f else 0.78f),
+                                shape = RoundedCornerShape(14.dp)
+                            )
+                            .border(
+                                width = 1.dp,
+                                color = MediciTheme.colors.outlineVariant,
                                 shape = RoundedCornerShape(14.dp)
                             )
                             .padding(horizontal = 14.dp, vertical = 8.dp)

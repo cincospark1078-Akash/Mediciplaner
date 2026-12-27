@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccent
 import com.mediciplanner.app.data.local.entity.DoseSlot
 
 private data class SlotFilterOption(
@@ -117,9 +118,9 @@ fun SlotFilterRow(
                         null
                     },
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MediciTheme.colors.primary,
-                        selectedLabelColor = if (MediciTheme.colors.isDark) MediciTheme.colors.surface else MediciTheme.colors.onPrimary,
-                        selectedLeadingIconColor = if (MediciTheme.colors.isDark) MediciTheme.colors.surface else MediciTheme.colors.onPrimary,
+                        selectedContainerColor = MediciTheme.colors.actionButtonFill,
+                        selectedLabelColor = if (MediciTheme.colors.isDark) MediciTheme.colors.surface else MediciTheme.colors.onActionButtonFill,
+                        selectedLeadingIconColor = if (MediciTheme.colors.isDark) MediciTheme.colors.surface else MediciTheme.colors.onActionButtonFill,
                         containerColor = MediciTheme.colors.surface,
                         labelColor = MediciTheme.colors.textPrimary
                     ),
@@ -127,7 +128,7 @@ fun SlotFilterRow(
                         enabled = true,
                         selected = isSelected,
                         borderColor = MediciTheme.colors.outlineVariant,
-                        selectedBorderColor = MediciTheme.colors.primary
+                        selectedBorderColor = MediciTheme.colors.accessiblePrimaryAccent()
                     ),
                     shape = RoundedCornerShape(20.dp),
                     modifier = Modifier.testTag(option.chipTag)

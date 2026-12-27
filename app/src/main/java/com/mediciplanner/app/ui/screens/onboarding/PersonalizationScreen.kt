@@ -98,6 +98,8 @@ import com.mediciplanner.app.core.theme.FemalePrimary
 import com.mediciplanner.app.core.theme.MalePrimary
 import com.mediciplanner.app.core.theme.MediciTheme
 import com.mediciplanner.app.core.theme.NeutralPrimary
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccent
+import com.mediciplanner.app.core.theme.accessibleSemanticAccent
 import com.mediciplanner.app.core.util.DoseAmountHelper
 import com.mediciplanner.app.data.preferences.ThemePreferences
 import com.mediciplanner.app.ui.components.BouncingButton
@@ -361,8 +363,8 @@ fun PersonalizationScreen(
                     },
                     shape = RoundedCornerShape(20.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MediciTheme.colors.primary,
-                        contentColor = MediciTheme.colors.onPrimary
+                        containerColor = MediciTheme.colors.actionButtonFill,
+                        contentColor = MediciTheme.colors.onActionButtonFill
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -377,7 +379,7 @@ fun PersonalizationScreen(
                         },
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = MediciTheme.colors.onPrimary,
+                        color = MediciTheme.colors.onActionButtonFill,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -512,7 +514,7 @@ fun PersonalizationScreen(
                             modifier = Modifier
                                 .size(80.dp)
                                 .clip(CircleShape)
-                                .background(MediciTheme.colors.primary, CircleShape)
+                                .background(MediciTheme.colors.actionButtonFill, CircleShape)
                                 .border(2.dp, MediciTheme.colors.primaryContainer, CircleShape)
                                 .clickable { profilePicLauncher.launch("image/*") },
                             contentAlignment = Alignment.Center
@@ -537,7 +539,7 @@ fun PersonalizationScreen(
                                     text = avatarInitial,
                                     fontSize = 32.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = MediciTheme.colors.onPrimary,
+                                    color = MediciTheme.colors.onActionButtonFill,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.testTag("profile_avatar_initial")
@@ -546,7 +548,7 @@ fun PersonalizationScreen(
                                 Icon(
                                     imageVector = Icons.Default.Person,
                                     contentDescription = avatarChangeDesc,
-                                    tint = MediciTheme.colors.onPrimary,
+                                    tint = MediciTheme.colors.onActionButtonFill,
                                     modifier = Modifier
                                         .size(40.dp)
                                         .testTag("profile_avatar_icon")
@@ -559,13 +561,13 @@ fun PersonalizationScreen(
                                 .align(Alignment.BottomEnd)
                                 .size(26.dp)
                                 .background(MediciTheme.colors.card, CircleShape)
-                                .border(1.5.dp, MediciTheme.colors.primary, CircleShape),
+                                .border(1.5.dp, MediciTheme.colors.accessiblePrimaryAccent(), CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.CameraAlt,
                                 contentDescription = null,
-                                tint = MediciTheme.colors.primary,
+                                tint = MediciTheme.colors.accessiblePrimaryAccent(),
                                 modifier = Modifier.size(14.dp)
                             )
                         }
@@ -609,7 +611,7 @@ fun PersonalizationScreen(
                             Icon(
                                 imageVector = Icons.Default.Person,
                                 contentDescription = null,
-                                tint = MediciTheme.colors.primary,
+                                tint = MediciTheme.colors.accessiblePrimaryAccent(),
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -655,7 +657,7 @@ fun PersonalizationScreen(
                             .fillMaxWidth()
                             .testTag("personalization_name_input"),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MediciTheme.colors.primary,
+                            focusedBorderColor = MediciTheme.colors.accessiblePrimaryAccent(),
                             unfocusedBorderColor = MediciTheme.colors.outlineVariant,
                             focusedTextColor = MediciTheme.colors.textPrimary,
                             unfocusedTextColor = MediciTheme.colors.textPrimary
@@ -688,9 +690,9 @@ fun PersonalizationScreen(
                                     imageVector = Icons.Default.Phone,
                                     contentDescription = stringResource(R.string.profile_mobile_label),
                                     tint = if (uiState.mobileErrorResId != null) {
-                                        MediciTheme.colors.warning
+                                        MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)
                                     } else {
-                                        MediciTheme.colors.primary
+                                        MediciTheme.colors.accessiblePrimaryAccent()
                                     }
                                 )
                             },
@@ -699,7 +701,7 @@ fun PersonalizationScreen(
                                     Text(
                                         text = stringResource(errorRes),
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MediciTheme.colors.warning,
+                                        color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.testTag("profile_mobile_error")
@@ -713,17 +715,17 @@ fun PersonalizationScreen(
                                 .fillMaxWidth()
                                 .testTag("profile_mobile_input"),
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = MediciTheme.colors.primary,
+                                focusedBorderColor = MediciTheme.colors.accessiblePrimaryAccent(),
                                 unfocusedBorderColor = MediciTheme.colors.outlineVariant,
                                 focusedTextColor = MediciTheme.colors.textPrimary,
                                 unfocusedTextColor = MediciTheme.colors.textPrimary,
-                                focusedLabelColor = MediciTheme.colors.primary,
+                                focusedLabelColor = MediciTheme.colors.accessiblePrimaryAccent(),
                                 unfocusedLabelColor = MediciTheme.colors.textSecondary,
-                                errorBorderColor = MediciTheme.colors.warning,
-                                errorLabelColor = MediciTheme.colors.warning,
-                                errorLeadingIconColor = MediciTheme.colors.warning,
-                                errorSupportingTextColor = MediciTheme.colors.warning,
-                                errorCursorColor = MediciTheme.colors.warning
+                                errorBorderColor = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
+                                errorLabelColor = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
+                                errorLeadingIconColor = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
+                                errorSupportingTextColor = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
+                                errorCursorColor = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)
                             )
                         )
 
@@ -752,9 +754,9 @@ fun PersonalizationScreen(
                                     imageVector = Icons.Default.Email,
                                     contentDescription = stringResource(R.string.profile_email_label),
                                     tint = if (uiState.emailErrorResId != null) {
-                                        MediciTheme.colors.warning
+                                        MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)
                                     } else {
-                                        MediciTheme.colors.primary
+                                        MediciTheme.colors.accessiblePrimaryAccent()
                                     }
                                 )
                             },
@@ -763,7 +765,7 @@ fun PersonalizationScreen(
                                     Text(
                                         text = stringResource(errorRes),
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MediciTheme.colors.warning,
+                                        color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.testTag("profile_email_error")
@@ -777,17 +779,17 @@ fun PersonalizationScreen(
                                 .fillMaxWidth()
                                 .testTag("profile_email_input"),
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = MediciTheme.colors.primary,
+                                focusedBorderColor = MediciTheme.colors.accessiblePrimaryAccent(),
                                 unfocusedBorderColor = MediciTheme.colors.outlineVariant,
                                 focusedTextColor = MediciTheme.colors.textPrimary,
                                 unfocusedTextColor = MediciTheme.colors.textPrimary,
-                                focusedLabelColor = MediciTheme.colors.primary,
+                                focusedLabelColor = MediciTheme.colors.accessiblePrimaryAccent(),
                                 unfocusedLabelColor = MediciTheme.colors.textSecondary,
-                                errorBorderColor = MediciTheme.colors.warning,
-                                errorLabelColor = MediciTheme.colors.warning,
-                                errorLeadingIconColor = MediciTheme.colors.warning,
-                                errorSupportingTextColor = MediciTheme.colors.warning,
-                                errorCursorColor = MediciTheme.colors.warning
+                                errorBorderColor = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
+                                errorLabelColor = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
+                                errorLeadingIconColor = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
+                                errorSupportingTextColor = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
+                                errorCursorColor = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)
                             )
                         )
 
@@ -814,7 +816,7 @@ fun PersonalizationScreen(
                                 Icon(
                                     imageVector = Icons.Default.LocationOn,
                                     contentDescription = stringResource(R.string.profile_address_label),
-                                    tint = MediciTheme.colors.primary
+                                    tint = MediciTheme.colors.accessiblePrimaryAccent()
                                 )
                             },
                             minLines = 2,
@@ -824,11 +826,11 @@ fun PersonalizationScreen(
                                 .fillMaxWidth()
                                 .testTag("profile_address_input"),
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = MediciTheme.colors.primary,
+                                focusedBorderColor = MediciTheme.colors.accessiblePrimaryAccent(),
                                 unfocusedBorderColor = MediciTheme.colors.outlineVariant,
                                 focusedTextColor = MediciTheme.colors.textPrimary,
                                 unfocusedTextColor = MediciTheme.colors.textPrimary,
-                                focusedLabelColor = MediciTheme.colors.primary,
+                                focusedLabelColor = MediciTheme.colors.accessiblePrimaryAccent(),
                                 unfocusedLabelColor = MediciTheme.colors.textSecondary
                             )
                         )
@@ -906,15 +908,15 @@ fun PersonalizationScreen(
                                     shape = RoundedCornerShape(20.dp),
                                     colors = FilterChipDefaults.filterChipColors(
                                         selectedContainerColor = MediciTheme.colors.primaryContainer,
-                                        selectedLabelColor = MediciTheme.colors.primary,
-                                        selectedLeadingIconColor = MediciTheme.colors.primary,
+                                        selectedLabelColor = MediciTheme.colors.accessiblePrimaryAccent(),
+                                        selectedLeadingIconColor = MediciTheme.colors.accessiblePrimaryAccent(),
                                         containerColor = MediciTheme.colors.surface,
                                         labelColor = MediciTheme.colors.textPrimary
                                     ),
                                     border = FilterChipDefaults.filterChipBorder(
                                         enabled = true,
                                         selected = isSelected,
-                                        borderColor = if (isSelected) MediciTheme.colors.primary else MediciTheme.colors.outlineVariant
+                                        borderColor = if (isSelected) MediciTheme.colors.accessiblePrimaryAccent() else MediciTheme.colors.outlineVariant
                                     ),
                                     modifier = Modifier
                                         .height(48.dp)
@@ -954,11 +956,11 @@ fun PersonalizationScreen(
                                     .padding(top = 4.dp)
                                     .testTag("personalization_custom_greeting_input"),
                                 colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = MediciTheme.colors.primary,
+                                    focusedBorderColor = MediciTheme.colors.accessiblePrimaryAccent(),
                                     unfocusedBorderColor = MediciTheme.colors.outlineVariant,
                                     focusedTextColor = MediciTheme.colors.textPrimary,
                                     unfocusedTextColor = MediciTheme.colors.textPrimary,
-                                    focusedLabelColor = MediciTheme.colors.primary,
+                                    focusedLabelColor = MediciTheme.colors.accessiblePrimaryAccent(),
                                     unfocusedLabelColor = MediciTheme.colors.textSecondary
                                 )
                             )
@@ -997,7 +999,7 @@ fun PersonalizationScreen(
                             Icon(
                                 imageVector = Icons.Default.Palette,
                                 contentDescription = null,
-                                tint = MediciTheme.colors.primary,
+                                tint = MediciTheme.colors.accessiblePrimaryAccent(),
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -1042,7 +1044,7 @@ fun PersonalizationScreen(
                             val isSelected = uiState.selectedThemeMode == item.mode
 
                             val animatedBorderColor by animateColorAsState(
-                                targetValue = if (isSelected) MediciTheme.colors.primary else MediciTheme.colors.outlineVariant,
+                                targetValue = if (isSelected) MediciTheme.colors.accessiblePrimaryAccent() else MediciTheme.colors.outlineVariant,
                                 animationSpec = tween(250),
                                 label = "border_color"
                             )
@@ -1107,7 +1109,7 @@ fun PersonalizationScreen(
                                         Box(
                                             modifier = Modifier
                                                 .background(
-                                                    color = MediciTheme.colors.primary,
+                                                    color = MediciTheme.colors.actionButtonFill,
                                                     shape = CircleShape
                                                 )
                                                 .padding(horizontal = 8.dp, vertical = 3.dp)
@@ -1116,7 +1118,7 @@ fun PersonalizationScreen(
                                                 text = stringResource(R.string.theme_current_tag),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 fontWeight = FontWeight.Bold,
-                                                color = MediciTheme.colors.onPrimary,
+                                                color = MediciTheme.colors.onActionButtonFill,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -1186,7 +1188,7 @@ private fun OnboardingLanguageChoice() {
                     )
                     .border(
                         1.dp,
-                        if (isSelected) MediciTheme.colors.primary else MediciTheme.colors.textSecondary.copy(alpha = 0.5f),
+                        if (isSelected) MediciTheme.colors.accessiblePrimaryAccent() else MediciTheme.colors.textSecondary.copy(alpha = 0.5f),
                         RoundedCornerShape(20.dp)
                     )
                     .clickable {
@@ -1208,7 +1210,7 @@ private fun OnboardingLanguageChoice() {
                     text = stringResource(labelRes),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                    color = if (isSelected) MediciTheme.colors.primary else MediciTheme.colors.textSecondary,
+                    color = if (isSelected) MediciTheme.colors.accessiblePrimaryAccent() else MediciTheme.colors.textSecondary,
                     maxLines = 1
                 )
             }

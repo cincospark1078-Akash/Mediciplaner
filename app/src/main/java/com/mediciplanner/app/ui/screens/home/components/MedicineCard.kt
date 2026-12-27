@@ -59,6 +59,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccent
+import com.mediciplanner.app.core.theme.accessibleSemanticAccent
 import com.mediciplanner.app.ui.components.LateDoseConfirmDialog
 import com.mediciplanner.app.ui.components.ApplyModalWindowBlurBehind
 import androidx.compose.foundation.layout.heightIn
@@ -376,7 +378,7 @@ fun MedicineCard(
                                             Icon(
                                                 imageVector = Icons.Default.Edit,
                                                 contentDescription = null,
-                                                tint = MediciTheme.colors.primary,
+                                                tint = MediciTheme.colors.accessiblePrimaryAccent(),
                                                 modifier = Modifier.size(18.dp)
                                             )
                                         },
@@ -392,7 +394,7 @@ fun MedicineCard(
                                                 text = stringResource(R.string.medicine_menu_delete),
                                                 style = MaterialTheme.typography.bodyMedium,
                                                 fontWeight = FontWeight.Medium,
-                                                color = MediciTheme.colors.warning,
+                                                color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -401,7 +403,7 @@ fun MedicineCard(
                                             Icon(
                                                 imageVector = Icons.Default.Delete,
                                                 contentDescription = null,
-                                                tint = MediciTheme.colors.warning,
+                                                tint = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                                                 modifier = Modifier.size(18.dp)
                                             )
                                         },
@@ -428,7 +430,7 @@ fun MedicineCard(
                             )
                             .border(
                                 width = 1.dp,
-                                color = MediciTheme.colors.primary.copy(alpha = 0.28f),
+                                color = MediciTheme.colors.accessiblePrimaryAccent().copy(alpha = 0.3f),
                                 shape = RoundedCornerShape(20.dp)
                             )
                             .padding(horizontal = 10.dp, vertical = 4.dp)
@@ -441,7 +443,7 @@ fun MedicineCard(
                                 lineHeight = 18.sp,
                                 fontWeight = FontWeight.SemiBold
                             ),
-                            color = MediciTheme.colors.primary,
+                            color = MediciTheme.colors.accessiblePrimaryAccent(),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.testTag("medicine_card_as_needed_badge_${medicine.id}")
@@ -562,7 +564,7 @@ fun MedicineCard(
                     }
                     val needsRefill = totalNeededQuantity != null && medicine.stockCount.toDouble() < totalNeededQuantity
                     val stockTextColor = if (isLowStock) {
-                        MediciTheme.colors.warning
+                        MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)
                     } else {
                         MediciTheme.colors.textSecondary
                     }
@@ -641,7 +643,7 @@ fun MedicineCard(
                                                 lineHeight = 16.sp,
                                                 fontWeight = FontWeight.SemiBold
                                             ),
-                                            color = MediciTheme.colors.warning,
+                                            color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.testTag("medicine_card_refill_needed_${medicine.id}")
@@ -672,7 +674,7 @@ fun MedicineCard(
                                                 lineHeight = 16.sp,
                                                 fontWeight = FontWeight.SemiBold
                                             ),
-                                            color = MediciTheme.colors.warning,
+                                            color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.testTag("medicine_card_ongoing_low_stock_${medicine.id}")
@@ -692,7 +694,7 @@ fun MedicineCard(
                                 val nudgeColor = if (isUrgent) {
                                     MaterialTheme.colorScheme.error
                                 } else {
-                                    MediciTheme.colors.warning
+                                    MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)
                                 }
                                 Box(
                                     modifier = Modifier
@@ -728,7 +730,7 @@ fun MedicineCard(
                         Spacer(modifier = Modifier.height(6.dp))
                         if (medicine.stockCount > 0 && ongoingPlan.estimatedDays > 0) {
                             val estimateColor = if (ongoingPlan.isLowStock) {
-                                MediciTheme.colors.warning
+                                MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)
                             } else {
                                 MediciTheme.colors.textSecondary
                             }
@@ -763,7 +765,11 @@ fun MedicineCard(
                                     Icon(
                                         imageVector = Icons.Outlined.Info,
                                         contentDescription = null,
-                                        tint = if (ongoingPlan.isLowStock) MediciTheme.colors.warning else MediciTheme.colors.primary,
+                                        tint = if (ongoingPlan.isLowStock) {
+                                            MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)
+                                        } else {
+                                            MediciTheme.colors.accessiblePrimaryAccent()
+                                        },
                                         modifier = Modifier.size(14.dp)
                                     )
                                     Text(
@@ -787,7 +793,7 @@ fun MedicineCard(
                             val fallbackColor = if (escalationLevel == StockEscalationLevel.URGENT_PROMPT) {
                                 MaterialTheme.colorScheme.error
                             } else {
-                                MediciTheme.colors.warning
+                                MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)
                             }
                             Box(
                                 modifier = Modifier
@@ -913,8 +919,8 @@ fun MedicineCard(
                             enabled = canAct,
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = MediciTheme.colors.primary,
-                                contentColor = MediciTheme.colors.onPrimary,
+                                containerColor = MediciTheme.colors.actionButtonFill,
+                                contentColor = MediciTheme.colors.onActionButtonFill,
                                 disabledContainerColor = MediciTheme.colors.textSecondary.copy(alpha = 0.18f),
                                 disabledContentColor = MediciTheme.colors.textSecondary.copy(alpha = 0.7f)
                             ),
@@ -1016,7 +1022,7 @@ fun MedicineCard(
                 ) {
                     Text(
                         text = stringResource(R.string.medicine_menu_delete),
-                        color = MediciTheme.colors.warning,
+                        color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis

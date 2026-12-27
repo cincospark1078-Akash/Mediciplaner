@@ -62,6 +62,8 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccent
+import com.mediciplanner.app.core.theme.accessibleSemanticAccent
 import com.mediciplanner.app.ui.components.LateDoseConfirmDialog
 import com.mediciplanner.app.ui.components.ApplyModalWindowBlurBehind
 import com.mediciplanner.app.ui.components.modalBackdropScrimColor
@@ -97,19 +99,29 @@ data class MedicineDetailPage(
     val slot: DoseSlot? = schedules.firstOrNull()?.slot,
     val reminderId: String? = null,
     val isTaken: Boolean = false,
-    val isSlotActive: Boolean = if (schedules.isEmpty()) true else schedules.any {
-        isSlotEnabled(
-            now = LocalTime.now(),
-            slot = it.slot,
-            customStartTime = SlotActivationHelper.parseScheduledTime(it.time)
-        )
+    val isSlotActive: Boolean = run {
+        val slotSchedules = slot?.let { target -> schedules.filter { it.slot == target } }
+            .orEmpty()
+            .ifEmpty { schedules }
+        if (slotSchedules.isEmpty()) true else slotSchedules.any {
+            isSlotEnabled(
+                now = LocalTime.now(),
+                slot = it.slot,
+                customStartTime = SlotActivationHelper.parseScheduledTime(it.time)
+            )
+        }
     },
-    val isSlotPast: Boolean = if (schedules.isEmpty()) false else schedules.all {
-        slotTimeState(
-            now = LocalTime.now(),
-            slot = it.slot,
-            customStartTime = SlotActivationHelper.parseScheduledTime(it.time)
-        ) == SlotTimeState.PAST
+    val isSlotPast: Boolean = run {
+        val slotSchedules = slot?.let { target -> schedules.filter { it.slot == target } }
+            .orEmpty()
+            .ifEmpty { schedules }
+        if (slotSchedules.isEmpty()) false else slotSchedules.all {
+            slotTimeState(
+                now = LocalTime.now(),
+                slot = it.slot,
+                customStartTime = SlotActivationHelper.parseScheduledTime(it.time)
+            ) == SlotTimeState.PAST
+        }
     }
 )
 
@@ -250,7 +262,7 @@ fun MedicineDetailBottomSheet(
                                     text = stringResource(getSlotMedicinesHeaderResId(activeSlot)),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = MediciTheme.colors.primary,
+                                    color = MediciTheme.colors.accessiblePrimaryAccent(),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.testTag("detail_slot_indicator")
@@ -290,7 +302,7 @@ fun MedicineDetailBottomSheet(
                                         .width(if (isSelected) 18.dp else 8.dp)
                                         .clip(CircleShape)
                                         .background(
-                                            if (isSelected) MediciTheme.colors.primary
+                                            if (isSelected) MediciTheme.colors.accessiblePrimaryAccent()
                                             else MediciTheme.colors.outline
                                         )
                                 )
@@ -394,7 +406,7 @@ private fun MedicineDetailPageContent(
                     Icon(
                         imageVector = Icons.Default.Medication,
                         contentDescription = null,
-                        tint = MediciTheme.colors.primary,
+                        tint = MediciTheme.colors.accessiblePrimaryAccent(),
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -423,7 +435,7 @@ private fun MedicineDetailPageContent(
                                 )
                                 .border(
                                     width = 1.dp,
-                                    color = MediciTheme.colors.primary.copy(alpha = 0.28f),
+                                    color = MediciTheme.colors.accessiblePrimaryAccent().copy(alpha = 0.3f),
                                     shape = RoundedCornerShape(20.dp)
                                 )
                                 .padding(horizontal = 10.dp, vertical = 2.dp)
@@ -433,7 +445,7 @@ private fun MedicineDetailPageContent(
                                 text = stringResource(R.string.as_needed_badge),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
-                                color = MediciTheme.colors.primary,
+                                color = MediciTheme.colors.accessiblePrimaryAccent(),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.testTag("medicine_detail_as_needed_badge")
@@ -497,7 +509,7 @@ private fun MedicineDetailPageContent(
                     Icon(
                         imageVector = Icons.Default.Schedule,
                         contentDescription = null,
-                        tint = MediciTheme.colors.primary,
+                        tint = MediciTheme.colors.accessiblePrimaryAccent(),
                         modifier = Modifier.size(16.dp)
                     )
                 }
@@ -636,7 +648,7 @@ private fun MedicineDetailPageContent(
                                 Icon(
                                     imageVector = Icons.Default.Info,
                                     contentDescription = null,
-                                    tint = MediciTheme.colors.warning,
+                                    tint = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
@@ -646,7 +658,7 @@ private fun MedicineDetailPageContent(
                                     ),
                                     style = MaterialTheme.typography.bodySmall,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = MediciTheme.colors.warning,
+                                    color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.testTag("medicine_detail_ongoing_low_stock")
@@ -667,7 +679,7 @@ private fun MedicineDetailPageContent(
                         val accentColor = if (escalationLevel == StockEscalationLevel.URGENT_PROMPT) {
                             MaterialTheme.colorScheme.error
                         } else {
-                            MediciTheme.colors.warning
+                            MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)
                         }
                         Box(
                             modifier = Modifier
@@ -730,7 +742,7 @@ private fun MedicineDetailPageContent(
                                         ),
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = MediciTheme.colors.warning,
+                                        color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.testTag("medicine_detail_ongoing_low_stock")
@@ -799,8 +811,8 @@ private fun MedicineDetailPageContent(
                 enabled = isButtonEnabled,
                 shape = RoundedCornerShape(20.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = MediciTheme.colors.primary,
-                    contentColor = MediciTheme.colors.onPrimary,
+                    containerColor = MediciTheme.colors.actionButtonFill,
+                    contentColor = MediciTheme.colors.onActionButtonFill,
                     disabledContainerColor = disabledBgColor,
                     disabledContentColor = disabledFgColor
                 ),
@@ -813,7 +825,6 @@ private fun MedicineDetailPageContent(
                     Icon(
                         imageVector = Icons.Default.Check,
                         contentDescription = null,
-                        tint = MediciTheme.colors.onPrimary,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.size(MediciTheme.spacing.small))
@@ -843,7 +854,7 @@ private fun MedicineDetailPageContent(
                 }
             }
 
-            if (!isTaken && (!isSlotActive || page.isSlotPast)) {
+            if (!isTaken && !isSlotActive) {
                 Text(
                     text = stringResource(
                         if (page.isSlotPast) R.string.slot_time_passed else R.string.slot_not_time_yet
@@ -889,7 +900,7 @@ private fun DetailRow(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = MediciTheme.colors.primary,
+                tint = MediciTheme.colors.accessiblePrimaryAccent(),
                 modifier = Modifier.size(16.dp)
             )
         }

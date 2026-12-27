@@ -2,6 +2,7 @@ package com.mediciplanner.app.ui.screens.prescription
 
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,6 +56,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mediciplanner.app.MediciApplication
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccent
 import com.mediciplanner.app.ui.components.mediciBackdrop
 import com.mediciplanner.app.data.local.relation.PrescriptionWithMedicines
 import com.mediciplanner.app.ui.components.BouncingExtendedFab
@@ -142,8 +144,8 @@ fun PrescriptionListScreen(
                         carouselViewModel.resetDraft()
                         showAddPrescriptionList = true
                     },
-                    containerColor = MediciTheme.colors.primary,
-                    contentColor = MediciTheme.colors.onPrimary,
+                    containerColor = MediciTheme.colors.actionButtonFill,
+                    contentColor = MediciTheme.colors.onActionButtonFill,
                     shape = CircleShape,
                     modifier = Modifier
                         .navigationBarsPadding()
@@ -309,13 +311,17 @@ fun PrescriptionCardItem(
     }
     val medCountStr = stringResource(R.string.prescription_medicines_count, toBengaliDigits(item.medicines.size.toString()))
 
+    val isDark = MediciTheme.colors.isDark
+    val accentColor = MediciTheme.colors.accessiblePrimaryAccent()
+
     FrostedCard(
         modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .testTag("prescription_card_${prescription.id}"),
         shape = RoundedCornerShape(20.dp),
-        backgroundColor = MediciTheme.colors.card,
+        backgroundColor = MediciTheme.colors.card.copy(alpha = if (isDark) 1f else 0.92f),
+        borderColor = MediciTheme.colors.primary.copy(alpha = if (isDark) 0.20f else 0.26f),
         elevation = 4.dp
     ) {
         Row(
@@ -332,13 +338,18 @@ fun PrescriptionCardItem(
                     .background(
                         color = MediciTheme.colors.primaryContainer,
                         shape = CircleShape
+                    )
+                    .border(
+                        width = 1.dp,
+                        color = MediciTheme.colors.primary.copy(alpha = 0.24f),
+                        shape = CircleShape
                     ),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.DateRange,
                     contentDescription = null,
-                    tint = MediciTheme.colors.primary,
+                    tint = accentColor,
                     modifier = Modifier.size(24.dp)
                 )
             }
@@ -377,7 +388,12 @@ fun PrescriptionCardItem(
                     modifier = Modifier
                         .padding(top = 2.dp)
                         .background(
-                            color = MediciTheme.colors.primaryContainer.copy(alpha = 0.6f),
+                            color = MediciTheme.colors.primaryContainer.copy(alpha = 0.72f),
+                            shape = CircleShape
+                        )
+                        .border(
+                            width = 1.dp,
+                            color = MediciTheme.colors.primary.copy(alpha = 0.22f),
                             shape = CircleShape
                         )
                         .padding(horizontal = 8.dp, vertical = 2.dp)
@@ -386,7 +402,7 @@ fun PrescriptionCardItem(
                         text = medCountStr,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
-                        color = MediciTheme.colors.primary,
+                        color = accentColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.testTag("prescription_item_med_count_${prescription.id}")
@@ -400,6 +416,11 @@ fun PrescriptionCardItem(
                     .size(36.dp)
                     .background(
                         color = MediciTheme.colors.surface,
+                        shape = CircleShape
+                    )
+                    .border(
+                        width = 1.dp,
+                        color = MediciTheme.colors.outlineVariant,
                         shape = CircleShape
                     ),
                 contentAlignment = Alignment.Center

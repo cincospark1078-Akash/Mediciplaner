@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccent
 import com.mediciplanner.app.ui.components.ApplyModalWindowBlurBehind
 import com.mediciplanner.app.ui.components.modalBackdropScrimColor
 import com.mediciplanner.app.core.util.ParsedMedicine
@@ -271,8 +272,8 @@ fun Card1BaseInfo(
                         .testTag("sheet_scan_prescription_option"),
                     shape = RoundedCornerShape(20.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MediciTheme.colors.primary,
-                        contentColor = MediciTheme.colors.onPrimary
+                        containerColor = MediciTheme.colors.actionButtonFill,
+                        contentColor = MediciTheme.colors.onActionButtonFill
                     )
                 ) {
                     Icon(
@@ -300,7 +301,7 @@ fun Card1BaseInfo(
                     shape = RoundedCornerShape(20.dp),
                     border = BorderStroke(1.dp, MediciTheme.colors.primary),
                     colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = MediciTheme.colors.primary
+                        contentColor = MediciTheme.colors.accessiblePrimaryAccent()
                     )
                 ) {
                     Icon(

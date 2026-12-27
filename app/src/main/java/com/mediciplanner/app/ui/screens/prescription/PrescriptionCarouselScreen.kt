@@ -55,12 +55,15 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.core.theme.accessibleSemanticAccent
 import com.mediciplanner.app.core.util.DoseAmountHelper
 import com.mediciplanner.app.ui.components.BouncingOutlinedButton
 import com.mediciplanner.app.ui.screens.home.toBengaliDigits
 import com.mediciplanner.app.ui.screens.prescription.components.Card1BaseInfo
 import com.mediciplanner.app.ui.screens.prescription.components.Card2MedicineDetails
 import com.mediciplanner.app.ui.screens.prescription.components.Card3ScheduleDose
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccent
+import com.mediciplanner.app.core.theme.accessibleSemanticAccent
 import com.mediciplanner.app.ui.screens.prescription.components.Card4DurationNotes
 import com.mediciplanner.app.ui.screens.prescription.components.CarouselFooter
 import kotlinx.coroutines.launch
@@ -323,7 +326,7 @@ fun PrescriptionCarouselScreen(
                             ),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = MediciTheme.colors.primary,
+                            color = MediciTheme.colors.accessiblePrimaryAccent(),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier
@@ -355,14 +358,14 @@ fun PrescriptionCarouselScreen(
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                     contentDescription = stringResource(R.string.carousel_card1_shortcut_desc),
-                                    tint = MediciTheme.colors.primary,
+                                    tint = MediciTheme.colors.accessiblePrimaryAccent(),
                                     modifier = Modifier.size(12.dp)
                                 )
                                 Text(
                                     text = stringResource(R.string.carousel_card1_shortcut),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = MediciTheme.colors.primary,
+                                    color = MediciTheme.colors.accessiblePrimaryAccent(),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -380,7 +383,7 @@ fun PrescriptionCarouselScreen(
                     .height(6.dp)
                     .clip(RoundedCornerShape(3.dp))
                     .testTag("carousel_progress_bar"),
-                color = MediciTheme.colors.primary,
+                color = MediciTheme.colors.accessiblePrimaryAccent(),
                 trackColor = MediciTheme.colors.primaryContainer.copy(alpha = 0.5f)
             )
 
@@ -410,7 +413,7 @@ fun PrescriptionCarouselScreen(
                             text = activeError,
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = MediciTheme.colors.warning,
+                            color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                             maxLines = 3,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.testTag("carousel_error_banner")
@@ -427,9 +430,9 @@ fun PrescriptionCarouselScreen(
                                 },
                                 shape = RoundedCornerShape(20.dp),
                                 colors = ButtonDefaults.outlinedButtonColors(
-                                    contentColor = MediciTheme.colors.warning
+                                    contentColor = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)
                                 ),
-                                border = BorderStroke(1.dp, MediciTheme.colors.warning),
+                                border = BorderStroke(1.dp, MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = 48.dp)
@@ -483,7 +486,7 @@ fun PrescriptionCarouselScreen(
                             text = stringResource(R.string.scan_prompt_go_card1),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = MediciTheme.colors.primary,
+                            color = MediciTheme.colors.accessiblePrimaryAccent(),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
