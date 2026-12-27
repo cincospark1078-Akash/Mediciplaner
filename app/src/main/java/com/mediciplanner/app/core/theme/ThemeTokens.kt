@@ -46,7 +46,9 @@ data class MediciThemeTokens(
 }
 
 
+// Light themes: the primaries are pastels, so text/icons on them are dark (white gave ~2:1 contrast).
 val MaleThemeTokens = MediciThemeTokens(
+    onPrimary = MaleTextPrimary,
     primary = MalePrimary,
     primaryContainer = MalePrimaryContainer,
     surface = MaleSurface,
@@ -55,6 +57,7 @@ val MaleThemeTokens = MediciThemeTokens(
 )
 
 val FemaleThemeTokens = MediciThemeTokens(
+    onPrimary = FemaleTextPrimary,
     primary = FemalePrimary,
     primaryContainer = FemalePrimaryContainer,
     surface = FemaleSurface,
@@ -63,6 +66,7 @@ val FemaleThemeTokens = MediciThemeTokens(
 )
 
 val NeutralThemeTokens = MediciThemeTokens(
+    onPrimary = NeutralTextPrimary,
     primary = NeutralPrimary,
     primaryContainer = NeutralPrimaryContainer,
     surface = NeutralSurface,
@@ -71,7 +75,8 @@ val NeutralThemeTokens = MediciThemeTokens(
 )
 
 val MaleDarkThemeTokens = MediciThemeTokens(
-    primary = MalePrimary,
+    onPrimary = DarkOnPrimary,
+    primary = MaleDarkPrimary,
     primaryContainer = MaleDarkPrimaryContainer,
     surface = DarkSurface,
     textPrimary = DarkTextPrimary,
@@ -81,7 +86,8 @@ val MaleDarkThemeTokens = MediciThemeTokens(
 )
 
 val FemaleDarkThemeTokens = MediciThemeTokens(
-    primary = FemalePrimary,
+    onPrimary = FemaleDarkOnPrimary,
+    primary = FemaleDarkPrimary,
     primaryContainer = FemaleDarkPrimaryContainer,
     surface = DarkSurface,
     textPrimary = DarkTextPrimary,
@@ -91,7 +97,8 @@ val FemaleDarkThemeTokens = MediciThemeTokens(
 )
 
 val NeutralDarkThemeTokens = MediciThemeTokens(
-    primary = NeutralPrimary,
+    onPrimary = DarkOnPrimary,
+    primary = NeutralDarkPrimary,
     primaryContainer = NeutralDarkPrimaryContainer,
     surface = DarkSurface,
     textPrimary = DarkTextPrimary,

@@ -1,5 +1,7 @@
 package com.mediciplanner.app.ui.screens.patient
 
+import androidx.compose.material.icons.filled.Archive
+import com.mediciplanner.app.core.util.PatientDisplay
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -22,7 +24,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
@@ -171,7 +172,7 @@ fun PatientSwitcherSheet(
 
             patients.forEach { patient ->
                 val isSelected = patient.id == activePatientId
-                val initial = patient.name.trim().firstOrNull()?.let { ch ->
+                val initial = PatientDisplay.name(patient.name).trim().firstOrNull()?.let { ch ->
                     if (ch.isLowerCase()) ch.uppercaseChar() else ch
                 }?.toString().orEmpty()
 
@@ -237,14 +238,14 @@ fun PatientSwitcherSheet(
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             Text(
-                                text = patient.name,
+                                text = PatientDisplay.name(patient.name),
                                 style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MediciTheme.colors.textPrimary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            val relation = patient.relation?.trim()
+                            val relation = PatientDisplay.relationLine(patient.name, patient.relation)
                             if (!relation.isNullOrEmpty()) {
                                 Text(
                                     text = relation,
@@ -278,7 +279,7 @@ fun PatientSwitcherSheet(
                             Icon(
                                 imageVector = Icons.Default.Check,
                                 contentDescription = stringResource(R.string.patient_selected_desc),
-                                tint = MediciTheme.colors.primary,
+                                tint = MediciTheme.colors.success,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -304,7 +305,7 @@ fun PatientSwitcherSheet(
                                 .testTag("patient_delete_${patient.id}")
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Delete,
+                                imageVector = Icons.Default.Archive,
                                 contentDescription = stringResource(R.string.patient_delete_desc, patient.name),
                                 tint = MediciTheme.colors.textSecondary,
                                 modifier = Modifier.size(20.dp)
@@ -374,14 +375,14 @@ fun PatientSwitcherSheet(
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 Text(
-                                    text = archived.name,
+                                    text = PatientDisplay.name(archived.name),
                                     style = MaterialTheme.typography.bodyLarge,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MediciTheme.colors.textPrimary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                val archivedRelation = archived.relation?.trim()
+                                val archivedRelation = PatientDisplay.relationLine(archived.name, archived.relation)
                                 if (!archivedRelation.isNullOrEmpty()) {
                                     Text(
                                         text = archivedRelation,

@@ -36,10 +36,18 @@ val SlotNightColor = Color(0xFFE2E8F0)     // Soft Slate
 val SlotCustomColor = Color(0xFFD1FAE5)    // Soft Mint
 
 // Dark Mode Tokens
-val DarkSurface = Color(0xFF121212)
-val DarkCardBackground = Color(0xFF1E1E1E)
-val DarkTextPrimary = Color(0xFFFFFFFF)
-val DarkTextSecondary = Color(0xFFB3B3B3)
+// Softer dark palette: tinted charcoal instead of near-black, off-white text instead of pure white
+// (less glare/halation), and dimmed primaries so button fills are not light-mode pastels on black.
+val DarkSurface = Color(0xFF182126)
+val DarkCardBackground = Color(0xFF222D33)
+val DarkTextPrimary = Color(0xFFE6EDF0)
+val DarkTextSecondary = Color(0xFFA9B6BC)
+
+val MaleDarkPrimary = Color(0xFF7DA5C6)
+val FemaleDarkPrimary = Color(0xFF9D90C8)
+val NeutralDarkPrimary = Color(0xFF7FA3B0)
+val DarkOnPrimary = Color(0xFF0F1B20)
+val FemaleDarkOnPrimary = Color(0xFF1A1426)
 val MaleDarkPrimaryContainer = Color(0xFF1E3A5F)
 val FemaleDarkPrimaryContainer = Color(0xFF33294D)
 val NeutralDarkPrimaryContainer = Color(0xFF1F3840)

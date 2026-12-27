@@ -487,6 +487,11 @@ fun SettingsScreen(
                                 ) {
                                     Box(
                                         modifier = Modifier
+                                            .border(
+                                                1.dp,
+                                                if (isSelected) MediciTheme.colors.primary else MediciTheme.colors.textSecondary.copy(alpha = 0.5f),
+                                                RoundedCornerShape(20.dp)
+                                            )
                                             .background(
                                                 color = if (isSelected) {
                                                     MediciTheme.colors.primary.copy(alpha = 0.15f)

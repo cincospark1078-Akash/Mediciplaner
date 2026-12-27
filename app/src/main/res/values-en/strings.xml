@@ -24,12 +24,12 @@
     <!-- Theme Picker & Onboarding -->
     <string name="theme_picker_title">Choose a theme</string>
     <string name="theme_picker_subtitle">Pick a colour theme you like</string>
-    <string name="theme_male_title">Male</string>
-    <string name="theme_male_desc">A calm and pleasant medical blue theme</string>
-    <string name="theme_female_title">Female</string>
-    <string name="theme_female_desc">A warm lavender-blue theme</string>
-    <string name="theme_neutral_title">Neutral</string>
-    <string name="theme_neutral_desc">A balanced sky-blue theme for everyone</string>
+    <string name="theme_male_title">Sky blue</string>
+    <string name="theme_male_desc">A calm, clean sky-blue theme</string>
+    <string name="theme_female_title">Lavender</string>
+    <string name="theme_female_desc">A warm lavender theme</string>
+    <string name="theme_neutral_title">Mist</string>
+    <string name="theme_neutral_desc">A soft grey-blue balanced theme</string>
     <string name="theme_continue_button">Save and continue</string>
     <string name="theme_current_tag">Selected</string>
     <string name="theme_change_action">Change theme</string>
@@ -529,9 +529,9 @@
     <string name="settings_theme_label">Theme</string>
     <string name="settings_theme_desc">Change the app\'s colour scheme</string>
     <string name="settings_theme_dialog_title">Choose a theme</string>
-    <string name="settings_theme_male">Male</string>
-    <string name="settings_theme_female">Female</string>
-    <string name="settings_theme_neutral">Neutral</string>
+    <string name="settings_theme_male">Sky blue</string>
+    <string name="settings_theme_female">Lavender</string>
+    <string name="settings_theme_neutral">Mist</string>
     <string name="settings_language_label">Language</string>
     <string name="settings_language_desc">Choose the language</string>
     <string name="settings_language_bn">বাংলা</string>
