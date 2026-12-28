@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -197,11 +198,16 @@ class DoseAmountFieldTest {
 
         composeTestRule.onNodeWithTag("medicine_form_0_type_dropdown").performScrollTo().performClick()
         composeTestRule.waitForIdle()
+        val optionCount = composeTestRule.onAllNodesWithTag("medicine_form_0_type_option_injection", useUnmergedTree = true).fetchSemanticsNodes().size
         composeTestRule.onNodeWithTag("medicine_form_0_type_option_injection").performClick()
         composeTestRule.waitForIdle()
+        val typeAfterOption = viewModel.draftPrescription.value.medicines[0].type
+        val menuStillThere = composeTestRule.onAllNodesWithTag("medicine_form_0_type_menu", useUnmergedTree = true).fetchSemanticsNodes().size
 
         composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_morning").performScrollTo().performClick()
         composeTestRule.waitForIdle()
+        val typeAfterChip = viewModel.draftPrescription.value.medicines[0].type
+        if (typeAfterChip == null) throw AssertionError("DIAGINJ2 optionNodes=$optionCount typeAfterOption=$typeAfterOption menuNodesAfterClick=$menuStillThere typeAfterChip=$typeAfterChip")
 
         composeTestRule.onNodeWithText("গ্রহণের পরিমাণ *", useUnmergedTree = true).assertExists()
         run {
