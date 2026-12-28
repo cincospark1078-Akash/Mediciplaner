@@ -289,8 +289,8 @@ fun Card4DurationNotes(
                             )
                         },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MediciTheme.colors.primary,
-                            selectedLabelColor = MediciTheme.colors.onPrimary,
+                            selectedContainerColor = MediciTheme.colors.actionButtonFill,
+                            selectedLabelColor = MediciTheme.colors.onActionButtonFill,
                             containerColor = MediciTheme.colors.card,
                             labelColor = MediciTheme.colors.textPrimary
                         ),
@@ -310,8 +310,8 @@ fun Card4DurationNotes(
                             )
                         },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MediciTheme.colors.primary,
-                            selectedLabelColor = MediciTheme.colors.onPrimary,
+                            selectedContainerColor = MediciTheme.colors.actionButtonFill,
+                            selectedLabelColor = MediciTheme.colors.onActionButtonFill,
                             containerColor = MediciTheme.colors.card,
                             labelColor = MediciTheme.colors.textPrimary
                         ),
@@ -340,8 +340,8 @@ fun Card4DurationNotes(
                             )
                         },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MediciTheme.colors.primary,
-                            selectedLabelColor = MediciTheme.colors.onPrimary,
+                            selectedContainerColor = MediciTheme.colors.actionButtonFill,
+                            selectedLabelColor = MediciTheme.colors.onActionButtonFill,
                             containerColor = MediciTheme.colors.card,
                             labelColor = MediciTheme.colors.textPrimary
                         ),

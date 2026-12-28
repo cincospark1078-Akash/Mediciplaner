@@ -22,6 +22,8 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.mediciplanner.app.core.theme.MediciTheme
 import com.mediciplanner.app.core.theme.NeutralTextSecondary
+import com.mediciplanner.app.core.theme.NeutralThemeTokens
+import com.mediciplanner.app.core.theme.accessibleSemanticAccent
 import com.mediciplanner.app.core.theme.WarningAmber
 import com.mediciplanner.app.core.util.OngoingStockCalculator
 import com.mediciplanner.app.core.util.StockEscalationLevel
@@ -330,7 +332,7 @@ class OngoingLowStockAndEscalationStep5Test {
             .fetchSemanticsNode()
         val lowLayouts = mutableListOf<TextLayoutResult>()
         lowStockTextNode.config[SemanticsActions.GetTextLayoutResult].action?.invoke(lowLayouts)
-        assertEquals(WarningAmber, lowLayouts.first().layoutInput.style.color)
+        assertEquals(NeutralThemeTokens.accessibleSemanticAccent(WarningAmber), lowLayouts.first().layoutInput.style.color)
 
         composeTestRule
             .onNodeWithTag("medicine_card_ongoing_low_stock_${ongoingLowByDaysMed.id}", useUnmergedTree = true)

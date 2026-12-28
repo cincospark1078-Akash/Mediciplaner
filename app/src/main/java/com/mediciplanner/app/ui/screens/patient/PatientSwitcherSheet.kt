@@ -58,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mediciplanner.app.R
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccent
 import com.mediciplanner.app.core.theme.MediciTheme
 import com.mediciplanner.app.ui.components.ApplyModalWindowBlurBehind
 import com.mediciplanner.app.ui.components.modalBackdropScrimColor
@@ -211,7 +212,7 @@ fun PatientSwitcherSheet(
                                 .clip(CircleShape)
                                 .background(
                                     color = if (isSelected) {
-                                        MediciTheme.colors.primary
+                                        MediciTheme.colors.actionButtonFill
                                     } else {
                                         MediciTheme.colors.primaryContainer
                                     },
@@ -224,9 +225,9 @@ fun PatientSwitcherSheet(
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = if (isSelected) {
-                                    MediciTheme.colors.onPrimary
+                                    MediciTheme.colors.onActionButtonFill
                                 } else {
-                                    MediciTheme.colors.primary
+                                    MediciTheme.colors.accessiblePrimaryAccent()
                                 },
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis

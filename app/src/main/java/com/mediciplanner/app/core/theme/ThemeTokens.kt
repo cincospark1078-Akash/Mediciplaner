@@ -58,6 +58,13 @@ data class MediciThemeTokens(
 
     val onActionButtonFill: Color
         get() = if (isDark) onPrimary else Color.White
+
+    /** Filled "done/taken" state: a deeper green with white label in Light Mode (white on #22C55E was ~2.3:1). */
+    val successFill: Color
+        get() = if (isDark) success else Color(0xFF15803D)
+
+    val onSuccessFill: Color
+        get() = if (isDark) onPrimary else Color.White
 }
 
 private const val ACTION_BUTTON_FILL_LERP = 0.48f

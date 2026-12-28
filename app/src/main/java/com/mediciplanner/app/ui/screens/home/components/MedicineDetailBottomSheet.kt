@@ -795,12 +795,12 @@ private fun MedicineDetailPageContent(
                 )
             }
             val disabledBgColor = if (isTaken) {
-                MediciTheme.colors.success
+                MediciTheme.colors.successFill
             } else {
                 MediciTheme.colors.textSecondary.copy(alpha = 0.18f)
             }
             val disabledFgColor = if (isTaken) {
-                MediciTheme.colors.onPrimary
+                MediciTheme.colors.onSuccessFill
             } else {
                 MediciTheme.colors.textSecondary.copy(alpha = 0.7f)
             }
