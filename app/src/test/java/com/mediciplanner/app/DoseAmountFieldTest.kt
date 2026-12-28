@@ -204,6 +204,12 @@ class DoseAmountFieldTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("গ্রহণের পরিমাণ *", useUnmergedTree = true).assertExists()
+        run {
+            val m = viewModel.draftPrescription.value.medicines[0]
+            if (m.commonDoseUnit != "mL") {
+                throw AssertionError("DIAGINJ type=${m.type} commonUnit='${m.commonDoseUnit}' schedules=${m.schedules.map { it.slot.name + ":" + it.doseUnit }} perSlot=${m.isPerSlotMode} meds=${viewModel.draftPrescription.value.medicines.size}")
+            }
+        }
         assertEquals("mL", viewModel.draftPrescription.value.medicines[0].commonDoseUnit)
         assertEquals("mL", viewModel.draftPrescription.value.medicines[0].schedules[0].doseUnit)
         composeTestRule.onNodeWithTag("medicine_form_0_common_dose_unit_dropdown", useUnmergedTree = true)
