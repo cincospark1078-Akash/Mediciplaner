@@ -197,7 +197,9 @@ class DoseAmountFieldTest {
 
         composeTestRule.onNodeWithTag("medicine_form_0_type_dropdown").performScrollTo().performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("medicine_form_0_type_option_injection").performClick()
+        // "Injection" is the last of the 8 types in a menu capped at 280dp, so it can sit below the visible
+        // part of the popup (the edge-to-edge insets shrank it); scroll the menu to it before tapping.
+        composeTestRule.onNodeWithTag("medicine_form_0_type_option_injection").performScrollTo().performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("medicine_form_0_slot_chip_morning").performScrollTo().performClick()
