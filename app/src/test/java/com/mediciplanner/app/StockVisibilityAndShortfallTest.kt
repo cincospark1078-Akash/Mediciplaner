@@ -14,6 +14,8 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.mediciplanner.app.core.theme.MediciTheme
 import com.mediciplanner.app.core.theme.NeutralTextSecondary
+import com.mediciplanner.app.core.theme.NeutralThemeTokens
+import com.mediciplanner.app.core.theme.accessibleSemanticAccent
 import com.mediciplanner.app.core.theme.WarningAmber
 import com.mediciplanner.app.data.local.MediciDatabase
 import com.mediciplanner.app.data.local.dao.PrescriptionDao
@@ -215,7 +217,7 @@ class StockVisibilityAndShortfallTest {
         val textLayouts = mutableListOf<TextLayoutResult>()
         depletedNode.config[SemanticsActions.GetTextLayoutResult].action?.invoke(textLayouts)
         assertTrue(textLayouts.isNotEmpty())
-        assertEquals(WarningAmber, textLayouts.first().layoutInput.style.color)
+        assertEquals(NeutralThemeTokens.accessibleSemanticAccent(WarningAmber), textLayouts.first().layoutInput.style.color)
 
         composeTestRule.onNodeWithText("স্টক: ০ পিস").assertDoesNotExist()
     }

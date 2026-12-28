@@ -22,6 +22,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.core.theme.NeutralThemeTokens
+import com.mediciplanner.app.core.theme.accessibleSemanticAccent
 import com.mediciplanner.app.core.theme.WarningAmber
 import com.mediciplanner.app.core.util.DoseAmountHelper
 import com.mediciplanner.app.core.util.formatTime
@@ -447,7 +449,7 @@ class MedicineCardFixesTest {
         val textLayouts = mutableListOf<TextLayoutResult>()
         refillNode.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(textLayouts)
         assertTrue(textLayouts.isNotEmpty())
-        assertEquals(WarningAmber, textLayouts.first().layoutInput.style.color)
+        assertEquals(NeutralThemeTokens.accessibleSemanticAccent(WarningAmber), textLayouts.first().layoutInput.style.color)
 
         composeTestRule.onNodeWithTag("medicine_card_refill_needed_${medEnough.id}", useUnmergedTree = true)
             .assertDoesNotExist()
