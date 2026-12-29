@@ -73,7 +73,9 @@ import com.mediciplanner.app.core.theme.MediciTheme
 import com.mediciplanner.app.core.theme.accessiblePrimaryAccent
 import com.mediciplanner.app.core.theme.accessibleSemanticAccent
 import com.mediciplanner.app.core.util.DoseAmountHelper
+import androidx.compose.foundation.rememberScrollState
 import com.mediciplanner.app.ui.components.RegisterDropdownFocusScrim
+import com.mediciplanner.app.ui.components.verticalScrollbar
 import com.mediciplanner.app.core.util.UnitHelper
 import com.mediciplanner.app.core.util.formatTime
 import com.mediciplanner.app.data.local.entity.FoodRule
@@ -743,11 +745,19 @@ fun MedicineFormSlotItem(
                                 .testTag("medicine_form_${medicineIndex}_food_rule_dropdown_$slotTag")
                         )
 
+                        val foodRuleMenuScrollState = rememberScrollState()
+                        LaunchedEffect(foodRuleDropdownExpanded) {
+                            if (foodRuleDropdownExpanded) {
+                                foodRuleMenuScrollState.scrollTo(0)
+                            }
+                        }
                         ExposedDropdownMenu(
                             expanded = foodRuleDropdownExpanded,
                             onDismissRequest = { foodRuleDropdownExpanded = false },
+                            scrollState = foodRuleMenuScrollState,
                             modifier = Modifier
                                 .heightIn(max = 280.dp)
+                                .verticalScrollbar(foodRuleMenuScrollState)
                                 .testTag("medicine_form_${medicineIndex}_food_rule_menu_$slotTag")
                         ) {
                             FoodRule.entries.forEach { rule ->

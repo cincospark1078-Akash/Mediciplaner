@@ -102,6 +102,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
@@ -125,6 +126,7 @@ import com.mediciplanner.app.core.theme.accessiblePrimaryAccent
 import com.mediciplanner.app.core.theme.accessibleSemanticAccent
 import com.mediciplanner.app.ui.components.ApplyModalWindowBlurBehind
 import com.mediciplanner.app.ui.components.RegisterDropdownFocusScrim
+import com.mediciplanner.app.ui.components.verticalScrollbar
 import com.mediciplanner.app.core.util.DoseAmountHelper
 import com.mediciplanner.app.core.util.OngoingStockCalculator
 import com.mediciplanner.app.core.util.UnitHelper
@@ -517,11 +519,19 @@ fun MedicineFormCard(
                                     .testTag("medicine_form_${index}_type_dropdown")
                             )
 
+                            val typeMenuScrollState = rememberScrollState()
+                            LaunchedEffect(typeDropdownExpanded) {
+                                if (typeDropdownExpanded) {
+                                    typeMenuScrollState.scrollTo(0)
+                                }
+                            }
                             ExposedDropdownMenu(
                                 expanded = typeDropdownExpanded,
                                 onDismissRequest = { typeDropdownExpanded = false },
+                                scrollState = typeMenuScrollState,
                                 modifier = Modifier
                                     .heightIn(max = 280.dp)
+                                    .verticalScrollbar(typeMenuScrollState)
                                     .testTag("medicine_form_${index}_type_menu")
                             ) {
                                 MedicineType.entries.forEach { type ->
@@ -1379,11 +1389,19 @@ fun MedicineFormCard(
                                                 .testTag("medicine_form_${index}_common_food_rule_dropdown")
                                         )
 
+                                        val commonFoodRuleMenuScrollState = rememberScrollState()
+                                        LaunchedEffect(commonFoodRuleDropdownExpanded) {
+                                            if (commonFoodRuleDropdownExpanded) {
+                                                commonFoodRuleMenuScrollState.scrollTo(0)
+                                            }
+                                        }
                                         ExposedDropdownMenu(
                                             expanded = commonFoodRuleDropdownExpanded,
                                             onDismissRequest = { commonFoodRuleDropdownExpanded = false },
+                                            scrollState = commonFoodRuleMenuScrollState,
                                             modifier = Modifier
                                                 .heightIn(max = 280.dp)
+                                                .verticalScrollbar(commonFoodRuleMenuScrollState)
                                                 .testTag("medicine_form_${index}_common_food_rule_menu")
                                         ) {
                                             FoodRule.entries.forEach { rule ->

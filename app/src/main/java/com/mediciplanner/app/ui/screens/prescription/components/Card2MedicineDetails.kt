@@ -71,6 +71,8 @@ import com.mediciplanner.app.core.theme.accessibleSemanticAccent
 import com.mediciplanner.app.core.util.UnitHelper
 import com.mediciplanner.app.data.local.entity.MedicineType
 import com.mediciplanner.app.ui.screens.prescription.DraftMedicine
+import androidx.compose.runtime.LaunchedEffect
+import com.mediciplanner.app.ui.components.verticalScrollbar
 import com.mediciplanner.app.ui.screens.prescription.getMedicineTypeResId
 import com.mediciplanner.app.ui.screens.prescription.getUnitResId
 
@@ -531,7 +533,19 @@ fun Card2MedicineDetails(
                             .padding(top = 4.dp)
                             .testTag("medicine_type_menu")
                     ) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
+                        val typeMenuScrollState = rememberScrollState()
+                        LaunchedEffect(typeDropdownExpanded) {
+                            if (typeDropdownExpanded) {
+                                typeMenuScrollState.scrollTo(0)
+                            }
+                        }
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 260.dp)
+                                .verticalScrollbar(typeMenuScrollState)
+                                .verticalScroll(typeMenuScrollState)
+                        ) {
                             medicineTypes.forEachIndexed { entryIdx, type ->
                                 val isSelected = draftMedicine.type == type
                                 if (entryIdx > 0) {

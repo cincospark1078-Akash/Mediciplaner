@@ -116,6 +116,7 @@ import com.mediciplanner.app.data.preferences.ThemePreferences
 import com.mediciplanner.app.ui.components.AccessibleTimeInputDialog
 import com.mediciplanner.app.ui.components.DropdownFocusScrimOverlay
 import com.mediciplanner.app.ui.components.LocalDropdownFocusScrim
+import com.mediciplanner.app.ui.components.verticalScrollbar
 import com.mediciplanner.app.ui.screens.home.toBengaliDigits
 import com.mediciplanner.app.ui.screens.prescription.components.Card1BaseInfo
 import com.mediciplanner.app.ui.screens.prescription.components.CreatePrescriptionStep
@@ -1406,14 +1407,20 @@ private fun ValidationErrorChecklistBanner(
                 enter = expandVertically() + fadeIn(),
                 exit = shrinkVertically() + fadeOut()
             ) {
+                val itemsScrollState = rememberScrollState()
+                val issueKeys = remember(issues) { issues.map { it.id } }
+                LaunchedEffect(isExpanded, issueKeys) {
+                    itemsScrollState.scrollTo(0)
+                }
                 Column(modifier = Modifier.fillMaxWidth()) {
                     HorizontalDivider(color = MediciTheme.colors.warning.copy(alpha = 0.25f))
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(max = 180.dp)
-                            .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                            .verticalScrollbar(itemsScrollState)
+                            .verticalScroll(itemsScrollState)
+                            .padding(start = 12.dp, end = 14.dp, top = 8.dp, bottom = 8.dp)
                             .testTag("validation_checklist_items_container"),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {

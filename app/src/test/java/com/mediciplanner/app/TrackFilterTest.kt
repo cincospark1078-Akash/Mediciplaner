@@ -1,6 +1,9 @@
 package com.mediciplanner.app
 
 import android.content.Context
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -9,17 +12,23 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onChild
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewModelScope
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -773,9 +782,11 @@ class TrackFilterTest {
         // Tap main-screen "ধরন" dropdown pill -> pick single value (SYRUP) -> replaces setOf(TABLET, CAPSULE) and auto-collapses
         composeTestRule.onNodeWithTag("track_quick_filter_type").performScrollTo().performClick()
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
-            composeTestRule.hasNodeWithTag("track_quick_type_option_syrup")
+            composeTestRule.hasNodeWithTag("track_quick_type_dropdown_list_options")
         }
-        composeTestRule.onNodeWithTag("track_quick_type_option_syrup").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("track_quick_type_dropdown_list_options")
+            .performScrollToNode(hasTestTag("track_quick_type_option_syrup"))
+        composeTestRule.onNodeWithTag("track_quick_type_option_syrup").performClick()
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
             !composeTestRule.hasNodeWithTag("track_quick_type_dropdown_list")
         }
@@ -785,9 +796,11 @@ class TrackFilterTest {
         // Tap main-screen "নিয়ম" dropdown pill -> pick BEFORE -> updates immediately and auto-collapses
         composeTestRule.onNodeWithTag("track_quick_filter_food_rule").performScrollTo().performClick()
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
-            composeTestRule.hasNodeWithTag("track_quick_food_rule_option_before")
+            composeTestRule.hasNodeWithTag("track_quick_food_rule_dropdown_list_options")
         }
-        composeTestRule.onNodeWithTag("track_quick_food_rule_option_before").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("track_quick_food_rule_dropdown_list_options")
+            .performScrollToNode(hasTestTag("track_quick_food_rule_option_before"))
+        composeTestRule.onNodeWithTag("track_quick_food_rule_option_before").performClick()
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
             !composeTestRule.hasNodeWithTag("track_quick_food_rule_dropdown_list")
         }
@@ -888,9 +901,11 @@ class TrackFilterTest {
         // সময়সূচী dropdown থেকে "সব" বাছলে শুধু slot ক্লিয়ার হবে, CAPSULE + BEFORE সক্রিয় থাকবে ও সেকলো ফিরবে
         composeTestRule.onNodeWithTag("track_quick_filter_slot").performScrollTo().performClick()
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
-            composeTestRule.hasNodeWithTag("track_quick_slot_option_all")
+            composeTestRule.hasNodeWithTag("track_quick_slot_dropdown_list_options")
         }
-        composeTestRule.onNodeWithTag("track_quick_slot_option_all").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("track_quick_slot_dropdown_list_options")
+            .performScrollToNode(hasTestTag("track_quick_slot_option_all"))
+        composeTestRule.onNodeWithTag("track_quick_slot_option_all").performClick()
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
             !composeTestRule.hasNodeWithTag("track_quick_slot_dropdown_list") &&
                 composeTestRule.hasNodeWithTag("history_dose_$secloSchedId")
@@ -1401,6 +1416,138 @@ class TrackFilterTest {
             .assertIsDisplayed()
         composeTestRule.onAllNodesWithText(context.getString(R.string.track_upcoming_date_banner))
             .assertCountEquals(1)
+    }
+
+    @Test
+    fun quickFilterOverlay_boundedHeightScrimDismissBackHandlerAndPreservedTags(): Unit = runBlocking {
+        seedDose("নাপা", MedicineType.TABLET, FoodRule.AFTER, DoseSlot.MORNING, "08:00")
+        seedDose("সেকলো", MedicineType.CAPSULE, FoodRule.BEFORE, DoseSlot.NIGHT, "21:00")
+
+        var backDispatcher: OnBackPressedDispatcher? = null
+        composeTestRule.setContent {
+            backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+            MediciTheme {
+                TrackScreen(trackViewModelOverride = viewModel)
+            }
+        }
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("track_quick_filter_type")
+        }
+
+        // Open ধরন overlay -> dimmed scrim appears, picker height is capped <= 260.dp, last item scrolls into view
+        composeTestRule.onNodeWithTag("track_quick_filter_type").performScrollTo().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("track_quick_filter_scrim") &&
+                composeTestRule.hasNodeWithTag("track_quick_type_dropdown_list")
+        }
+        composeTestRule.waitForIdle()
+        val typeBounds = composeTestRule.onNodeWithTag("track_quick_type_dropdown_list").getUnclippedBoundsInRoot()
+        val typeHeight = typeBounds.bottom - typeBounds.top
+        assertTrue("Expected ধরন picker height ($typeHeight) <= 261.dp", typeHeight <= 261.dp)
+        composeTestRule.onNodeWithTag("track_quick_type_option_all").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("track_quick_type_dropdown_list_options")
+            .performScrollToNode(hasTestTag("track_quick_type_option_injection"))
+        composeTestRule.onNodeWithTag("track_quick_type_option_injection").assertIsDisplayed()
+
+        // Switch directly to নিয়ম while ধরন is scrolled to the bottom -> scroll resets to top
+        composeTestRule.onNodeWithTag("track_quick_filter_food_rule").performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("track_quick_food_rule_dropdown_list_options")
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("track_quick_food_rule_option_all").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("track_quick_food_rule_dropdown_list_options")
+            .performScrollToNode(hasTestTag("track_quick_food_rule_option_any"))
+        composeTestRule.onNodeWithTag("track_quick_food_rule_option_any").assertIsDisplayed()
+
+        // Switch back to ধরন -> scroll must reset to index 0 (track_quick_type_option_all visible)
+        composeTestRule.onNodeWithTag("track_quick_filter_type").performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("track_quick_type_dropdown_list_options")
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("track_quick_type_option_all").assertIsDisplayed()
+
+        // Tap outside scrim (below picker menu) -> dismisses overlay without changing active filters
+        composeTestRule.onRoot().performTouchInput {
+            click(Offset(centerX, (typeBounds.bottom + 24.dp).toPx().coerceAtMost(height - 16f)))
+        }
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            !composeTestRule.hasNodeWithTag("track_quick_type_dropdown_list") &&
+                !composeTestRule.hasNodeWithTag("track_quick_filter_scrim")
+        }
+        assertFalse(viewModel.uiState.value.hasActiveFilters)
+
+        // Open নিয়ম overlay -> bounded height, last option reachable, BackHandler dismisses overlay
+        composeTestRule.onNodeWithTag("track_quick_filter_food_rule").performScrollTo().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("track_quick_filter_scrim") &&
+                composeTestRule.hasNodeWithTag("track_quick_food_rule_dropdown_list_options")
+        }
+        composeTestRule.waitForIdle()
+        val ruleBounds = composeTestRule.onNodeWithTag("track_quick_food_rule_dropdown_list").getUnclippedBoundsInRoot()
+        val ruleHeight = ruleBounds.bottom - ruleBounds.top
+        assertTrue("Expected নিয়ম picker height ($ruleHeight) <= 261.dp", ruleHeight <= 261.dp)
+        composeTestRule.onNodeWithTag("track_quick_food_rule_dropdown_list_options")
+            .performScrollToNode(hasTestTag("track_quick_food_rule_option_any"))
+        composeTestRule.onNodeWithTag("track_quick_food_rule_option_any").assertIsDisplayed()
+
+        composeTestRule.runOnUiThread {
+            backDispatcher?.onBackPressed()
+        }
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            !composeTestRule.hasNodeWithTag("track_quick_food_rule_dropdown_list") &&
+                !composeTestRule.hasNodeWithTag("track_quick_filter_scrim")
+        }
+        assertFalse(viewModel.uiState.value.hasActiveFilters)
+    }
+
+    @Test
+    fun quickFilterOverlay_emptyDay_doesNotShiftAddPrescriptionButton(): Unit = runBlocking {
+        var addPrescriptionClicked = false
+        composeTestRule.setContent {
+            MediciTheme {
+                TrackScreen(
+                    trackViewModelOverride = viewModel,
+                    onNavigateToPrescription = { addPrescriptionClicked = true }
+                )
+            }
+        }
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("track_empty_state_action_button") &&
+                composeTestRule.hasNodeWithTag("track_quick_filter_type")
+        }
+        composeTestRule.waitForIdle()
+
+        val ctaBefore = composeTestRule.onNodeWithTag("track_empty_state_action_button").getUnclippedBoundsInRoot()
+
+        // Open ধরন picker -> must float as overlay without shifting EmptyStateView CTA downward
+        composeTestRule.onNodeWithTag("track_quick_filter_type").performScrollTo().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("track_quick_type_dropdown_list") &&
+                composeTestRule.hasNodeWithTag("track_quick_filter_scrim")
+        }
+        composeTestRule.waitForIdle()
+
+        val typeBounds = composeTestRule.onNodeWithTag("track_quick_type_dropdown_list").getUnclippedBoundsInRoot()
+        assertTrue("Expected ধরন picker height <= 261.dp", (typeBounds.bottom - typeBounds.top) <= 261.dp)
+
+        val ctaWhileOpen = composeTestRule.onNodeWithTag("track_empty_state_action_button").getUnclippedBoundsInRoot()
+        assertEquals(ctaBefore.top, ctaWhileOpen.top)
+        assertEquals(ctaBefore.bottom, ctaWhileOpen.bottom)
+
+        // Dismiss via scrim -> CTA remains unclipped and clickable
+        composeTestRule.onRoot().performTouchInput {
+            click(Offset(centerX, (typeBounds.bottom + 24.dp).toPx().coerceAtMost(height - 16f)))
+        }
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            !composeTestRule.hasNodeWithTag("track_quick_filter_scrim")
+        }
+        composeTestRule.onNodeWithTag("track_empty_state_action_button")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
+        assertTrue(addPrescriptionClicked)
     }
 
     private fun ComposeContentTestRule.hasNodeWithTag(tag: String): Boolean {

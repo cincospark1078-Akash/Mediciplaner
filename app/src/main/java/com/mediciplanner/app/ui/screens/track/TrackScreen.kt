@@ -1,6 +1,7 @@
 package com.mediciplanner.app.ui.screens.track
 
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -14,20 +15,26 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -77,8 +84,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -88,17 +99,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.lerp
+import com.mediciplanner.app.ui.navigation.LocalBottomBarScrimController
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -111,9 +130,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import kotlin.math.roundToInt
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -126,6 +148,7 @@ import com.mediciplanner.app.ui.components.LateDoseConfirmDialog
 import com.mediciplanner.app.ui.components.ApplyModalWindowBlurBehind
 import com.mediciplanner.app.ui.components.mediciBackdrop
 import com.mediciplanner.app.ui.components.modalBackdropScrimColor
+import com.mediciplanner.app.ui.components.verticalScrollbar
 import com.mediciplanner.app.core.util.formatTime
 import com.mediciplanner.app.data.local.entity.DoseSlot
 import com.mediciplanner.app.data.local.entity.FoodRule
@@ -217,8 +240,15 @@ fun TrackScreen(
     val historyScrollState = rememberScrollState()
     val coroutineScope = rememberCoroutineScope()
     var historySectionOffsetY by remember { mutableIntStateOf(0) }
+    var overlayRootTopY by remember { mutableFloatStateOf(0f) }
+    var quickFilterRowBottomY by remember { mutableFloatStateOf(0f) }
+    var quickFilterMeasuredScrollY by remember { mutableIntStateOf(0) }
     val isSelectedDateToday = selectedDate == uiState.todayDate
     val isFutureDate = uiState.isFutureDate
+
+    BackHandler(enabled = expandedQuickFilter != null) {
+        expandedQuickFilter = null
+    }
 
     val activeSheetFilterCount = uiState.selectedSlots.size +
         uiState.selectedTypes.size +
@@ -293,17 +323,44 @@ fun TrackScreen(
             )
         }
 
-        // Scrollable summary, filters, and history/empty region strictly clipped below pinned header
-        Column(
+        // Scrollable summary, filters, and history/empty region with anchored dropdown overlay
+        val density = LocalDensity.current
+        val navBarBottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val navClearanceDp = 104.dp + navBarBottomInset
+        val navClearancePx = with(density) { navClearanceDp.toPx() }
+        val menuGapPx = with(density) { 6.dp.toPx() }
+
+        BoxWithConstraints(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
                 .zIndex(0f)
                 .clipToBounds()
-                .verticalScroll(historyScrollState)
-                .padding(top = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .onGloballyPositioned { overlayRootTopY = it.positionInWindow().y }
         ) {
+            val containerHeightPx = constraints.maxHeight.toFloat()
+
+            LaunchedEffect(expandedQuickFilter) {
+                if (expandedQuickFilter != null && containerHeightPx > 0f && quickFilterRowBottomY > overlayRootTopY) {
+                    val currentAnchorBottom = quickFilterRowBottomY - overlayRootTopY
+                    val desiredMenuSpace = with(density) { (156.dp + 6.dp).toPx() }
+                    val usableBottom = containerHeightPx - navClearancePx
+                    val overflow = (currentAnchorBottom + desiredMenuSpace) - usableBottom
+                    if (overflow > 0f) {
+                        val targetScroll = (historyScrollState.value + overflow.roundToInt())
+                            .coerceAtMost(historyScrollState.maxValue)
+                        historyScrollState.scrollTo(targetScroll)
+                    }
+                }
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(historyScrollState)
+                    .padding(top = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
             // 2. PROGRESS RING (Same formula as Home: taken, missed, scheduled)
             if (uiState.totalDosesForDate > 0) {
                 val progressTitle = stringResource(
@@ -424,7 +481,6 @@ fun TrackScreen(
             }
 
             // Compact 3-dropdown quick-filter pill row (single-select entry matching chip dimensions)
-            val allLabel = stringResource(R.string.filter_slot_all)
             QuickFilterDropdownRow(
                 selectedSlots = uiState.selectedSlots,
                 selectedTypes = uiState.selectedTypes,
@@ -433,96 +489,12 @@ fun TrackScreen(
                 accentColor = accentColor,
                 onToggleField = { field ->
                     expandedQuickFilter = if (expandedQuickFilter == field) null else field
+                },
+                modifier = Modifier.onGloballyPositioned {
+                    quickFilterRowBottomY = it.positionInWindow().y + it.size.height
+                    quickFilterMeasuredScrollY = historyScrollState.value
                 }
             )
-
-            // In-place single-select picker (avoids PopupWindow / BLASTBufferQueue logs)
-            AnimatedVisibility(
-                visible = expandedQuickFilter != null,
-                enter = expandVertically(tween(150)) + fadeIn(tween(120)),
-                exit = shrinkVertically(tween(130)) + fadeOut(tween(100))
-            ) {
-                Box(modifier = Modifier.padding(horizontal = horizontalPadding)) {
-                    when (expandedQuickFilter) {
-                        QuickDropdownField.SLOT -> {
-                            val selectedSlotItems = DoseSlot.entries
-                                .filter { it in uiState.selectedSlots }
-                                .map { it to stringResource(getDoseSlotResId(it)) }
-                            QuickSingleSelectList(
-                                options = listOf(null to allLabel) + DoseSlot.entries.map { slot ->
-                                    slot to stringResource(getDoseSlotResId(slot))
-                                },
-                                selectedOption = uiState.selectedSlots.singleOrNull(),
-                                isAllSelected = uiState.selectedSlots.isEmpty(),
-                                optionTag = { slot ->
-                                    if (slot == null) "track_quick_slot_option_all"
-                                    else "track_quick_slot_option_${slot.name.lowercase()}"
-                                },
-                                accentColor = accentColor,
-                                onSelect = { slot ->
-                                    trackViewModel.selectSlot(slot)
-                                    expandedQuickFilter = null
-                                },
-                                containerTestTag = "track_quick_slot_dropdown_list",
-                                multiSelections = selectedSlotItems,
-                                onRemoveSelection = { slot -> trackViewModel.toggleSlotFilter(slot) }
-                            )
-                        }
-
-                        QuickDropdownField.TYPE -> {
-                            val selectedTypeItems = MedicineType.entries
-                                .filter { it in uiState.selectedTypes }
-                                .map { it to stringResource(getMedicineTypeResId(it)) }
-                            QuickSingleSelectList(
-                                options = listOf(null to allLabel) + MedicineType.entries.map { type ->
-                                    type to stringResource(getMedicineTypeResId(type))
-                                },
-                                selectedOption = uiState.selectedTypes.singleOrNull(),
-                                isAllSelected = uiState.selectedTypes.isEmpty(),
-                                optionTag = { type ->
-                                    if (type == null) "track_quick_type_option_all"
-                                    else "track_quick_type_option_${type.name.lowercase()}"
-                                },
-                                accentColor = accentColor,
-                                onSelect = { type ->
-                                    trackViewModel.setSingleTypeFilter(type)
-                                    expandedQuickFilter = null
-                                },
-                                containerTestTag = "track_quick_type_dropdown_list",
-                                multiSelections = selectedTypeItems,
-                                onRemoveSelection = { type -> trackViewModel.toggleTypeFilter(type) }
-                            )
-                        }
-
-                        QuickDropdownField.FOOD_RULE -> {
-                            val selectedFoodRuleItems = FoodRule.entries
-                                .filter { it in uiState.selectedFoodRules }
-                                .map { it to stringResource(getFoodRuleResId(it)) }
-                            QuickSingleSelectList(
-                                options = listOf(null to allLabel) + FoodRule.entries.map { rule ->
-                                    rule to stringResource(getFoodRuleResId(rule))
-                                },
-                                selectedOption = uiState.selectedFoodRules.singleOrNull(),
-                                isAllSelected = uiState.selectedFoodRules.isEmpty(),
-                                optionTag = { rule ->
-                                    if (rule == null) "track_quick_food_rule_option_all"
-                                    else "track_quick_food_rule_option_${rule.name.lowercase()}"
-                                },
-                                accentColor = accentColor,
-                                onSelect = { rule ->
-                                    trackViewModel.setSingleFoodRuleFilter(rule)
-                                    expandedQuickFilter = null
-                                },
-                                containerTestTag = "track_quick_food_rule_dropdown_list",
-                                multiSelections = selectedFoodRuleItems,
-                                onRemoveSelection = { rule -> trackViewModel.toggleFoodRuleFilter(rule) }
-                            )
-                        }
-
-                        null -> Unit
-                    }
-                }
-            }
 
             // History / Empty Content
             Box(
@@ -552,7 +524,10 @@ fun TrackScreen(
                         when {
                             isFilteredEmpty -> {
                                 emptyActionLabel = stringResource(R.string.track_clear_filters)
-                                emptyActionClick = { trackViewModel.clearAllFilters() }
+                                emptyActionClick = {
+                                    expandedQuickFilter = null
+                                    trackViewModel.clearAllFilters()
+                                }
                             }
                             selectedDate != uiState.todayDate -> {
                                 emptyActionLabel = stringResource(R.string.track_empty_action_today)
@@ -651,7 +626,10 @@ fun TrackScreen(
                                 )
                                 if (uiState.hasActiveFilters) {
                                     OutlinedButton(
-                                        onClick = { trackViewModel.clearAllFilters() },
+                                        onClick = {
+                                            expandedQuickFilter = null
+                                            trackViewModel.clearAllFilters()
+                                        },
                                         shape = RoundedCornerShape(14.dp),
                                         border = BorderStroke(1.dp, accentColor.copy(alpha = 0.7f)),
                                         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
@@ -705,6 +683,219 @@ fun TrackScreen(
                     .navigationBarsPadding()
                     .height(112.dp)
             )
+            }
+
+            // Soft vertical gradient backdrop scrim + anchored bounded dropdown overlay (avoids PopupWindow / BLASTBufferQueue logs)
+            val isDarkOverlay = MediciTheme.colors.isDark
+            val scrimColorStops = remember(isDarkOverlay) {
+                if (isDarkOverlay) {
+                    listOf(
+                        0.00f to Color.Black.copy(alpha = 0.14f),
+                        0.20f to Color.Black.copy(alpha = 0.24f),
+                        0.50f to Color.Black.copy(alpha = 0.36f),
+                        1.00f to Color.Black.copy(alpha = 0.44f)
+                    )
+                } else {
+                    listOf(
+                        0.00f to Color.Black.copy(alpha = 0.10f),
+                        0.20f to Color.Black.copy(alpha = 0.18f),
+                        0.50f to Color.Black.copy(alpha = 0.28f),
+                        1.00f to Color.Black.copy(alpha = 0.36f)
+                    )
+                }
+            }
+            val bottomBarScrimController = LocalBottomBarScrimController.current
+
+            val scrimInteraction = remember { MutableInteractionSource() }
+            val allLabel = stringResource(R.string.filter_slot_all)
+            var lastExpandedField by remember { mutableStateOf<QuickDropdownField?>(null) }
+            if (expandedQuickFilter != null) {
+                lastExpandedField = expandedQuickFilter
+            }
+
+            // Track anchor continuously against live scroll offset to avoid 1-frame lag during scrollTo adjustments.
+            val containerHeightPxInt = containerHeightPx.roundToInt().coerceAtLeast(0)
+            val rawScrimTopPx = if (quickFilterRowBottomY > overlayRootTopY) {
+                ((quickFilterRowBottomY - overlayRootTopY) - (historyScrollState.value - quickFilterMeasuredScrollY))
+                    .coerceIn(0f, containerHeightPx)
+            } else {
+                0f
+            }
+            val scrimTopPxInt = rawScrimTopPx.roundToInt().coerceIn(0, containerHeightPxInt)
+            val bottomNavScrimHeightPxInt = if (bottomBarScrimController != null && bottomBarScrimController.navBarHeightPx > 0) {
+                bottomBarScrimController.navBarHeightPx.coerceAtMost(containerHeightPxInt - scrimTopPxInt)
+            } else {
+                0
+            }
+            val scrimBottomPxInt = (containerHeightPxInt - bottomNavScrimHeightPxInt).coerceIn(scrimTopPxInt, containerHeightPxInt)
+            val scrimHeightPxInt = (scrimBottomPxInt - scrimTopPxInt).coerceAtLeast(0)
+            val safeTotalScrimHeightPx = (containerHeightPxInt - scrimTopPxInt).coerceAtLeast(1).toFloat()
+            val trackScrimBrush = remember(scrimColorStops, safeTotalScrimHeightPx) {
+                Brush.verticalGradient(
+                    colorStops = scrimColorStops.toTypedArray(),
+                    startY = 0f,
+                    endY = safeTotalScrimHeightPx
+                )
+            }
+            val navScrimStartYPx = -scrimHeightPxInt.toFloat()
+            val navScrimEndYPx = (safeTotalScrimHeightPx - scrimHeightPxInt.toFloat()).coerceAtLeast(navScrimStartYPx + 1f)
+
+            SideEffect {
+                bottomBarScrimController?.let { controller ->
+                    val shouldShow = expandedQuickFilter != null
+                    if (controller.isVisible != shouldShow) controller.isVisible = shouldShow
+                    if (controller.colorStops != scrimColorStops) controller.colorStops = scrimColorStops
+                    if (controller.gradientStartYPx != navScrimStartYPx) controller.gradientStartYPx = navScrimStartYPx
+                    if (controller.gradientEndYPx != navScrimEndYPx) controller.gradientEndYPx = navScrimEndYPx
+                    if (controller.onDismiss == null) controller.onDismiss = { expandedQuickFilter = null }
+                }
+            }
+            DisposableEffect(bottomBarScrimController) {
+                onDispose {
+                    bottomBarScrimController?.apply {
+                        isVisible = false
+                        onDismiss = null
+                    }
+                }
+            }
+
+            val rawAnchorBottomPx = scrimTopPxInt.toFloat() + menuGapPx
+            val minPickerHeightPx = with(density) { 120.dp.toPx() }
+            val maxTopPx = (containerHeightPx - navClearancePx - minPickerHeightPx).coerceAtLeast(0f)
+            val pickerTopPx = rawAnchorBottomPx.coerceIn(0f, maxTopPx)
+            val availableBelowDp = with(density) {
+                (containerHeightPx - navClearancePx - pickerTopPx).coerceAtLeast(0f).toDp()
+            }
+            val pickerMaxHeight = minOf(260.dp, availableBelowDp.coerceAtLeast(120.dp))
+
+            androidx.compose.animation.AnimatedVisibility(
+                visible = expandedQuickFilter != null,
+                enter = fadeIn(tween(150)),
+                exit = fadeOut(tween(120)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .offset { IntOffset(0, scrimTopPxInt) }
+                    .layout { measurable, constraints ->
+                        val placeable = measurable.measure(
+                            constraints.copy(
+                                minHeight = scrimHeightPxInt,
+                                maxHeight = scrimHeightPxInt
+                            )
+                        )
+                        layout(placeable.width, scrimHeightPxInt) {
+                            placeable.place(0, 0)
+                        }
+                    }
+                    .zIndex(1f)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(trackScrimBrush)
+                        .clickable(
+                            interactionSource = scrimInteraction,
+                            indication = null
+                        ) { expandedQuickFilter = null }
+                        .testTag("track_quick_filter_scrim")
+                )
+            }
+
+            androidx.compose.animation.AnimatedVisibility(
+                visible = expandedQuickFilter != null,
+                enter = expandVertically(tween(160)) + fadeIn(tween(120)),
+                exit = shrinkVertically(tween(130)) + fadeOut(tween(100)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .offset { IntOffset(0, pickerTopPx.roundToInt()) }
+                    .padding(horizontal = horizontalPadding)
+                    .zIndex(2f)
+            ) {
+                val activePickerField = expandedQuickFilter ?: lastExpandedField
+                when (activePickerField) {
+                    QuickDropdownField.SLOT -> {
+                        val selectedSlotItems = DoseSlot.entries
+                            .filter { it in uiState.selectedSlots }
+                            .map { it to stringResource(getDoseSlotResId(it)) }
+                        QuickSingleSelectList(
+                            options = listOf(null to allLabel) + DoseSlot.entries.map { slot ->
+                                slot to stringResource(getDoseSlotResId(slot))
+                            },
+                            selectedOption = uiState.selectedSlots.singleOrNull(),
+                            isAllSelected = uiState.selectedSlots.isEmpty(),
+                            optionTag = { slot ->
+                                if (slot == null) "track_quick_slot_option_all"
+                                else "track_quick_slot_option_${slot.name.lowercase()}"
+                            },
+                            accentColor = accentColor,
+                            onSelect = { slot ->
+                                trackViewModel.selectSlot(slot)
+                                expandedQuickFilter = null
+                            },
+                            containerTestTag = "track_quick_slot_dropdown_list",
+                            multiSelections = selectedSlotItems,
+                            onRemoveSelection = { slot -> trackViewModel.toggleSlotFilter(slot) },
+                            maxHeight = pickerMaxHeight,
+                            resetScrollKey = expandedQuickFilter
+                        )
+                    }
+
+                    QuickDropdownField.TYPE -> {
+                        val selectedTypeItems = MedicineType.entries
+                            .filter { it in uiState.selectedTypes }
+                            .map { it to stringResource(getMedicineTypeResId(it)) }
+                        QuickSingleSelectList(
+                            options = listOf(null to allLabel) + MedicineType.entries.map { type ->
+                                type to stringResource(getMedicineTypeResId(type))
+                            },
+                            selectedOption = uiState.selectedTypes.singleOrNull(),
+                            isAllSelected = uiState.selectedTypes.isEmpty(),
+                            optionTag = { type ->
+                                if (type == null) "track_quick_type_option_all"
+                                else "track_quick_type_option_${type.name.lowercase()}"
+                            },
+                            accentColor = accentColor,
+                            onSelect = { type ->
+                                trackViewModel.setSingleTypeFilter(type)
+                                expandedQuickFilter = null
+                            },
+                            containerTestTag = "track_quick_type_dropdown_list",
+                            multiSelections = selectedTypeItems,
+                            onRemoveSelection = { type -> trackViewModel.toggleTypeFilter(type) },
+                            maxHeight = pickerMaxHeight,
+                            resetScrollKey = expandedQuickFilter
+                        )
+                    }
+
+                    QuickDropdownField.FOOD_RULE -> {
+                        val selectedFoodRuleItems = FoodRule.entries
+                            .filter { it in uiState.selectedFoodRules }
+                            .map { it to stringResource(getFoodRuleResId(it)) }
+                        QuickSingleSelectList(
+                            options = listOf(null to allLabel) + FoodRule.entries.map { rule ->
+                                rule to stringResource(getFoodRuleResId(rule))
+                            },
+                            selectedOption = uiState.selectedFoodRules.singleOrNull(),
+                            isAllSelected = uiState.selectedFoodRules.isEmpty(),
+                            optionTag = { rule ->
+                                if (rule == null) "track_quick_food_rule_option_all"
+                                else "track_quick_food_rule_option_${rule.name.lowercase()}"
+                            },
+                            accentColor = accentColor,
+                            onSelect = { rule ->
+                                trackViewModel.setSingleFoodRuleFilter(rule)
+                                expandedQuickFilter = null
+                            },
+                            containerTestTag = "track_quick_food_rule_dropdown_list",
+                            multiSelections = selectedFoodRuleItems,
+                            onRemoveSelection = { rule -> trackViewModel.toggleFoodRuleFilter(rule) },
+                            maxHeight = pickerMaxHeight,
+                            resetScrollKey = expandedQuickFilter
+                        )
+                    }
+
+                    null -> Unit
+                }
+            }
         }
     }
 
@@ -1647,26 +1838,48 @@ private fun <T> QuickSingleSelectList(
     containerTestTag: String,
     modifier: Modifier = Modifier,
     multiSelections: List<Pair<T, String>> = emptyList(),
-    onRemoveSelection: ((T) -> Unit)? = null
+    onRemoveSelection: ((T) -> Unit)? = null,
+    maxHeight: Dp = 260.dp,
+    resetScrollKey: Any? = null
 ) {
+    val cardColor = MediciTheme.colors.card
+    val isDark = MediciTheme.colors.isDark
+    val scrollbarThumbColor = MediciTheme.colors.textSecondary.copy(alpha = if (isDark) 0.65f else 0.50f)
+    val scrollbarTrackColor = MediciTheme.colors.outlineVariant.copy(alpha = if (isDark) 0.40f else 0.30f)
+    val listState = rememberLazyListState()
+
+    LaunchedEffect(containerTestTag, resetScrollKey) {
+        listState.scrollToItem(0)
+    }
+
+    val canScrollBackward by remember { derivedStateOf { listState.canScrollBackward } }
+    val canScrollForward by remember { derivedStateOf { listState.canScrollForward } }
+    val showMultiTrail = multiSelections.size >= 2 && onRemoveSelection != null
+
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = MediciTheme.colors.card,
+        color = cardColor,
         border = BorderStroke(
-            width = 1.dp,
-            color = if (MediciTheme.colors.isDark) {
-                MediciTheme.colors.outlineVariant
+            width = 1.25.dp,
+            color = if (isDark) {
+                MediciTheme.colors.outline.copy(alpha = 0.48f)
             } else {
-                MediciTheme.colors.textSecondary.copy(alpha = 0.28f)
+                MediciTheme.colors.textSecondary.copy(alpha = 0.35f)
             }
         ),
+        shadowElevation = 6.dp,
         tonalElevation = 0.dp,
         modifier = modifier
             .fillMaxWidth()
+            .heightIn(max = maxHeight)
             .testTag(containerTestTag)
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            if (multiSelections.size >= 2 && onRemoveSelection != null) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(cardColor)
+        ) {
+            if (showMultiTrail) {
                 val visibleSelections = multiSelections.take(MAX_VISIBLE_DROPDOWN_TRAIL_PILLS)
                 val overflowCount = multiSelections.size - visibleSelections.size
 
@@ -1687,7 +1900,7 @@ private fun <T> QuickSingleSelectList(
                             modifier = Modifier
                                 .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                                 .clip(CircleShape)
-                                .clickable { onRemoveSelection(item) }
+                                .clickable { onRemoveSelection?.invoke(item) }
                                 .semantics {
                                     role = Role.Button
                                     contentDescription = removeDesc
@@ -1697,7 +1910,7 @@ private fun <T> QuickSingleSelectList(
                         ) {
                             Surface(
                                 shape = CircleShape,
-                                color = accentColor.copy(alpha = if (MediciTheme.colors.isDark) 0.22f else 0.12f),
+                                color = accentColor.copy(alpha = if (isDark) 0.22f else 0.12f),
                                 border = BorderStroke(1.dp, accentColor.copy(alpha = 0.55f)),
                                 tonalElevation = 0.dp
                             ) {
@@ -1751,53 +1964,130 @@ private fun <T> QuickSingleSelectList(
                         }
                     }
                 }
+                HorizontalDivider(color = MediciTheme.colors.outlineVariant.copy(alpha = 0.7f))
             }
 
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(6.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                    .weight(1f, fill = false)
             ) {
-                options.forEach { (option, label) ->
-                    val isSelected = if (option == null) isAllSelected else option == selectedOption
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(
-                                if (isSelected) {
-                                    accentColor.copy(alpha = if (MediciTheme.colors.isDark) 0.22f else 0.12f)
-                                } else {
-                                    Color.Transparent
-                                }
+                LazyColumn(
+                    state = listState,
+                    contentPadding = PaddingValues(start = 6.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .drawWithContent {
+                            drawContent()
+                            val layoutInfo = listState.layoutInfo
+                            val totalItems = layoutInfo.totalItemsCount
+                            val visibleItems = layoutInfo.visibleItemsInfo
+                            if (totalItems > 0 && visibleItems.isNotEmpty() && (listState.canScrollForward || listState.canScrollBackward)) {
+                                val viewportHeight = layoutInfo.viewportSize.height.toFloat()
+                                val avgItemHeight = visibleItems.map { it.size }.average().toFloat().coerceAtLeast(1f)
+                                val estimatedContentHeight = (totalItems * avgItemHeight).coerceAtLeast(viewportHeight)
+                                val trackPadding = 8.dp.toPx()
+                                val trackHeight = (size.height - trackPadding * 2f).coerceAtLeast(1f)
+                                val minThumbHeight = 28.dp.toPx().coerceAtMost(trackHeight)
+                                val thumbHeight = ((viewportHeight / estimatedContentHeight) * trackHeight)
+                                    .coerceIn(minThumbHeight, trackHeight)
+                                val scrollRange = (estimatedContentHeight - viewportHeight).coerceAtLeast(1f)
+                                val currentScroll = (listState.firstVisibleItemIndex * avgItemHeight + listState.firstVisibleItemScrollOffset)
+                                    .coerceIn(0f, scrollRange)
+                                val fraction = (currentScroll / scrollRange).coerceIn(0f, 1f)
+                                val thumbTop = trackPadding + fraction * (trackHeight - thumbHeight)
+                                val barWidth = 4.dp.toPx()
+                                val barLeft = size.width - barWidth - 4.dp.toPx()
+                                val corner = CornerRadius(barWidth / 2f, barWidth / 2f)
+
+                                drawRoundRect(
+                                    color = scrollbarTrackColor,
+                                    topLeft = Offset(barLeft, trackPadding),
+                                    size = Size(barWidth, trackHeight),
+                                    cornerRadius = corner
+                                )
+                                drawRoundRect(
+                                    color = scrollbarThumbColor,
+                                    topLeft = Offset(barLeft, thumbTop),
+                                    size = Size(barWidth, thumbHeight),
+                                    cornerRadius = corner
+                                )
+                            }
+                        }
+                        .testTag("${containerTestTag}_options")
+                ) {
+                    items(
+                        items = options,
+                        key = { (option, _) -> optionTag(option) }
+                    ) { (option, label) ->
+                        val isSelected = if (option == null) isAllSelected else option == selectedOption
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(
+                                    if (isSelected) {
+                                        accentColor.copy(alpha = if (isDark) 0.22f else 0.12f)
+                                    } else {
+                                        Color.Transparent
+                                    }
+                                )
+                                .clickable { onSelect(option) }
+                                .padding(horizontal = 12.dp, vertical = 10.dp)
+                                .testTag(optionTag(option)),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                color = if (isSelected) accentColor else MediciTheme.colors.textPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
                             )
-                            .clickable { onSelect(option) }
-                            .padding(horizontal = 12.dp, vertical = 10.dp)
-                            .testTag(optionTag(option)),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                            color = if (isSelected) accentColor else MediciTheme.colors.textPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
-                        if (isSelected) {
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Icon(
-                                imageVector = Icons.Default.Check,
-                                contentDescription = null,
-                                tint = accentColor,
-                                modifier = Modifier.size(18.dp)
-                            )
+                            if (isSelected) {
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = null,
+                                    tint = accentColor,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
                     }
+                }
+
+                if (canScrollBackward) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(14.dp)
+                            .align(Alignment.TopCenter)
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(cardColor.copy(alpha = 0.96f), Color.Transparent)
+                                )
+                            )
+                    )
+                }
+
+                if (canScrollForward) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(20.dp)
+                            .align(Alignment.BottomCenter)
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(Color.Transparent, cardColor.copy(alpha = 0.96f))
+                                )
+                            )
+                    )
                 }
             }
         }
@@ -2540,6 +2830,13 @@ private fun MissedDosesBottomSheet(
     onMarkAllTaken: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val missedScrollState = rememberScrollState()
+    val missedListKey = remember(missedGrouped) {
+        missedGrouped.map { (slot, items) -> slot to items.size }
+    }
+    LaunchedEffect(missedListKey) {
+        missedScrollState.scrollTo(0)
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -2611,7 +2908,9 @@ private fun MissedDosesBottomSheet(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .verticalScroll(rememberScrollState()),
+                        .verticalScrollbar(missedScrollState)
+                        .verticalScroll(missedScrollState)
+                        .padding(end = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(MediciTheme.spacing.medium)
                 ) {
                     missedGrouped.forEach { (slotName, missedDoses) ->

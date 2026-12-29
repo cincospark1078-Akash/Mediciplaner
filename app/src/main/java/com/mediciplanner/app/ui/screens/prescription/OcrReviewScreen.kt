@@ -92,7 +92,10 @@ import com.mediciplanner.app.core.util.ParsedMedicine
 import com.mediciplanner.app.core.util.formatTime
 import com.mediciplanner.app.data.local.entity.DoseSlot
 import com.mediciplanner.app.data.local.entity.FoodRule
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.LaunchedEffect
 import com.mediciplanner.app.ui.components.AccessibleTimeInputDialog
+import com.mediciplanner.app.ui.components.verticalScrollbar
 import com.mediciplanner.app.ui.components.FullScreenImageDialog
 import com.mediciplanner.app.ui.screens.home.toBengaliDigits
 import java.util.Locale
@@ -1216,11 +1219,19 @@ private fun OcrReviewMedicineCard(
                         .testTag("ocr_review_food_rule_dropdown_$index")
                 )
 
+                val foodMenuScrollState = rememberScrollState()
+                LaunchedEffect(foodDropdownExpanded) {
+                    if (foodDropdownExpanded) {
+                        foodMenuScrollState.scrollTo(0)
+                    }
+                }
                 ExposedDropdownMenu(
                     expanded = foodDropdownExpanded,
                     onDismissRequest = { foodDropdownExpanded = false },
+                    scrollState = foodMenuScrollState,
                     modifier = Modifier
                         .heightIn(max = 280.dp)
+                        .verticalScrollbar(foodMenuScrollState)
                         .testTag("ocr_review_food_rule_menu_$index")
                 ) {
                     FoodRule.entries.forEach { rule ->

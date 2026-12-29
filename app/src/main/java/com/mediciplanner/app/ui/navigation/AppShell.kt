@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
@@ -14,6 +15,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -35,13 +37,22 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -55,6 +66,25 @@ import androidx.compose.ui.unit.dp
 import com.mediciplanner.app.core.theme.MediciTheme
 import com.mediciplanner.app.core.theme.floatingNav
 
+@Stable
+class BottomBarScrimController {
+    var isVisible by mutableStateOf(false)
+    var colorStops by mutableStateOf<List<Pair<Float, Color>>>(
+        listOf(
+            0.00f to Color.Black.copy(alpha = 0.10f),
+            0.20f to Color.Black.copy(alpha = 0.18f),
+            0.50f to Color.Black.copy(alpha = 0.28f),
+            1.00f to Color.Black.copy(alpha = 0.36f)
+        )
+    )
+    var gradientStartYPx by mutableFloatStateOf(0f)
+    var gradientEndYPx by mutableFloatStateOf(1f)
+    var onDismiss by mutableStateOf<(() -> Unit)?>(null)
+    var navBarHeightPx by mutableIntStateOf(0)
+}
+
+val LocalBottomBarScrimController = compositionLocalOf<BottomBarScrimController?> { null }
+
 /**
  * AppShell composable that wraps the primary layout Scaffold with the Floating Pill Navigation Bar.
  */
@@ -66,19 +96,67 @@ fun AppShell(
     modifier: Modifier = Modifier,
     content: @Composable (PaddingValues) -> Unit
 ) {
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MediciTheme.colors.surface)
-    ) {
-        content(PaddingValues(0.dp))
+    val bottomBarScrimController = remember { BottomBarScrimController() }
 
-        if (shouldShowBottomBar) {
-            FloatingBottomNavBar(
-                currentRoute = currentRoute,
-                onNavigateToDestination = onNavigateToDestination,
-                modifier = Modifier.align(Alignment.BottomCenter)
-            )
+    CompositionLocalProvider(LocalBottomBarScrimController provides bottomBarScrimController) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(MediciTheme.colors.surface)
+        ) {
+            content(PaddingValues(0.dp))
+
+            if (shouldShowBottomBar) {
+                val navFadeScrimAlpha by animateFloatAsState(
+                    targetValue = if (bottomBarScrimController.isVisible) 0f else 1f,
+                    animationSpec = tween(durationMillis = if (bottomBarScrimController.isVisible) 150 else 120),
+                    label = "nav_fade_scrim_alpha"
+                )
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .onGloballyPositioned { bottomBarScrimController.navBarHeightPx = it.size.height }
+                ) {
+                    FloatingBottomNavBar(
+                        currentRoute = currentRoute,
+                        onNavigateToDestination = onNavigateToDestination,
+                        fadeScrimAlpha = navFadeScrimAlpha
+                    )
+
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = bottomBarScrimController.isVisible,
+                        enter = fadeIn(tween(150)),
+                        exit = fadeOut(tween(120)),
+                        modifier = Modifier.matchParentSize()
+                    ) {
+                        val scrimInteraction = remember { MutableInteractionSource() }
+                        val navScrimBrush = remember(
+                            bottomBarScrimController.colorStops,
+                            bottomBarScrimController.gradientStartYPx,
+                            bottomBarScrimController.gradientEndYPx
+                        ) {
+                            Brush.verticalGradient(
+                                colorStops = bottomBarScrimController.colorStops.toTypedArray(),
+                                startY = bottomBarScrimController.gradientStartYPx,
+                                endY = bottomBarScrimController.gradientEndYPx
+                                    .coerceAtLeast(bottomBarScrimController.gradientStartYPx + 1f)
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(navScrimBrush)
+                                .clickable(
+                                    interactionSource = scrimInteraction,
+                                    indication = null
+                                ) { bottomBarScrimController.onDismiss?.invoke() }
+                                .testTag("bottom_nav_bar_scrim")
+                        )
+                    }
+                }
+            } else {
+                bottomBarScrimController.navBarHeightPx = 0
+            }
         }
     }
 }
@@ -96,12 +174,20 @@ fun AppShell(
 fun FloatingBottomNavBar(
     currentRoute: String?,
     onNavigateToDestination: (BottomNavDestination) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    fadeScrimAlpha: Float = 1f
 ) {
     val nav = MediciTheme.colors.floatingNav
-    val bottomFadeScrim = Brush.verticalGradient(
-        colors = listOf(Color.Transparent, nav.fadeMid, nav.fadeEnd)
-    )
+    val clampedFadeAlpha = fadeScrimAlpha.coerceIn(0f, 1f)
+    val bottomFadeScrim = remember(nav.fadeMid, nav.fadeEnd, clampedFadeAlpha) {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color.Transparent,
+                nav.fadeMid.copy(alpha = nav.fadeMid.alpha * clampedFadeAlpha),
+                nav.fadeEnd.copy(alpha = nav.fadeEnd.alpha * clampedFadeAlpha)
+            )
+        )
+    }
     val pillShape = RoundedCornerShape(50)
 
     Box(

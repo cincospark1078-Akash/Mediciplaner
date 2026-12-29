@@ -1,19 +1,27 @@
 package com.mediciplanner.app
 
 import android.content.Context
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertEquals
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.room.Room
@@ -281,6 +289,217 @@ class TrackCompactViewportUiTest {
                 bounds.left >= rootBounds.left - tolerance && bounds.right <= rootBounds.right + tolerance
             )
         }
+    }
+
+    @Test
+    fun compactViewport_quickFilterDropdowns_boundedAndClearBottomNavBar() = runBlocking<Unit> {
+        val fixedToday = LocalDate.of(2026, 12, 10)
+        val vm = TrackViewModel(
+            prescriptionRepository = prescriptionRepository,
+            reminderRepository = reminderRepository,
+            nowProvider = { LocalDateTime.of(fixedToday, LocalTime.of(10, 0)) }
+        ).also { createdViewModels.add(it) }
+
+        var backDispatcher: OnBackPressedDispatcher? = null
+        composeTestRule.setContent {
+            backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+            MediciTheme {
+                AppShell(
+                    currentRoute = BottomNavDestination.Track.route,
+                    shouldShowBottomBar = true,
+                    onNavigateToDestination = {}
+                ) {
+                    TrackScreen(
+                        trackViewModelOverride = vm,
+                        onNavigateToPrescription = {}
+                    )
+                }
+            }
+        }
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.nodeExists("track_empty_state_action_button") &&
+                composeTestRule.nodeExists("bottom_nav_bar")
+        }
+        composeTestRule.waitForIdle()
+
+        val rootBounds = composeTestRule.onRoot().getUnclippedBoundsInRoot()
+        val navBounds = composeTestRule.onNodeWithTag("bottom_nav_bar").getUnclippedBoundsInRoot()
+        val ctaBefore = composeTestRule.onNodeWithTag("track_empty_state_action_button").getUnclippedBoundsInRoot()
+        val tolerance = 1.dp
+
+        // Open ধরন (9 items) with multi-select trail (2 items)
+        vm.toggleTypeFilter(MedicineType.TABLET)
+        vm.toggleTypeFilter(MedicineType.CAPSULE)
+        composeTestRule.onNodeWithTag("track_quick_filter_type").performScrollTo().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.nodeExists("track_quick_type_dropdown_list") &&
+                composeTestRule.nodeExists("track_quick_type_dropdown_list_options") &&
+                composeTestRule.nodeExists("track_quick_filter_scrim") &&
+                composeTestRule.nodeExists("bottom_nav_bar_scrim") &&
+                composeTestRule.nodeExists("track_quick_type_dropdown_list_multi_trail")
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("bottom_nav_bar_scrim").assertIsDisplayed()
+
+        val typeBounds = composeTestRule.onNodeWithTag("track_quick_type_dropdown_list").getUnclippedBoundsInRoot()
+        assertTrue("ধরন height ${typeBounds.bottom - typeBounds.top} must be <= 261.dp", (typeBounds.bottom - typeBounds.top) <= 261.dp)
+        assertTrue("ধরন bottom (${typeBounds.bottom}) must clear bottom_nav_bar top (${navBounds.top})", typeBounds.bottom <= navBounds.top + tolerance)
+        assertTrue("ধরন must fit root width", typeBounds.left >= rootBounds.left - tolerance && typeBounds.right <= rootBounds.right + tolerance)
+        composeTestRule.onNodeWithTag("track_quick_type_dropdown_list_options")
+            .performScrollToNode(hasTestTag("track_quick_type_option_injection"))
+        composeTestRule.onNodeWithTag("track_quick_type_option_injection").assertIsDisplayed()
+
+        // EmptyStateView "প্রেসক্রিপশন যোগ করুন" button coordinates must not shift when overlay opens
+        val ctaWhileOpen = composeTestRule.onNodeWithTag("track_empty_state_action_button").getUnclippedBoundsInRoot()
+        assertEquals(ctaBefore.top, ctaWhileOpen.top)
+        assertEquals(ctaBefore.bottom, ctaWhileOpen.bottom)
+
+        // Dismiss via bottom_nav_bar_scrim tap -> both scrims and menu disappear cleanly
+        composeTestRule.onNodeWithTag("bottom_nav_bar_scrim").performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            !composeTestRule.nodeExists("track_quick_type_dropdown_list") &&
+                !composeTestRule.nodeExists("track_quick_filter_scrim") &&
+                !composeTestRule.nodeExists("bottom_nav_bar_scrim")
+        }
+
+        // Reopen ধরন, scroll to bottom, switch to নিয়ম and back to ধরন -> scroll resets to top
+        composeTestRule.onNodeWithTag("track_quick_filter_type").performScrollTo().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.nodeExists("track_quick_type_dropdown_list_options") &&
+                composeTestRule.nodeExists("bottom_nav_bar_scrim")
+        }
+        composeTestRule.onNodeWithTag("track_quick_type_dropdown_list_options")
+            .performScrollToNode(hasTestTag("track_quick_type_option_injection"))
+        composeTestRule.onNodeWithTag("track_quick_type_option_injection").assertIsDisplayed()
+
+        // Open নিয়ম (6 items), verify bounds + scroll reset + scroll to end, then dismiss via BackHandler
+        composeTestRule.onNodeWithTag("track_quick_filter_food_rule").performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.nodeExists("track_quick_food_rule_dropdown_list_options") &&
+                composeTestRule.nodeExists("track_quick_filter_scrim") &&
+                composeTestRule.nodeExists("bottom_nav_bar_scrim")
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("track_quick_food_rule_option_all").assertIsDisplayed()
+
+        val ruleBounds = composeTestRule.onNodeWithTag("track_quick_food_rule_dropdown_list").getUnclippedBoundsInRoot()
+        assertTrue("নিয়ম height ${ruleBounds.bottom - ruleBounds.top} must be <= 261.dp", (ruleBounds.bottom - ruleBounds.top) <= 261.dp)
+        assertTrue("নিয়ম bottom (${ruleBounds.bottom}) must clear bottom_nav_bar top (${navBounds.top})", ruleBounds.bottom <= navBounds.top + tolerance)
+        composeTestRule.onNodeWithTag("track_quick_food_rule_dropdown_list_options")
+            .performScrollToNode(hasTestTag("track_quick_food_rule_option_any"))
+        composeTestRule.onNodeWithTag("track_quick_food_rule_option_any").assertIsDisplayed()
+
+        // Switch back to ধরন -> starts at index 0
+        composeTestRule.onNodeWithTag("track_quick_filter_type").performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.nodeExists("track_quick_type_dropdown_list_options")
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("track_quick_type_option_all").assertIsDisplayed()
+
+        composeTestRule.runOnUiThread {
+            backDispatcher?.onBackPressed()
+        }
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            !composeTestRule.nodeExists("track_quick_type_dropdown_list") &&
+                !composeTestRule.nodeExists("track_quick_filter_scrim") &&
+                !composeTestRule.nodeExists("bottom_nav_bar_scrim")
+        }
+        repeat(4) {
+            composeTestRule.onRoot().performTouchInput {
+                swipeUp(startY = height * 0.72f, endY = height * 0.25f)
+            }
+            composeTestRule.waitForIdle()
+        }
+        val ctaAfterScroll = composeTestRule.onNodeWithTag("track_empty_state_action_button").assertIsDisplayed()
+            .getUnclippedBoundsInRoot()
+        assertTrue(
+            "CTA bottom (${ctaAfterScroll.bottom}) must clear bottom_nav_bar top (${navBounds.top})",
+            ctaAfterScroll.bottom <= navBounds.top + tolerance
+        )
+    }
+
+    @Test
+    fun compactViewport_largeFontScale_quickFilterOverlay_boundedAndClearsBottomNav() = runBlocking<Unit> {
+        val fixedToday = LocalDate.of(2026, 12, 10)
+        val vm = TrackViewModel(
+            prescriptionRepository = prescriptionRepository,
+            reminderRepository = reminderRepository,
+            nowProvider = { LocalDateTime.of(fixedToday, LocalTime.of(10, 0)) }
+        ).also { createdViewModels.add(it) }
+
+        vm.toggleTypeFilter(MedicineType.TABLET)
+        vm.toggleTypeFilter(MedicineType.CAPSULE)
+        vm.toggleTypeFilter(MedicineType.SYRUP)
+        vm.toggleTypeFilter(MedicineType.DROPS)
+
+        composeTestRule.setContent {
+            val baseDensity = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(density = baseDensity.density, fontScale = 1.3f)
+            ) {
+                MediciTheme {
+                    AppShell(
+                        currentRoute = BottomNavDestination.Track.route,
+                        shouldShowBottomBar = true,
+                        onNavigateToDestination = {}
+                    ) {
+                        TrackScreen(
+                            trackViewModelOverride = vm,
+                            onNavigateToPrescription = {}
+                        )
+                    }
+                }
+            }
+        }
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.nodeExists("track_quick_filter_type") &&
+                composeTestRule.nodeExists("bottom_nav_bar")
+        }
+        composeTestRule.waitForIdle()
+
+        val rootBounds = composeTestRule.onRoot().getUnclippedBoundsInRoot()
+        val navBounds = composeTestRule.onNodeWithTag("bottom_nav_bar").getUnclippedBoundsInRoot()
+        val tolerance = 1.dp
+
+        // Open ধরন overlay with 4 selected types (3 pills + "+১" overflow) at 1.3x font scale
+        composeTestRule.onNodeWithTag("track_quick_filter_type").performScrollTo().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.nodeExists("track_quick_type_dropdown_list") &&
+                composeTestRule.nodeExists("track_quick_type_dropdown_list_options") &&
+                composeTestRule.nodeExists("track_quick_type_dropdown_list_multi_trail_overflow") &&
+                composeTestRule.nodeExists("track_quick_filter_scrim") &&
+                composeTestRule.nodeExists("bottom_nav_bar_scrim")
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("bottom_nav_bar_scrim").assertIsDisplayed()
+
+        val typeBounds = composeTestRule.onNodeWithTag("track_quick_type_dropdown_list").getUnclippedBoundsInRoot()
+        assertTrue("ধরন height at 1.3x (${typeBounds.bottom - typeBounds.top}) must be <= 261.dp", (typeBounds.bottom - typeBounds.top) <= 261.dp)
+        assertTrue("ধরন bottom (${typeBounds.bottom}) must clear bottom_nav_bar top (${navBounds.top}) at 1.3x", typeBounds.bottom <= navBounds.top + tolerance)
+        assertTrue("ধরন must fit root width at 1.3x", typeBounds.left >= rootBounds.left - tolerance && typeBounds.right <= rootBounds.right + tolerance)
+        composeTestRule.onNodeWithTag("track_quick_type_dropdown_list_options")
+            .performScrollToNode(hasTestTag("track_quick_type_option_injection"))
+        composeTestRule.onNodeWithTag("track_quick_type_option_injection").assertIsDisplayed()
+
+        // Scrim tap dismisses cleanly; scroll to bottom to verify Spacer clears FloatingBottomNavBar for CTA
+        composeTestRule.onRoot().performTouchInput {
+            click(Offset(centerX, (typeBounds.bottom + 12.dp).toPx().coerceAtMost(navBounds.top.toPx() - 4f)))
+        }
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            !composeTestRule.nodeExists("track_quick_type_dropdown_list") &&
+                !composeTestRule.nodeExists("bottom_nav_bar_scrim")
+        }
+        repeat(4) {
+            composeTestRule.onRoot().performTouchInput {
+                swipeUp(startY = height * 0.72f, endY = height * 0.25f)
+            }
+            composeTestRule.waitForIdle()
+        }
+        val ctaNode = composeTestRule.onNodeWithTag("track_empty_state_action_button").assertIsDisplayed()
+        val ctaBounds = ctaNode.getUnclippedBoundsInRoot()
+        assertTrue("CTA right (${ctaBounds.right}) must fit root (${rootBounds.right})", ctaBounds.right <= rootBounds.right + tolerance)
+        assertTrue("CTA bottom (${ctaBounds.bottom}) must clear bottom_nav_bar top (${navBounds.top})", ctaBounds.bottom <= navBounds.top + tolerance)
     }
 
     private fun ComposeContentTestRule.nodeExists(tag: String): Boolean {
