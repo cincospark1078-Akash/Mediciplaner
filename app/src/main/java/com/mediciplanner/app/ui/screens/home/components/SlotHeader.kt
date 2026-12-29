@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mediciplanner.app.R
+import com.mediciplanner.app.ui.components.frostedSurface
 import com.mediciplanner.app.core.theme.MediciTheme
 import com.mediciplanner.app.data.local.entity.DoseSlot
 import com.mediciplanner.app.ui.screens.home.toBengaliDigits
@@ -82,7 +83,12 @@ fun SlotHeader(
         modifier = modifier
             .fillMaxWidth()
             .padding(top = MediciTheme.spacing.small)
-            .clip(RoundedCornerShape(16.dp))
+            // Card look (shadow + frosted fill) so each time-slot reads as its own block.
+            .frostedSurface(
+                shape = RoundedCornerShape(18.dp),
+                backgroundColor = MediciTheme.colors.card,
+                elevation = 3.dp
+            )
             .then(
                 if (onClick != null) {
                     Modifier.clickable(onClick = onClick)
@@ -90,8 +96,8 @@ fun SlotHeader(
                     Modifier
                 }
             )
-            .heightIn(min = 48.dp)
-            .padding(horizontal = 4.dp, vertical = 4.dp)
+            .heightIn(min = 52.dp)
+            .padding(horizontal = 12.dp, vertical = 6.dp)
             .testTag("slot_header_${slotName.lowercase()}"),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically

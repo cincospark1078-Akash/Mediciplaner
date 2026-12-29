@@ -692,24 +692,21 @@ fun HomeScreen(
                                                 visible = isExpanded,
                                                 enter = fadeIn(animationSpec = tween(durationMillis = 250)) +
                                                     expandVertically(
-                                                        animationSpec = tween(
-                                                            durationMillis = 250,
-                                                            easing = FastOutSlowInEasing
-                                                        )
-                                                    ),
+                                                         animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
+                                                         // clip = false: the default clips the cards' drop shadows at the container edge
+                                                         clip = false
+                                                     ),
                                                 exit = fadeOut(animationSpec = tween(durationMillis = 200)) +
                                                     shrinkVertically(
-                                                        animationSpec = tween(
-                                                            durationMillis = 250,
-                                                            easing = FastOutSlowInEasing
-                                                        )
-                                                    )
+                                                         animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
+                                                         clip = false
+                                                     )
                                             ) {
                                                 Column(
                                                     modifier = Modifier
                                                         .fillMaxWidth()
-                                                        .padding(vertical = 4.dp),
-                                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                                        .padding(vertical = 8.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(14.dp)
                                                 ) {
                                                     medicines.forEachIndexed { slotIndex, medicine ->
                                                         val scheduleInfo = uiState.todayScheduleInfoList.find {
