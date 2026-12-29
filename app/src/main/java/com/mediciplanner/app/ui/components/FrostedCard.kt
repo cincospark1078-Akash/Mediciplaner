@@ -39,8 +39,31 @@ fun FrostedCard(
     elevation: Dp = 4.dp,
     content: @Composable BoxScope.() -> Unit
 ) {
+    Box(
+        modifier = modifier.frostedSurface(
+            shape = shape,
+            backgroundColor = backgroundColor,
+            borderColor = borderColor,
+            borderWidth = borderWidth,
+            elevation = elevation
+        ),
+        content = content
+    )
+}
+
+/**
+ * The frosted look as a modifier (two-layer shadow, translucent fill, sheen, gradient rim), so rows and
+ * headers can look like cards without wrapping them in another Box. Same tokens as [FrostedCard].
+ */
+@Composable
+fun Modifier.frostedSurface(
+    shape: Shape = RoundedCornerShape(20.dp),
+    backgroundColor: Color = MediciTheme.colors.cardBackground.copy(alpha = 0.85f),
+    borderColor: Color = Color.Unspecified,
+    borderWidth: Dp = 1.dp,
+    elevation: Dp = 4.dp
+): Modifier {
     val t = MediciTheme.colors.frostedCard
-    val primary = MediciTheme.colors.primary
     val fill = backgroundColor.copy(alpha = backgroundColor.alpha * t.fillAlphaFactor)
     val sheen = Brush.linearGradient(
         colors = listOf(Color.White.copy(alpha = t.sheenAlpha), Color.Transparent),
@@ -56,26 +79,23 @@ fun FrostedCard(
             end = Offset(600f, 600f)
         )
     }
-    Box(
-        modifier = modifier
-            // Wide, soft, primary-tinted lift (depth)
-            .shadow(
-                elevation = elevation * 3,
-                shape = shape,
-                spotColor = t.liftSpot,
-                ambientColor = t.liftAmbient
-            )
-            // Tight contact shadow
-            .shadow(
-                elevation = elevation,
-                shape = shape,
-                spotColor = t.contactSpot,
-                ambientColor = t.contactAmbient
-            )
-            .clip(shape)
-            .background(fill)
-            .background(sheen)
-            .border(borderWidth, rim, shape),
-        content = content
-    )
+    return this
+        // Wide, soft, primary-tinted lift (depth)
+        .shadow(
+            elevation = elevation * 3,
+            shape = shape,
+            spotColor = t.liftSpot,
+            ambientColor = t.liftAmbient
+        )
+        // Tight contact shadow
+        .shadow(
+            elevation = elevation,
+            shape = shape,
+            spotColor = t.contactSpot,
+            ambientColor = t.contactAmbient
+        )
+        .clip(shape)
+        .background(fill)
+        .background(sheen)
+        .border(borderWidth, rim, shape)
 }
