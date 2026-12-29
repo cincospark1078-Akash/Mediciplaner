@@ -313,6 +313,8 @@
     <string name="next_dose_empty_title">কোনো আসন্ন ডোজ নেই</string>
     <string name="next_dose_empty_desc">আজকের জন্য আপনার আর কোনো ডোজ বাকি নেই</string>
     <string name="progress_title">আজকের অগ্রগতি</string>
+    <string name="progress_title_past">এই দিনের অগ্রগতি</string>
+    <string name="progress_title_future">আগাম দিনের অগ্রগতি</string>
     <string name="progress_not_started">এখনো শুরু হয়নি</string>
     <string name="doses_completed">ডোজ সম্পন্ন</string>
     <string name="today_medicines_header">আজকের ওষুধ</string>
@@ -372,6 +374,11 @@
     <string name="track_past_pending_summary">%1$sটি ডোজ এখনো অপেক্ষমাণ</string>
     <string name="track_past_no_missed_doses">এই দিনে কোনো মিসড ডোজ নেই</string>
     <string name="track_upcoming_date_banner">এই তারিখ এখনো আসেনি — ডোজ এখনো নেওয়ার সময় হয়নি।</string>
+    <string name="track_no_medicines_banner">তালিকায় এখনো কোনো ওষুধ যুক্ত করা হয়নি</string>
+    <string name="track_no_medicines_tap_action">প্রেসক্রিপশন যোগ করতে ট্যাপ করুন</string>
+    <string name="track_today_no_scheduled_doses">আজ কোনো নির্ধারিত ডোজ নেই</string>
+    <string name="track_past_no_scheduled_doses">এই দিনে কোনো নির্ধারিত ডোজ ছিল না</string>
+    <string name="track_future_no_scheduled_doses">এই তারিখে এখনো কোনো ডোজ নির্ধারিত নেই</string>
     <string name="track_missed_tap_action">বিস্তারিত দেখতে ট্যাপ করুন</string>
     <string name="track_date_strip_today">আজ</string>
     <string name="track_all_completed">আজকের সব ওষুধ গ্রহণ সম্পন্ন</string>

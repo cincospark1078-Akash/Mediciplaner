@@ -313,6 +313,8 @@
     <string name="next_dose_empty_title">No upcoming doses</string>
     <string name="next_dose_empty_desc">You have no more doses left for today</string>
     <string name="progress_title">Today\'s progress</string>
+    <string name="progress_title_past">Progress for this day</string>
+    <string name="progress_title_future">Upcoming day progress</string>
     <string name="progress_not_started">Not started yet</string>
     <string name="doses_completed">doses completed</string>
     <string name="today_medicines_header">Today\'s medicines</string>
@@ -372,6 +374,11 @@
     <string name="track_past_pending_summary">%1$s doses still pending</string>
     <string name="track_past_no_missed_doses">No missed doses on this day</string>
     <string name="track_upcoming_date_banner">This date has not arrived yet — it is not time for these doses.</string>
+    <string name="track_no_medicines_banner">No medicines have been added to the list yet</string>
+    <string name="track_no_medicines_tap_action">Tap to add a prescription</string>
+    <string name="track_today_no_scheduled_doses">No doses scheduled for today</string>
+    <string name="track_past_no_scheduled_doses">No doses were scheduled on this day</string>
+    <string name="track_future_no_scheduled_doses">No doses are scheduled for this date yet</string>
     <string name="track_missed_tap_action">Tap to see details</string>
     <string name="track_date_strip_today">Today</string>
     <string name="track_all_completed">All of today\'s medicines are taken</string>

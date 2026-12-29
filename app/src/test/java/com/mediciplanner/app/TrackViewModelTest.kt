@@ -624,5 +624,149 @@ class TrackViewModelTest {
         assertEquals(1, futureState.pendingDosesForDate)
         assertEquals(ReminderStatus.PENDING, futureState.trackedDoses.first().status)
     }
+
+    @Test
+    fun hasAnyScheduledMedicine_excludesAsNeeded_andIgnoresSelectedDate() = kotlinx.coroutines.runBlocking {
+        val fixedToday = LocalDate.of(2026, 12, 10)
+        val pastEmptyDate = fixedToday.minusDays(5)
+        val vm = TrackViewModel(
+            prescriptionRepository = prescriptionRepository,
+            reminderRepository = reminderRepository,
+            nowProvider = { LocalDateTime.of(fixedToday, LocalTime.of(9, 0)) }
+        ).also { createdViewModels.add(it) }
+
+        val initial = vm.uiState.first { !it.isLoading }
+        assertFalse(initial.hasAnyScheduledMedicine)
+
+        // Add only an as-needed medicine -> hasAnyScheduledMedicine must stay false
+        val asNeededPresc = PrescriptionEntity(
+            id = "pres-prn-only",
+            date = fixedToday.toString(),
+            doctorName = "ডা. করিম",
+            createdAt = "${fixedToday}T07:00:00"
+        )
+        val asNeededMed = MedicineEntity(
+            id = "med-prn-only",
+            prescriptionId = asNeededPresc.id,
+            name = "প্যারাসিটামল",
+            type = MedicineType.TABLET,
+            strength = 500.0,
+            strengthUnit = "mg",
+            durationDays = null,
+            foodRule = FoodRule.AFTER,
+            isAsNeeded = true,
+            createdAt = "${fixedToday}T07:00:00"
+        )
+        prescriptionDao.insertPrescription(asNeededPresc)
+        prescriptionDao.insertMedicine(asNeededMed)
+
+        val prnOnlyState = vm.uiState.first { !it.isLoading && it.selectedDate == fixedToday }
+        assertFalse(prnOnlyState.hasAnyScheduledMedicine)
+        assertEquals(0, prnOnlyState.totalDosesForDate)
+
+        // Add a scheduled medicine starting today, then select an empty past date -> still true
+        val schedPresc = PrescriptionEntity(
+            id = "pres-sched-today",
+            date = fixedToday.toString(),
+            doctorName = "ডা. রহমান",
+            createdAt = "${fixedToday}T08:00:00"
+        )
+        val schedMed = MedicineEntity(
+            id = "med-sched-today",
+            prescriptionId = schedPresc.id,
+            name = "ওমিপ্রাজল",
+            type = MedicineType.CAPSULE,
+            strength = 20.0,
+            strengthUnit = "mg",
+            durationDays = 5,
+            foodRule = FoodRule.AFTER,
+            isAsNeeded = false,
+            createdAt = "${fixedToday}T08:00:00"
+        )
+        prescriptionDao.insertPrescription(schedPresc)
+        prescriptionDao.insertMedicine(schedMed)
+
+        vm.selectDate(pastEmptyDate)
+        val pastEmptyState = vm.uiState.first {
+            !it.isLoading && it.selectedDate == pastEmptyDate && it.hasAnyScheduledMedicine
+        }
+        assertTrue(pastEmptyState.hasAnyScheduledMedicine)
+        assertEquals(0, pastEmptyState.totalDosesForDate)
+    }
+
+    @Test
+    fun unparseablePrescriptionDate_fallsBackToCreatedAt_andSkipsWhenBothUnparseable() = kotlinx.coroutines.runBlocking {
+        val fixedToday = LocalDate.of(2026, 12, 10)
+        val otherDate = fixedToday.plusDays(4)
+
+        // Both date and createdAt unparseable -> skipped instead of active on every date
+        val badPresc = PrescriptionEntity(
+            id = "pres-bad-date",
+            date = "not-a-date",
+            doctorName = "ডা. পরীক্ষা",
+            createdAt = "also-invalid"
+        )
+        val badMed = MedicineEntity(
+            id = "med-bad-date",
+            prescriptionId = badPresc.id,
+            name = "অবৈধ তারিখ ওষুধ",
+            type = MedicineType.TABLET,
+            strength = 500.0,
+            strengthUnit = "mg",
+            durationDays = 5,
+            foodRule = FoodRule.AFTER,
+            createdAt = "also-invalid"
+        )
+        val badSched = DoseScheduleEntity(
+            id = "sched-bad-date",
+            medicineId = badMed.id,
+            slot = DoseSlot.MORNING,
+            time = "08:00",
+            doseAmount = 1.0,
+            doseUnit = "টি"
+        )
+        prescriptionRepository.saveFullPrescription(badPresc, listOf(badMed), listOf(badSched))
+
+        // date unparseable, createdAt valid -> falls back to createdAt
+        val fallbackPresc = PrescriptionEntity(
+            id = "pres-fallback-date",
+            date = "garbage-date",
+            doctorName = "ডা. ফলব্যাক",
+            createdAt = "${fixedToday}T07:00:00"
+        )
+        val fallbackMed = MedicineEntity(
+            id = "med-fallback-date",
+            prescriptionId = fallbackPresc.id,
+            name = "ফলব্যাক ওষুধ",
+            type = MedicineType.CAPSULE,
+            strength = 20.0,
+            strengthUnit = "mg",
+            durationDays = 1,
+            foodRule = FoodRule.AFTER,
+            createdAt = "${fixedToday}T07:00:00"
+        )
+        val fallbackSched = DoseScheduleEntity(
+            id = "sched-fallback-date",
+            medicineId = fallbackMed.id,
+            slot = DoseSlot.NIGHT,
+            time = "21:00",
+            doseAmount = 1.0,
+            doseUnit = "টি"
+        )
+        prescriptionRepository.saveFullPrescription(fallbackPresc, listOf(fallbackMed), listOf(fallbackSched))
+
+        val vm = TrackViewModel(
+            prescriptionRepository = prescriptionRepository,
+            reminderRepository = reminderRepository,
+            nowProvider = { LocalDateTime.of(fixedToday, LocalTime.of(9, 0)) }
+        ).also { createdViewModels.add(it) }
+
+        val todayState = vm.uiState.first { !it.isLoading && it.selectedDate == fixedToday && it.trackedDoses.isNotEmpty() }
+        assertEquals(listOf("sched-fallback-date"), todayState.trackedDoses.map { it.schedule.id })
+
+        vm.selectDate(otherDate)
+        val otherState = vm.uiState.first { !it.isLoading && it.selectedDate == otherDate }
+        assertTrue(otherState.trackedDoses.isEmpty())
+    }
 }
 

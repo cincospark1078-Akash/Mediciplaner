@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
 import com.mediciplanner.app.core.theme.accessiblePrimaryAccent
+import com.mediciplanner.app.core.theme.accessibleSemanticAccent
 import com.mediciplanner.app.ui.components.FrostedCard
 import com.mediciplanner.app.ui.screens.home.toBengaliDigits
 
@@ -51,6 +52,7 @@ fun ProgressRing(
     progressTotal: Int = 0,
     progressMissed: Int = 0,
     progressScheduled: Int = 0,
+    title: String? = null,
     onNavigateToTrack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -124,18 +126,20 @@ fun ProgressRing(
             verticalArrangement = Arrangement.spacedBy(MediciTheme.spacing.medium)
         ) {
             // Header Row
+            val headerTitle = title ?: stringResource(R.string.progress_title)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = stringResource(R.string.progress_title),
+                    text = headerTitle,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MediciTheme.colors.textPrimary,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("progress_ring_title")
                 )
                 Box(
                     modifier = Modifier
@@ -153,7 +157,7 @@ fun ProgressRing(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                        contentDescription = stringResource(R.string.progress_title),
+                        contentDescription = headerTitle,
                         tint = accentColor,
                         modifier = Modifier.size(16.dp)
                     )
@@ -280,8 +284,7 @@ fun ProgressRing(
                         }
                     }
 
-                    // Scheduled / remaining dose badge
-                    val remaining = if (hasStarted) (totalDoses - progressTaken).coerceAtLeast(0) else 0
+                    // Pending dose badge (excludes missed doses)
                     val unitTi = stringResource(R.string.unit_ti)
                     Box(
                         modifier = Modifier
@@ -305,13 +308,52 @@ fun ProgressRing(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "${toBengaliDigits(remaining.toString())} $unitTi",
+                                text = "${toBengaliDigits(pendingDoses.toString())} $unitTi",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MediciTheme.colors.textPrimary,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.testTag("progress_ring_pending_value")
                             )
+                        }
+                    }
+
+                    // Missed dose badge (only shown when missed doses exist)
+                    if (progressMissed > 0) {
+                        val warningColor = MediciTheme.colors.warning
+                        val warningAccent = MediciTheme.colors.accessibleSemanticAccent(warningColor)
+                        Box(
+                            modifier = Modifier
+                                .background(
+                                    color = warningColor.copy(alpha = if (isDark) 0.16f else 0.10f),
+                                    shape = RoundedCornerShape(14.dp)
+                                )
+                                .border(
+                                    width = 1.dp,
+                                    color = warningColor.copy(alpha = 0.35f),
+                                    shape = RoundedCornerShape(14.dp)
+                                )
+                                .padding(horizontal = 14.dp, vertical = 8.dp)
+                        ) {
+                            Column {
+                                Text(
+                                    text = stringResource(R.string.status_missed),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MediciTheme.colors.textSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${toBengaliDigits(progressMissed.toString())} $unitTi",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = warningAccent,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.testTag("progress_ring_missed_value")
+                                )
+                            }
                         }
                     }
                 }

@@ -2,6 +2,7 @@ package com.mediciplanner.app
 
 import android.content.Context
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -11,11 +12,14 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onChild
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.viewModelScope
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -1225,6 +1229,13 @@ class TrackFilterTest {
         assertFalse(state.hasActiveFilters)
         composeTestRule.waitForIdle()
 
+        // SearchBox must keep placeholder visible and hide clear button for whitespace-only input
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        composeTestRule.onNodeWithText(context.getString(R.string.track_name_filter_placeholder))
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithTag("track_clear_search_button").assertDoesNotExist()
+
         // Empty day must keep general empty-day copy, not filtered-empty copy
         composeTestRule.onNodeWithTag("track_empty_state_title")
             .assertTextEquals("এই দিনের জন্য কোনো ডোজ নেই")
@@ -1236,6 +1247,160 @@ class TrackFilterTest {
         }
         composeTestRule.onNodeWithTag("track_advance_filter_conflict_notice").assertDoesNotExist()
         composeTestRule.onNodeWithTag("track_advance_filter_reset_button").assertIsNotEnabled()
+    }
+
+    @Test
+    fun searchBox_whitespaceOnlyKeepsPlaceholder_thenNonBlankShowsAndClearsWithX(): Unit = runBlocking {
+        val napaSchedId = seedDose(
+            medicineName = "নাপা",
+            type = MedicineType.TABLET,
+            foodRule = FoodRule.AFTER,
+            slot = DoseSlot.MORNING,
+            time = "08:00"
+        )
+        val secloSchedId = seedDose(
+            medicineName = "সেকলো",
+            type = MedicineType.CAPSULE,
+            foodRule = FoodRule.BEFORE,
+            slot = DoseSlot.NIGHT,
+            time = "21:00"
+        )
+
+        composeTestRule.setContent {
+            MediciTheme {
+                TrackScreen(trackViewModelOverride = viewModel)
+            }
+        }
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("history_dose_$napaSchedId") &&
+                composeTestRule.hasNodeWithTag("history_dose_$secloSchedId")
+        }
+
+        val placeholder = context.getString(R.string.track_name_filter_placeholder)
+
+        // Whitespace-only input keeps placeholder visible, hides clear (X) button, and keeps all doses
+        composeTestRule.onNodeWithTag("track_name_filter_input")
+            .performScrollTo()
+            .performTextInput("   ")
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            viewModel.nameQuery.value == "   "
+        }
+        composeTestRule.onNodeWithText(placeholder).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("track_clear_search_button").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("history_dose_$napaSchedId").assertExists()
+        composeTestRule.onNodeWithTag("history_dose_$secloSchedId").assertExists()
+
+        // Replacing with non-blank query hides placeholder, shows clear (X) button, and filters doses
+        composeTestRule.onNodeWithTag("track_name_filter_input")
+            .performScrollTo()
+            .performTextReplacement("নাপা")
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("track_clear_search_button") &&
+                !composeTestRule.hasNodeWithTag("history_dose_$secloSchedId")
+        }
+        composeTestRule.onNodeWithText(placeholder).assertDoesNotExist()
+        composeTestRule.onNodeWithTag("history_dose_$napaSchedId").assertExists()
+
+        // Clicking X resets query, restores placeholder, hides X, and restores all doses
+        composeTestRule.onNodeWithTag("track_clear_search_button")
+            .performScrollTo()
+            .performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            viewModel.nameQuery.value == "" &&
+                !composeTestRule.hasNodeWithTag("track_clear_search_button") &&
+                composeTestRule.hasNodeWithTag("history_dose_$secloSchedId")
+        }
+        composeTestRule.onNodeWithText(placeholder).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("history_dose_$napaSchedId").assertExists()
+        composeTestRule.onNodeWithTag("history_dose_$secloSchedId").assertExists()
+    }
+
+    @Test
+    fun futureEmptyDate_filteredEmptyAndPostResetKeepsGeneralFutureEmptyState(): Unit = runBlocking {
+        val today = LocalDate.now()
+        val todayIso = today.format(DateTimeFormatter.ISO_LOCAL_DATE)
+        val createdAtIso = "${todayIso}T08:00:00"
+        val prescId = UUID.randomUUID().toString()
+        val medId = UUID.randomUUID().toString()
+
+        // Active ONLY today (durationDays = 1) so tomorrow is a future empty date with hasAnyScheduledMedicine = true
+        prescriptionDao.insertPrescription(
+            PrescriptionEntity(
+                id = prescId,
+                date = todayIso,
+                doctorName = "ডা. হাসান",
+                createdAt = createdAtIso,
+                patientId = defaultPatientId
+            )
+        )
+        prescriptionDao.insertMedicine(
+            MedicineEntity(
+                id = medId,
+                prescriptionId = prescId,
+                name = "নাপা",
+                type = MedicineType.TABLET,
+                strength = 500.0,
+                strengthUnit = "mg",
+                durationDays = 1,
+                foodRule = FoodRule.AFTER,
+                createdAt = createdAtIso
+            )
+        )
+        prescriptionDao.insertDoseSchedule(
+            DoseScheduleEntity(
+                id = "sched-future-empty-reset",
+                medicineId = medId,
+                slot = DoseSlot.MORNING,
+                time = "08:00",
+                doseAmount = 1.0,
+                doseUnit = "টি",
+                foodRule = FoodRule.AFTER
+            )
+        )
+
+        val tomorrow = today.plusDays(1)
+        viewModel.selectDate(tomorrow)
+
+        composeTestRule.setContent {
+            MediciTheme {
+                TrackScreen(trackViewModelOverride = viewModel)
+            }
+        }
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("track_empty_state") &&
+                viewModel.uiState.value.selectedDate == tomorrow &&
+                viewModel.uiState.value.hasAnyScheduledMedicine
+        }
+
+        // Unfiltered future empty date
+        composeTestRule.onNodeWithTag("track_empty_state_title")
+            .assertTextEquals(context.getString(R.string.empty_track_title))
+        composeTestRule.onNodeWithText(context.getString(R.string.track_future_no_scheduled_doses))
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule.onAllNodesWithText(context.getString(R.string.track_upcoming_date_banner))
+            .assertCountEquals(1)
+
+        // Apply filter -> filter-specific empty copy
+        viewModel.toggleTypeFilter(MedicineType.TABLET)
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.hasNodeWithTag("track_filters_badge")
+        }
+        composeTestRule.onNodeWithTag("track_empty_state_title")
+            .assertTextEquals(context.getString(R.string.track_filtered_empty_title))
+
+        // Reset via empty-state action button -> returns to general future empty state without duplicate banner
+        composeTestRule.onNodeWithTag("track_empty_state_action_button").performScrollTo().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            !composeTestRule.hasNodeWithTag("track_filters_badge")
+        }
+        composeTestRule.onNodeWithTag("track_empty_state_title")
+            .assertTextEquals(context.getString(R.string.empty_track_title))
+        composeTestRule.onNodeWithText(context.getString(R.string.track_future_no_scheduled_doses))
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule.onAllNodesWithText(context.getString(R.string.track_upcoming_date_banner))
+            .assertCountEquals(1)
     }
 
     private fun ComposeContentTestRule.hasNodeWithTag(tag: String): Boolean {

@@ -306,11 +306,19 @@ fun TrackScreen(
         ) {
             // 2. PROGRESS RING (Same formula as Home: taken, missed, scheduled)
             if (uiState.totalDosesForDate > 0) {
+                val progressTitle = stringResource(
+                    when {
+                        isFutureDate -> R.string.progress_title_future
+                        uiState.isPastDate -> R.string.progress_title_past
+                        else -> R.string.progress_title
+                    }
+                )
                 Box(modifier = Modifier.padding(horizontal = horizontalPadding)) {
                     com.mediciplanner.app.ui.screens.home.components.ProgressRing(
                         progressTaken = uiState.completedDosesForDate,
                         progressMissed = uiState.missedCount,
                         progressScheduled = uiState.totalDosesForDate,
+                        title = progressTitle,
                         onNavigateToTrack = { /* already on track */ }
                     )
                 }
@@ -321,6 +329,7 @@ fun TrackScreen(
                 missedCount = uiState.missedCount,
                 totalDoses = uiState.totalDosesForDate,
                 completedDoses = uiState.completedDosesForDate,
+                hasAnyScheduledMedicine = uiState.hasAnyScheduledMedicine,
                 isFutureDate = isFutureDate,
                 isPastDate = uiState.isPastDate,
                 onClick = {
@@ -328,6 +337,7 @@ fun TrackScreen(
                         showMissedSheet = true
                     }
                 },
+                onAddPrescription = onNavigateToPrescription,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = horizontalPadding)
@@ -828,7 +838,7 @@ private fun SearchBox(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(end = if (query.isNotEmpty()) 0.dp else 12.dp),
+                .padding(end = if (query.isNotBlank()) 0.dp else 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(
@@ -842,7 +852,7 @@ private fun SearchBox(
                 Icon(
                     imageVector = Icons.Rounded.Search,
                     contentDescription = stringResource(R.string.track_search_action_desc),
-                    tint = if (query.isNotEmpty()) accentColor else MediciTheme.colors.textSecondary,
+                    tint = if (query.isNotBlank()) accentColor else MediciTheme.colors.textSecondary,
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -853,7 +863,7 @@ private fun SearchBox(
                     .heightIn(min = 48.dp),
                 contentAlignment = Alignment.CenterStart
             ) {
-                if (query.isEmpty()) {
+                if (query.isBlank()) {
                     Text(
                         text = placeholder,
                         style = MaterialTheme.typography.bodyMedium,
@@ -885,7 +895,7 @@ private fun SearchBox(
                 )
             }
 
-            if (query.isNotEmpty()) {
+            if (query.isNotBlank()) {
                 IconButton(
                     onClick = { onQueryChange("") },
                     modifier = Modifier.testTag("track_clear_search_button")
@@ -1994,17 +2004,22 @@ private fun MissedDoseSummaryCard(
     missedCount: Int,
     totalDoses: Int = 0,
     completedDoses: Int = 0,
+    hasAnyScheduledMedicine: Boolean = true,
     isFutureDate: Boolean = false,
     isPastDate: Boolean = false,
     onClick: () -> Unit,
+    onAddPrescription: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val amberColor = MediciTheme.colors.warning
     val mintGreenColor = MediciTheme.colors.success
     val neutralColor = MediciTheme.colors.textSecondary
-    val hasMissed = !isFutureDate && missedCount > 0
-    val isAllTaken = !isFutureDate && !hasMissed && totalDoses > 0 && completedDoses >= totalDoses
+    val isNoMedicines = !hasAnyScheduledMedicine
+    val isNoScheduledForDate = hasAnyScheduledMedicine && totalDoses == 0
+    val hasMissed = !isNoMedicines && !isFutureDate && missedCount > 0
+    val isAllTaken = hasAnyScheduledMedicine && !isFutureDate && !hasMissed && totalDoses > 0 && completedDoses >= totalDoses
     val remainingCount = (totalDoses - completedDoses - missedCount).coerceAtLeast(0)
+    val isClickable = hasMissed || (isNoMedicines && onAddPrescription != null)
 
     val containerColor = when {
         hasMissed -> amberColor.copy(alpha = 0.08f)
@@ -2028,6 +2043,10 @@ private fun MissedDoseSummaryCard(
         else -> MediciTheme.colors.outline.copy(alpha = 0.35f)
     }
     val summaryText = when {
+        isNoMedicines -> stringResource(R.string.track_no_medicines_banner)
+        isNoScheduledForDate && isFutureDate -> stringResource(R.string.track_future_no_scheduled_doses)
+        isNoScheduledForDate && isPastDate -> stringResource(R.string.track_past_no_scheduled_doses)
+        isNoScheduledForDate -> stringResource(R.string.track_today_no_scheduled_doses)
         isFutureDate -> stringResource(R.string.track_upcoming_date_banner)
         hasMissed && isPastDate -> stringResource(R.string.track_missed_doses_count, toBengaliDigits(missedCount.toString()))
         hasMissed -> stringResource(R.string.track_missed_doses_summary, toBengaliDigits(missedCount.toString()))
@@ -2038,7 +2057,13 @@ private fun MissedDoseSummaryCard(
         isPastDate -> stringResource(R.string.track_past_no_missed_doses)
         else -> stringResource(R.string.track_no_missed_doses)
     }
+    val summarySubtitle = when {
+        hasMissed -> stringResource(R.string.track_missed_tap_action)
+        isNoMedicines && onAddPrescription != null -> stringResource(R.string.track_no_medicines_tap_action)
+        else -> null
+    }
     val summaryIcon = when {
+        isNoMedicines -> Icons.Rounded.Info
         hasMissed -> Icons.Default.WarningAmber
         isAllTaken -> Icons.Outlined.CheckCircle
         else -> Icons.Default.Schedule
@@ -2047,7 +2072,13 @@ private fun MissedDoseSummaryCard(
     Card(
         modifier = modifier
             .clip(RoundedCornerShape(20.dp))
-            .clickable(enabled = hasMissed) { onClick() }
+            .clickable(enabled = isClickable) {
+                if (hasMissed) {
+                    onClick()
+                } else if (isNoMedicines) {
+                    onAddPrescription?.invoke()
+                }
+            }
             .testTag("missed_summary_card"),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
@@ -2099,9 +2130,9 @@ private fun MissedDoseSummaryCard(
                     overflow = TextOverflow.Ellipsis
                 )
 
-                if (hasMissed) {
+                if (summarySubtitle != null) {
                     Text(
-                        text = stringResource(R.string.track_missed_tap_action),
+                        text = summarySubtitle,
                         style = MaterialTheme.typography.bodySmall,
                         color = MediciTheme.colors.textSecondary,
                         maxLines = 1,

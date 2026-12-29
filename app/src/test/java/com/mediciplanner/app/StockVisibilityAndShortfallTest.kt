@@ -26,6 +26,7 @@ import com.mediciplanner.app.data.local.entity.FoodRule
 import com.mediciplanner.app.data.local.entity.MedicineEntity
 import com.mediciplanner.app.data.local.entity.MedicineType
 import com.mediciplanner.app.data.local.entity.PrescriptionEntity
+import com.mediciplanner.app.data.local.entity.ReminderEntity
 import com.mediciplanner.app.data.local.entity.ReminderStatus
 import com.mediciplanner.app.data.preferences.ThemePreferences
 import com.mediciplanner.app.data.repository.PrescriptionRepository
@@ -448,6 +449,92 @@ class StockVisibilityAndShortfallTest {
             assertNotEquals(R.string.msg_insufficient_stock_on_take, trackToast.secondaryMessageResId)
         }
         assertEquals(6, prescriptionDao.getMedicineById(trackMedId)?.stockCount)
+    }
+
+    @Test
+    fun trackMarkAllMissedAsTaken_whenStockLessThanDoseAmount_preservesPrimaryAndEmitsInsufficientStockWarning() = runBlocking {
+        val today = LocalDate.now()
+        val (_, medId, schedId) = seedTodayDose(
+            medicineName = "অ্যাজিথ্রোমাইসিন",
+            stockCount = 1,
+            initialStock = 5,
+            doseAmount = 2.0
+        )
+        reminderRepository.insertReminder(
+            ReminderEntity(
+                id = "rem-all-missed-shortfall",
+                doseScheduleId = schedId,
+                scheduledAt = "${today}T08:00:00",
+                status = ReminderStatus.MISSED
+            )
+        )
+
+        val trackViewModel = TrackViewModel(prescriptionRepository, reminderRepository)
+        activeViewModels.add(trackViewModel)
+
+        withTimeout(5_000) {
+            trackViewModel.uiState.first { ui ->
+                !ui.isLoading && ui.trackedDoses.any { d ->
+                    d.schedule.id == schedId && d.status == ReminderStatus.MISSED
+                }
+            }
+        }
+
+        trackViewModel.clearToastMessage()
+        trackViewModel.markAllMissedAsTaken()
+
+        val toast = withTimeout(5_000) {
+            trackViewModel.toastMessage.first { it != null }
+        }
+        assertNotNull(toast)
+        assertEquals(R.string.msg_stock_finished_refill, toast!!.messageResId)
+        assertEquals(R.string.msg_insufficient_stock_on_take, toast.secondaryMessageResId)
+        assertEquals(
+            "ওষুধ অ্যাজিথ্রোমাইসিন-এর জন্য পর্যাপ্ত স্টক ছিল না।",
+            context.getString(R.string.msg_insufficient_stock_on_take, *toast.secondaryFormatArgs.toTypedArray())
+        )
+        assertEquals(0, prescriptionDao.getMedicineById(medId)?.stockCount)
+    }
+
+    @Test
+    fun trackMarkAllMissedAsTaken_whenStockSufficient_emitsAllMissedTakenWithoutShortfallWarning() = runBlocking {
+        val today = LocalDate.now()
+        val (_, medId, schedId) = seedTodayDose(
+            medicineName = "ডমপেরিডন",
+            stockCount = 10,
+            initialStock = 10,
+            doseAmount = 1.0
+        )
+        reminderRepository.insertReminder(
+            ReminderEntity(
+                id = "rem-all-missed-sufficient",
+                doseScheduleId = schedId,
+                scheduledAt = "${today}T08:00:00",
+                status = ReminderStatus.MISSED
+            )
+        )
+
+        val trackViewModel = TrackViewModel(prescriptionRepository, reminderRepository)
+        activeViewModels.add(trackViewModel)
+
+        withTimeout(5_000) {
+            trackViewModel.uiState.first { ui ->
+                !ui.isLoading && ui.trackedDoses.any { d ->
+                    d.schedule.id == schedId && d.status == ReminderStatus.MISSED
+                }
+            }
+        }
+
+        trackViewModel.clearToastMessage()
+        trackViewModel.markAllMissedAsTaken()
+
+        val toast = withTimeout(5_000) {
+            trackViewModel.toastMessage.first { it != null }
+        }
+        assertNotNull(toast)
+        assertEquals(R.string.msg_track_all_missed_taken, toast!!.messageResId)
+        assertEquals(null, toast.secondaryMessageResId)
+        assertEquals(9, prescriptionDao.getMedicineById(medId)?.stockCount)
     }
 
     private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.onAllNodesWithTagCompat(tag: String) =

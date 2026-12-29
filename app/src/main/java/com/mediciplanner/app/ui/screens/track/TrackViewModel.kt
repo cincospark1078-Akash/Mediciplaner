@@ -81,7 +81,8 @@ data class TrackUiState(
     val selectedSlots: Set<DoseSlot> = emptySet(),
     val selectedTypes: Set<MedicineType> = emptySet(),
     val selectedFoodRules: Set<FoodRule> = emptySet(),
-    val nameQuery: String = ""
+    val nameQuery: String = "",
+    val hasAnyScheduledMedicine: Boolean = false
 ) {
     val selectedSlot: DoseSlot? get() = selectedSlots.singleOrNull()
     val isFutureDate: Boolean get() = selectedDate.isAfter(todayDate)
@@ -214,11 +215,23 @@ class TrackViewModel(
         val dateStripDates = buildDateStripDates(today)
 
         // Find medicines active on selected date
+        val hasAnyScheduledMedicine = prescriptions.any { prescWithMeds ->
+            prescWithMeds.medicines.any { medWithSched ->
+                !medWithSched.medicine.isAsNeeded
+            }
+        }
         val activeDoseItems = mutableListOf<TrackDoseItem>()
 
         for (prescWithMeds in prescriptions) {
-            val dateStr = prescWithMeds.prescription.date.ifBlank { prescWithMeds.prescription.createdAt }
-            val prescDate = parsePrescriptionDateToLocalDate(dateStr) ?: date
+            val prescDate = parsePrescriptionDateToLocalDate(prescWithMeds.prescription.date)
+                ?: parsePrescriptionDateToLocalDate(prescWithMeds.prescription.createdAt)
+            if (prescDate == null) {
+                android.util.Log.w(
+                    "TrackViewModel",
+                    "Skipping prescription ${prescWithMeds.prescription.id} with unparseable date='${prescWithMeds.prescription.date}'"
+                )
+                continue
+            }
 
             for (medWithSched in prescWithMeds.medicines) {
                 val med = medWithSched.medicine
@@ -352,7 +365,8 @@ class TrackViewModel(
             selectedSlots = filterState.selectedSlots,
             selectedTypes = filterState.selectedTypes,
             selectedFoodRules = filterState.selectedFoodRules,
-            nameQuery = filterState.nameQuery
+            nameQuery = filterState.nameQuery,
+            hasAnyScheduledMedicine = hasAnyScheduledMedicine
         )
     }.stateIn(
         scope = viewModelScope,
@@ -590,6 +604,7 @@ class TrackViewModel(
             val dateIso = currentState.selectedDate.format(DateTimeFormatter.ISO_LOCAL_DATE)
             val nowIso = now.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
             var anyStockOut = false
+            val insufficientStockNames = linkedSetOf<String>()
             val affectedMedicineIds = mutableSetOf<String>()
 
             for (doseItem in missedItems) {
@@ -626,6 +641,9 @@ class TrackViewModel(
                     if (stockResult.isOutOfStock) {
                         anyStockOut = true
                     }
+                    if (stockResult.wasInsufficientStock) {
+                        insufficientStockNames.add(stockResult.medicine.name)
+                    }
                 }
                 if (!doseItem.medicine.isAsNeeded && doseItem.medicine.durationDays == null) {
                     affectedMedicineIds.add(doseItem.medicine.id)
@@ -649,6 +667,16 @@ class TrackViewModel(
                         R.string.msg_stock_finished_refill
                     } else {
                         R.string.msg_track_all_missed_taken
+                    },
+                    secondaryMessageResId = if (insufficientStockNames.isNotEmpty()) {
+                        R.string.msg_insufficient_stock_on_take
+                    } else {
+                        null
+                    },
+                    secondaryFormatArgs = if (insufficientStockNames.isNotEmpty()) {
+                        listOf(insufficientStockNames.joinToString(", "))
+                    } else {
+                        emptyList()
                     }
                 )
             }

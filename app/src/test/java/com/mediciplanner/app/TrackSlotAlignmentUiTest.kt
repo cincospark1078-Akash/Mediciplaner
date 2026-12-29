@@ -1,14 +1,19 @@
 package com.mediciplanner.app
 
 import android.content.Context
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.room.Room
@@ -21,6 +26,7 @@ import com.mediciplanner.app.data.local.entity.FoodRule
 import com.mediciplanner.app.data.local.entity.MedicineEntity
 import com.mediciplanner.app.data.local.entity.MedicineType
 import com.mediciplanner.app.data.local.entity.PrescriptionEntity
+import com.mediciplanner.app.data.local.entity.ReminderEntity
 import com.mediciplanner.app.data.local.entity.ReminderStatus
 import com.mediciplanner.app.data.repository.PrescriptionRepository
 import com.mediciplanner.app.data.repository.ReminderRepository
@@ -433,9 +439,517 @@ class TrackSlotAlignmentUiTest {
             .assertDoesNotExist()
     }
 
-    private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.nodeExists(tag: String): Boolean {
+    @Test
+    fun noScheduledMedicines_showsNeutralInfoBanner_andTappingNavigatesToAddPrescription() = runBlocking<Unit> {
+        val fixedToday = LocalDate.of(2026, 12, 10)
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        var navigatedToPrescription = false
+
+        val vm = TrackViewModel(
+            prescriptionRepository = prescriptionRepository,
+            reminderRepository = reminderRepository,
+            nowProvider = { LocalDateTime.of(fixedToday, LocalTime.of(8, 0)) }
+        ).also { createdViewModels.add(it) }
+
+        composeTestRule.setContent {
+            MediciTheme {
+                TrackScreen(
+                    trackViewModelOverride = vm,
+                    onNavigateToPrescription = { navigatedToPrescription = true }
+                )
+            }
+        }
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.nodeExists("missed_summary_card") &&
+                composeTestRule.nodeExists("track_empty_state")
+        }
+
+        composeTestRule.onNodeWithText(context.getString(R.string.track_no_medicines_banner))
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText(context.getString(R.string.track_no_missed_doses))
+            .assertDoesNotExist()
+        composeTestRule.onNodeWithText(context.getString(R.string.track_all_good_message))
+            .assertDoesNotExist()
+
+        composeTestRule.onNodeWithTag("missed_summary_card").performScrollTo().performClick()
+        assertTrue(navigatedToPrescription)
+    }
+
+    @Test
+    fun hasScheduledMedicineWithZeroDoses_showsDateRelativeNeutralCopy_withoutDuplicateFutureBanner() = runBlocking<Unit> {
+        val fixedToday = LocalDate.of(2026, 12, 10)
+        val pastEmptyDate = fixedToday.minusDays(2)
+        val futureEmptyDate = fixedToday.plusDays(3)
+        val context = ApplicationProvider.getApplicationContext<Context>()
+
+        // Medicine is only active on fixedToday + 1 (duration 1 day)
+        val activeStart = fixedToday.plusDays(1)
+        val presc = PrescriptionEntity(
+            id = "pres-zero-dose",
+            date = activeStart.format(DateTimeFormatter.ISO_LOCAL_DATE),
+            doctorName = "ডা. কামাল",
+            createdAt = "${activeStart}T07:00:00"
+        )
+        val med = MedicineEntity(
+            id = "med-zero-dose",
+            prescriptionId = presc.id,
+            name = "সেফিক্সিম",
+            type = MedicineType.CAPSULE,
+            strength = 200.0,
+            strengthUnit = "mg",
+            durationDays = 1,
+            foodRule = FoodRule.AFTER,
+            createdAt = "${activeStart}T07:00:00"
+        )
+        val sched = DoseScheduleEntity(
+            id = "sched-zero-dose",
+            medicineId = med.id,
+            slot = DoseSlot.MORNING,
+            time = "08:00",
+            doseAmount = 1.0,
+            doseUnit = "টি"
+        )
+        prescriptionRepository.saveFullPrescription(presc, listOf(med), listOf(sched))
+
+        val vm = TrackViewModel(
+            prescriptionRepository = prescriptionRepository,
+            reminderRepository = reminderRepository,
+            nowProvider = { LocalDateTime.of(fixedToday, LocalTime.of(8, 0)) }
+        ).also { createdViewModels.add(it) }
+
+        composeTestRule.setContent {
+            MediciTheme {
+                TrackScreen(trackViewModelOverride = vm)
+            }
+        }
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.nodeExists("missed_summary_card") &&
+                composeTestRule.nodeExists("track_empty_state")
+        }
+
+        // Today (0 doses, hasScheduledMedicine = true)
+        composeTestRule.onNodeWithText(context.getString(R.string.track_today_no_scheduled_doses))
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText(context.getString(R.string.track_no_missed_doses))
+            .assertDoesNotExist()
+        composeTestRule.onNodeWithText(context.getString(R.string.track_all_good_message))
+            .assertDoesNotExist()
+
+        // Past empty date
+        vm.selectDate(pastEmptyDate)
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            try {
+                composeTestRule.onNodeWithText(context.getString(R.string.track_past_no_scheduled_doses))
+                    .assertExists()
+                true
+            } catch (_: AssertionError) {
+                false
+            }
+        }
+        composeTestRule.onNodeWithText(context.getString(R.string.track_past_no_scheduled_doses))
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText(context.getString(R.string.track_past_no_missed_doses))
+            .assertDoesNotExist()
+
+        // Future empty date: top banner shows track_future_no_scheduled_doses, and track_upcoming_date_banner appears only once (in EmptyStateView)
+        vm.selectDate(futureEmptyDate)
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            try {
+                composeTestRule.onNodeWithText(context.getString(R.string.track_future_no_scheduled_doses))
+                    .assertExists()
+                true
+            } catch (_: AssertionError) {
+                false
+            }
+        }
+        composeTestRule.onNodeWithText(context.getString(R.string.track_future_no_scheduled_doses))
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule.onAllNodesWithText(context.getString(R.string.track_upcoming_date_banner))
+            .assertCountEquals(1)
+    }
+
+    @Test
+    fun progressRing_usesDateAwareTitles_andExcludesMissedFromPendingCount() = runBlocking<Unit> {
+        val fixedToday = LocalDate.of(2026, 12, 10)
+        val pastDate = fixedToday.minusDays(1)
+        val futureDate = fixedToday.plusDays(1)
+        val context = ApplicationProvider.getApplicationContext<Context>()
+
+        val schedules = listOf(
+            DoseScheduleEntity(
+                id = "sched-pr-1",
+                medicineId = "med-track-align",
+                slot = DoseSlot.MORNING,
+                time = "08:00",
+                doseAmount = 1.0,
+                doseUnit = "টি"
+            ),
+            DoseScheduleEntity(
+                id = "sched-pr-2",
+                medicineId = "med-track-align",
+                slot = DoseSlot.NOON,
+                time = "13:00",
+                doseAmount = 1.0,
+                doseUnit = "টি"
+            ),
+            DoseScheduleEntity(
+                id = "sched-pr-3",
+                medicineId = "med-track-align",
+                slot = DoseSlot.NIGHT,
+                time = "21:00",
+                doseAmount = 1.0,
+                doseUnit = "টি"
+            )
+        )
+        seedSamplePrescription(pastDate, schedules)
+
+        // On today: 1 taken, 1 missed, 1 pending
+        reminderRepository.insertReminder(
+            ReminderEntity(
+                id = "rem-pr-taken",
+                doseScheduleId = "sched-pr-1",
+                scheduledAt = "${fixedToday}T08:00:00",
+                status = ReminderStatus.TAKEN,
+                takenAt = "${fixedToday}T08:05:00"
+            )
+        )
+        reminderRepository.insertReminder(
+            ReminderEntity(
+                id = "rem-pr-missed",
+                doseScheduleId = "sched-pr-2",
+                scheduledAt = "${fixedToday}T13:00:00",
+                status = ReminderStatus.MISSED
+            )
+        )
+
+        val vm = TrackViewModel(
+            prescriptionRepository = prescriptionRepository,
+            reminderRepository = reminderRepository,
+            nowProvider = { LocalDateTime.of(fixedToday, LocalTime.of(16, 0)) }
+        ).also { createdViewModels.add(it) }
+
+        composeTestRule.setContent {
+            MediciTheme {
+                TrackScreen(trackViewModelOverride = vm)
+            }
+        }
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.nodeExists("progress_ring_missed_value", useUnmergedTree = true)
+        }
+
+        // Today keeps "আজকের অগ্রগতি"; Pending shows 1 টি (excludes 1 missed), Missed shows 1 টি
+        composeTestRule.onNodeWithTag("progress_ring_title", useUnmergedTree = true)
+            .assertTextEquals(context.getString(R.string.progress_title))
+        composeTestRule.onNodeWithTag("progress_ring_pending_value", useUnmergedTree = true)
+            .assertTextEquals("১ ${context.getString(R.string.unit_ti)}")
+        composeTestRule.onNodeWithTag("progress_ring_missed_value", useUnmergedTree = true)
+            .assertTextEquals("১ ${context.getString(R.string.unit_ti)}")
+
+        // Past date shows "এই দিনের অগ্রগতি" and not "আজকের অগ্রগতি"
+        vm.selectDate(pastDate)
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            try {
+                composeTestRule.onNodeWithTag("progress_ring_title", useUnmergedTree = true)
+                    .assertTextEquals(context.getString(R.string.progress_title_past))
+                true
+            } catch (_: AssertionError) {
+                false
+            }
+        }
+        composeTestRule.onNodeWithTag("progress_ring_title", useUnmergedTree = true)
+            .assertTextEquals(context.getString(R.string.progress_title_past))
+        composeTestRule.onNodeWithText(context.getString(R.string.progress_title), useUnmergedTree = true)
+            .assertDoesNotExist()
+        composeTestRule.onNodeWithTag("progress_ring_pending_value", useUnmergedTree = true)
+            .assertTextEquals("৩ ${context.getString(R.string.unit_ti)}")
+        composeTestRule.onNodeWithTag("progress_ring_missed_value", useUnmergedTree = true)
+            .assertDoesNotExist()
+
+        // Future date shows "আগাম দিনের অগ্রগতি" and not "আজকের অগ্রগতি"
+        vm.selectDate(futureDate)
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            try {
+                composeTestRule.onNodeWithTag("progress_ring_title", useUnmergedTree = true)
+                    .assertTextEquals(context.getString(R.string.progress_title_future))
+                true
+            } catch (_: AssertionError) {
+                false
+            }
+        }
+        composeTestRule.onNodeWithTag("progress_ring_title", useUnmergedTree = true)
+            .assertTextEquals(context.getString(R.string.progress_title_future))
+        composeTestRule.onNodeWithText(context.getString(R.string.progress_title), useUnmergedTree = true)
+            .assertDoesNotExist()
+    }
+
+    @Test
+    fun missedDosesBottomSheet_singleTakeNowAndTakeAll_updateDatabaseAndCloseSheet() = runBlocking<Unit> {
+        val fixedToday = LocalDate.of(2026, 12, 10)
+        val schedules = listOf(
+            DoseScheduleEntity(
+                id = "sched-ms-1",
+                medicineId = "med-track-align",
+                slot = DoseSlot.MORNING,
+                time = "08:00",
+                doseAmount = 1.0,
+                doseUnit = "টি"
+            ),
+            DoseScheduleEntity(
+                id = "sched-ms-2",
+                medicineId = "med-track-align",
+                slot = DoseSlot.MORNING,
+                time = "09:00",
+                doseAmount = 1.0,
+                doseUnit = "টি"
+            ),
+            DoseScheduleEntity(
+                id = "sched-ms-3",
+                medicineId = "med-track-align",
+                slot = DoseSlot.NOON,
+                time = "13:00",
+                doseAmount = 1.0,
+                doseUnit = "টি"
+            )
+        )
+        seedSamplePrescription(fixedToday.minusDays(1), schedules)
+        schedules.forEachIndexed { index, sched ->
+            reminderRepository.insertReminder(
+                ReminderEntity(
+                    id = "rem-ms-${index + 1}",
+                    doseScheduleId = sched.id,
+                    scheduledAt = "${fixedToday}T${sched.time}:00",
+                    status = ReminderStatus.MISSED
+                )
+            )
+        }
+
+        val vm = TrackViewModel(
+            prescriptionRepository = prescriptionRepository,
+            reminderRepository = reminderRepository,
+            nowProvider = { LocalDateTime.of(fixedToday, LocalTime.of(16, 0)) }
+        ).also { createdViewModels.add(it) }
+
+        composeTestRule.setContent {
+            MediciTheme {
+                TrackScreen(trackViewModelOverride = vm)
+            }
+        }
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.nodeExists("missed_summary_card") &&
+                composeTestRule.nodeExists("history_dose_sched-ms-1")
+        }
+
+        // Open MissedDosesBottomSheet from summary card
+        composeTestRule.onNodeWithTag("missed_summary_card").performScrollTo().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.nodeExists("missed_doses_bottom_sheet") &&
+                composeTestRule.nodeExists("missed_sheet_item_sched-ms-1") &&
+                composeTestRule.nodeExists("missed_sheet_item_sched-ms-2") &&
+                composeTestRule.nodeExists("missed_sheet_item_sched-ms-3")
+        }
+        composeTestRule.onNodeWithTag("take_all_missed_button").performScrollTo().assertIsDisplayed()
+
+        // Mark a single missed dose taken from inside the sheet
+        composeTestRule.onNodeWithTag("take_now_btn_sched-ms-1").performScrollTo().performClick()
+        withTimeout(3_000) {
+            while (database.reminderDao().getAllReminders().first().none {
+                    it.doseScheduleId == "sched-ms-1" && it.status == ReminderStatus.TAKEN
+                }
+            ) {
+                delay(10)
+            }
+        }
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            !composeTestRule.nodeExists("missed_sheet_item_sched-ms-1")
+        }
+        // Sheet stays open with the remaining two missed doses
+        composeTestRule.onNodeWithTag("missed_doses_bottom_sheet").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("missed_sheet_item_sched-ms-2").assertExists()
+        composeTestRule.onNodeWithTag("missed_sheet_item_sched-ms-3").assertExists()
+
+        // Mark all remaining missed doses taken and verify sheet closes
+        composeTestRule.onNodeWithTag("take_all_missed_button").performScrollTo().performClick()
+        withTimeout(3_000) {
+            while (database.reminderDao().getAllReminders().first().any {
+                    it.status != ReminderStatus.TAKEN
+                }
+            ) {
+                delay(10)
+            }
+        }
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            !composeTestRule.nodeExists("missed_doses_bottom_sheet")
+        }
+        assertEquals(
+            3,
+            database.reminderDao().getAllReminders().first().count { it.status == ReminderStatus.TAKEN }
+        )
+    }
+
+    @Test
+    fun lateDoseConfirmDialog_cancelLeavesPending_confirmMarksTaken() = runBlocking<Unit> {
+        val fixedToday = LocalDate.of(2026, 12, 10)
+        val schedules = listOf(
+            DoseScheduleEntity(
+                id = "sched-late-morning",
+                medicineId = "med-track-align",
+                slot = DoseSlot.MORNING,
+                time = "08:00",
+                doseAmount = 1.0,
+                doseUnit = "টি"
+            )
+        )
+        seedSamplePrescription(fixedToday.minusDays(1), schedules)
+
+        // 14:00 is past MORNING window (05:30..11:00) with no DB reminder yet -> triggers LateDoseConfirmDialog
+        val vm = TrackViewModel(
+            prescriptionRepository = prescriptionRepository,
+            reminderRepository = reminderRepository,
+            nowProvider = { LocalDateTime.of(fixedToday, LocalTime.of(14, 0)) }
+        ).also { createdViewModels.add(it) }
+
+        composeTestRule.setContent {
+            MediciTheme {
+                TrackScreen(trackViewModelOverride = vm)
+            }
+        }
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.nodeExists("track_mark_taken_sched-late-morning")
+        }
+
+        // First tap opens LateDoseConfirmDialog; cancelling must not record anything
+        composeTestRule.onNodeWithTag("track_mark_taken_sched-late-morning")
+            .performScrollTo()
+            .assertIsEnabled()
+            .performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.nodeExists("late_dose_confirm_action") &&
+                composeTestRule.nodeExists("late_dose_confirm_cancel")
+        }
+        composeTestRule.onNodeWithTag("late_dose_confirm_cancel").performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            !composeTestRule.nodeExists("late_dose_confirm_action")
+        }
+        assertTrue(database.reminderDao().getAllReminders().first().isEmpty())
+
+        // Second tap and confirm records the dose as TAKEN
+        composeTestRule.onNodeWithTag("track_mark_taken_sched-late-morning")
+            .performScrollTo()
+            .performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.nodeExists("late_dose_confirm_action")
+        }
+        composeTestRule.onNodeWithTag("late_dose_confirm_action").performClick()
+        withTimeout(3_000) {
+            while (database.reminderDao().getAllReminders().first().none {
+                    it.doseScheduleId == "sched-late-morning" && it.status == ReminderStatus.TAKEN
+                }
+            ) {
+                delay(10)
+            }
+        }
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            !composeTestRule.nodeExists("late_dose_confirm_action")
+        }
+    }
+
+    @Test
+    fun dateStrip_uiTapSwitchesBetweenEmptyAndActiveDates() = runBlocking<Unit> {
+        val fixedToday = LocalDate.of(2026, 12, 10)
+        val pastEmpty = fixedToday.minusDays(1)
+        val futureEmpty = fixedToday.plusDays(1)
+        val context = ApplicationProvider.getApplicationContext<Context>()
+
+        // Medicine is active ONLY on fixedToday (durationDays = 1)
+        val presc = PrescriptionEntity(
+            id = "pres-date-switch",
+            date = fixedToday.format(DateTimeFormatter.ISO_LOCAL_DATE),
+            doctorName = "ডা. কামাল",
+            createdAt = "${fixedToday}T07:00:00"
+        )
+        val med = MedicineEntity(
+            id = "med-date-switch",
+            prescriptionId = presc.id,
+            name = "সেফিক্সিম",
+            type = MedicineType.CAPSULE,
+            strength = 200.0,
+            strengthUnit = "mg",
+            durationDays = 1,
+            foodRule = FoodRule.AFTER,
+            createdAt = "${fixedToday}T07:00:00"
+        )
+        val sched = DoseScheduleEntity(
+            id = "sched-date-switch",
+            medicineId = med.id,
+            slot = DoseSlot.MORNING,
+            time = "08:00",
+            doseAmount = 1.0,
+            doseUnit = "টি"
+        )
+        prescriptionRepository.saveFullPrescription(presc, listOf(med), listOf(sched))
+
+        val vm = TrackViewModel(
+            prescriptionRepository = prescriptionRepository,
+            reminderRepository = reminderRepository,
+            nowProvider = { LocalDateTime.of(fixedToday, LocalTime.of(8, 0)) }
+        ).also { createdViewModels.add(it) }
+
+        composeTestRule.setContent {
+            MediciTheme {
+                TrackScreen(trackViewModelOverride = vm)
+            }
+        }
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.nodeExists("history_dose_sched-date-switch")
+        }
+
+        // Tap past empty date in DateStrip
+        composeTestRule.onNodeWithTag("date_strip_row")
+            .performScrollToNode(hasTestTag("date_item_$pastEmpty"))
+        composeTestRule.onNodeWithTag("date_item_$pastEmpty").performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            !composeTestRule.nodeExists("history_dose_sched-date-switch") &&
+                composeTestRule.nodeExists("track_empty_state")
+        }
+        assertEquals(pastEmpty, vm.selectedDate.value)
+        composeTestRule.onNodeWithText(context.getString(R.string.track_past_no_scheduled_doses))
+            .performScrollTo()
+            .assertIsDisplayed()
+
+        // Tap future empty date in DateStrip
+        composeTestRule.onNodeWithTag("date_strip_row")
+            .performScrollToNode(hasTestTag("date_item_$futureEmpty"))
+        composeTestRule.onNodeWithTag("date_item_$futureEmpty").performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            vm.selectedDate.value == futureEmpty &&
+                composeTestRule.nodeExists("track_empty_state")
+        }
+        composeTestRule.onNodeWithText(context.getString(R.string.track_future_no_scheduled_doses))
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule.onAllNodesWithText(context.getString(R.string.track_upcoming_date_banner))
+            .assertCountEquals(1)
+
+        // Tap today in DateStrip -> active dose card returns
+        composeTestRule.onNodeWithTag("date_strip_row")
+            .performScrollToNode(hasTestTag("date_item_$fixedToday"))
+        composeTestRule.onNodeWithTag("date_item_$fixedToday").performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.nodeExists("history_dose_sched-date-switch")
+        }
+        assertEquals(fixedToday, vm.selectedDate.value)
+    }
+
+    private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.nodeExists(
+        tag: String,
+        useUnmergedTree: Boolean = false
+    ): Boolean {
         return try {
-            onNodeWithTag(tag).assertExists()
+            onNodeWithTag(tag, useUnmergedTree = useUnmergedTree).assertExists()
             true
         } catch (_: AssertionError) {
             false
