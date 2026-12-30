@@ -94,7 +94,7 @@ class MedicineCardStep2RefinementTest {
         composeTestRule.onNodeWithTag("medicine_form_0_mode_regular").assertDoesNotExist()
         composeTestRule.onNodeWithText("নিয়মিত").assertDoesNotExist()
 
-        // Strictly 3 interval options: প্রতিদিন, ১ দিন পরপর, custom pill with floating "নির্দিষ্ট বিরতি" & "প্রতি ৩ দিনে"
+        // Strictly 3 interval options: প্রতিদিন, ২ দিন পরপর, custom pill with floating "নির্দিষ্ট বিরতি" & "৩ দিন পরপর"
         composeTestRule.onNodeWithTag("medicine_form_0_interval_chip_1")
             .performScrollTo()
             .assertIsDisplayed()
@@ -102,12 +102,12 @@ class MedicineCardStep2RefinementTest {
         composeTestRule.onNodeWithTag("medicine_form_0_interval_chip_2")
             .performScrollTo()
             .assertIsDisplayed()
-            .assertTextEquals("১ দিন পরপর")
+            .assertTextEquals("২ দিন পরপর")
         composeTestRule.onNodeWithTag("medicine_form_0_interval_chip_custom")
             .performScrollTo()
             .assertIsDisplayed()
             .assertIsSelected()
-            .assertTextEquals("প্রতি ৩ দিনে")
+            .assertTextEquals("৩ দিন পরপর")
         composeTestRule.onNodeWithTag("medicine_form_0_interval_chip_custom_floating_label", useUnmergedTree = true)
             .assertIsDisplayed()
             .assertTextEquals("নির্দিষ্ট বিরতি")
@@ -127,7 +127,7 @@ class MedicineCardStep2RefinementTest {
         composeTestRule.onNodeWithTag("medicine_form_0_interval_helper")
             .performScrollTo()
             .assertIsDisplayed()
-            .assertTextEquals("প্রেসক্রিপশনে নির্দেশিত বিরতি উল্লেখ করুন (যেমন: প্রতিদিন, ১ দিন পরপর বা প্রতি ৩ দিনে একবার)")
+            .assertTextEquals("প্রেসক্রিপশনে নির্দেশিত বিরতি উল্লেখ করুন (যেমন: প্রতিদিন, ২ দিন পরপর বা ৩ দিন পরপর)")
     }
 
     @Test
@@ -215,7 +215,7 @@ class MedicineCardStep2RefinementTest {
         composeTestRule.onNodeWithTag("interval_helper_text")
             .performScrollTo()
             .assertIsDisplayed()
-            .assertTextEquals("প্রেসক্রিপশনে নির্দেশিত বিরতি উল্লেখ করুন (যেমন: প্রতিদিন, ১ দিন পরপর বা প্রতি ৩ দিনে একবার)")
+            .assertTextEquals("প্রেসক্রিপশনে নির্দেশিত বিরতি উল্লেখ করুন (যেমন: প্রতিদিন, ২ দিন পরপর বা ৩ দিন পরপর)")
     }
 
     @Test
@@ -364,7 +364,7 @@ class MedicineCardStep2RefinementTest {
             .assertTextEquals("প্রতি কত দিনে একবার সেবন করবেন, সেই সংখ্যা লিখুন")
         composeTestRule.onNodeWithTag("medicine_form_0_custom_interval_hint")
             .assertIsDisplayed()
-            .assertTextEquals("১ লিখলে প্রতিদিন, ২ লিখলে ১ দিন পরপর নির্বাচিত হবে।")
+            .assertTextEquals("১ লিখলে ১ দিন পরপর (প্রতিদিন), ২ লিখলে ২ দিন পরপর, ৩ লিখলে ৩ দিন পরপর।")
         composeTestRule.onNodeWithTag("medicine_form_0_custom_interval_input")
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("")))
             .assertTextEquals("যেমন: ৪, ১৪ বা ৩০", "")
@@ -408,7 +408,7 @@ class MedicineCardStep2RefinementTest {
         composeTestRule.onNodeWithTag("medicine_form_0_custom_interval_input").assertDoesNotExist()
         composeTestRule.onNodeWithTag("medicine_form_0_interval_chip_custom")
             .assertIsSelected()
-            .assertTextEquals("প্রতি ৩ দিনে")
+            .assertTextEquals("৩ দিন পরপর")
         composeTestRule.onNodeWithTag("medicine_form_0_interval_chip_custom_floating_label", useUnmergedTree = true)
             .assertIsDisplayed()
             .assertTextEquals("নির্দিষ্ট বিরতি")
@@ -419,7 +419,7 @@ class MedicineCardStep2RefinementTest {
         composeTestRule.onNodeWithTag("medicine_form_0_custom_interval_input").assertTextEquals("3")
         composeTestRule.onNodeWithTag("medicine_form_0_custom_interval_confirm").assertIsEnabled()
 
-        // Enter 2 -> closes dialog, stores 2, lights "১ দিন পরপর" chip and removes floating label
+        // Enter 2 -> closes dialog, stores 2, lights "২ দিন পরপর" chip and removes floating label
         composeTestRule.onNodeWithTag("medicine_form_0_custom_interval_input").performTextReplacement("2")
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_custom_interval_confirm")
@@ -557,7 +557,7 @@ class MedicineCardStep2RefinementTest {
         composeTestRule.onNodeWithTag("medicine_form_0_custom_interval_input").assertDoesNotExist()
         composeTestRule.onNodeWithTag("medicine_form_0_interval_chip_custom")
             .assertIsSelected()
-            .assertTextEquals("প্রতি ৫ দিনে")
+            .assertTextEquals("৫ দিন পরপর")
         composeTestRule.onNodeWithTag("medicine_form_0_interval_chip_custom_floating_label", useUnmergedTree = true)
             .assertIsDisplayed()
             .assertTextEquals("নির্দিষ্ট বিরতি")

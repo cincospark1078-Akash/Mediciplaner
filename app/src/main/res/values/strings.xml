@@ -223,20 +223,20 @@
     <string name="field_interval_ingested">সেবনের নিয়মিততা বা বিরতি *</string>
     <string name="field_interval_administered">গ্রহণের নিয়মিততা বা বিরতি *</string>
     <string name="interval_everyday">প্রতিদিন</string>
-    <string name="interval_daily">প্রতি ১ দিন পর</string>
-    <string name="interval_alternate">১ দিন পরপর</string>
-    <string name="interval_every_3_days">প্রতি ৩ দিন পর</string>
+    <string name="interval_daily">১ দিন পরপর</string>
+    <string name="interval_alternate">২ দিন পরপর</string>
+    <string name="interval_every_3_days">৩ দিন পরপর</string>
     <string name="interval_weekly">সাপ্তাহিক</string>
     <string name="interval_custom">নির্দিষ্ট বিরতি</string>
     <string name="interval_custom_dialog_title">নির্দিষ্ট বিরতি (দিন)</string>
     <string name="interval_custom_dialog_helper_ingested">প্রতি কত দিনে একবার সেবন করবেন, সেই সংখ্যা লিখুন</string>
     <string name="interval_custom_dialog_helper_administered">প্রতি কত দিনে একবার গ্রহণ করবেন, সেই সংখ্যা লিখুন</string>
-    <string name="interval_custom_dialog_rule_hint">১ লিখলে প্রতিদিন, ২ লিখলে ১ দিন পরপর নির্বাচিত হবে।</string>
+    <string name="interval_custom_dialog_rule_hint">১ লিখলে ১ দিন পরপর (প্রতিদিন), ২ লিখলে ২ দিন পরপর, ৩ লিখলে ৩ দিন পরপর।</string>
     <string name="interval_custom_placeholder">যেমন: ৪, ১৪ বা ৩০</string>
     <string name="interval_custom_confirm">ঠিক আছে</string>
     <string name="interval_custom_cancel">বাতিল</string>
-    <string name="interval_custom_every_n_days">প্রতি %1$s দিনে</string>
-    <string name="interval_helper_text">প্রেসক্রিপশনে নির্দেশিত বিরতি উল্লেখ করুন (যেমন: প্রতিদিন, ১ দিন পরপর বা প্রতি ৩ দিনে একবার)</string>
+    <string name="interval_custom_every_n_days">%1$s দিন পরপর</string>
+    <string name="interval_helper_text">প্রেসক্রিপশনে নির্দেশিত বিরতি উল্লেখ করুন (যেমন: প্রতিদিন, ২ দিন পরপর বা ৩ দিন পরপর)</string>
     <string name="error_interval_greater_than_duration">মেয়াদের চেয়ে বেশি বিরতি দেয়া যাবে না</string>
 
     <!-- Carousel Footer & Actions -->
