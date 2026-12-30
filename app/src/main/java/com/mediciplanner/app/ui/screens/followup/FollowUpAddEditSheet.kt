@@ -87,6 +87,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccent
 import com.mediciplanner.app.core.theme.accessibleSemanticAccent
 import com.mediciplanner.app.ui.components.ApplyModalWindowBlurBehind
 import com.mediciplanner.app.ui.components.modalBackdropScrimColor
@@ -388,7 +389,7 @@ fun FollowUpAddEditSheet(
                             {
                                 Text(
                                     text = stringResource(R.string.followup_error_doctor_name_required),
-                                    color = MediciTheme.colors.warning,
+                                    color = MaterialTheme.colorScheme.error,
                                     style = MaterialTheme.typography.labelSmall,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -402,10 +403,10 @@ fun FollowUpAddEditSheet(
                             .fillMaxWidth()
                             .testTag("doctor_name_input"),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MediciTheme.colors.primary,
-                            unfocusedBorderColor = if (doctorNameError) MediciTheme.colors.warning else MediciTheme.colors.outlineVariant,
-                            errorBorderColor = MediciTheme.colors.warning,
-                            errorLabelColor = MediciTheme.colors.warning
+                            focusedBorderColor = MediciTheme.colors.accessiblePrimaryAccent(),
+                            unfocusedBorderColor = if (doctorNameError) MaterialTheme.colorScheme.error else MediciTheme.colors.outlineVariant,
+                            errorBorderColor = MaterialTheme.colorScheme.error,
+                            errorLabelColor = MaterialTheme.colorScheme.error
                         )
                     )
 
@@ -433,7 +434,7 @@ fun FollowUpAddEditSheet(
                             .fillMaxWidth()
                             .testTag("hospital_name_input"),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MediciTheme.colors.primary,
+                            focusedBorderColor = MediciTheme.colors.accessiblePrimaryAccent(),
                             unfocusedBorderColor = MediciTheme.colors.outlineVariant
                         )
                     )
@@ -456,7 +457,7 @@ fun FollowUpAddEditSheet(
                                 Icon(
                                     imageVector = Icons.Default.CalendarToday,
                                     contentDescription = null,
-                                    tint = if (doctorDateError) MediciTheme.colors.warning else MediciTheme.colors.primary,
+                                    tint = if (doctorDateError) MaterialTheme.colorScheme.error else MediciTheme.colors.accessiblePrimaryAccent(),
                                     modifier = Modifier.size(20.dp)
                                 )
                             },
@@ -465,7 +466,7 @@ fun FollowUpAddEditSheet(
                                 {
                                     Text(
                                         text = stringResource(R.string.followup_error_date),
-                                        color = MediciTheme.colors.warning,
+                                        color = MaterialTheme.colorScheme.error,
                                         style = MaterialTheme.typography.labelSmall,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
@@ -479,8 +480,8 @@ fun FollowUpAddEditSheet(
                                 .testTag("doctor_visit_date_input"),
                             colors = OutlinedTextFieldDefaults.colors(
                                 disabledTextColor = MediciTheme.colors.textPrimary,
-                                disabledBorderColor = if (doctorDateError) MediciTheme.colors.warning else MediciTheme.colors.outlineVariant,
-                                disabledLabelColor = if (doctorDateError) MediciTheme.colors.warning else MediciTheme.colors.textSecondary
+                                disabledBorderColor = if (doctorDateError) MaterialTheme.colorScheme.error else MediciTheme.colors.outlineVariant,
+                                disabledLabelColor = if (doctorDateError) MaterialTheme.colorScheme.error else MediciTheme.colors.textSecondary
                             )
                         )
                         Box(
@@ -513,7 +514,7 @@ fun FollowUpAddEditSheet(
                                 Icon(
                                     imageVector = Icons.Default.AccessTime,
                                     contentDescription = null,
-                                    tint = MediciTheme.colors.primary,
+                                    tint = MediciTheme.colors.accessiblePrimaryAccent(),
                                     modifier = Modifier.size(20.dp)
                                 )
                             },
@@ -558,7 +559,7 @@ fun FollowUpAddEditSheet(
                             .fillMaxWidth()
                             .testTag("doctor_visit_note_input"),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MediciTheme.colors.primary,
+                            focusedBorderColor = MediciTheme.colors.accessiblePrimaryAccent(),
                             unfocusedBorderColor = MediciTheme.colors.outlineVariant
                         )
                     )
@@ -657,7 +658,7 @@ fun FollowUpAddEditSheet(
                             {
                                 Text(
                                     text = stringResource(R.string.followup_error_test_name_required),
-                                    color = MediciTheme.colors.warning,
+                                    color = MaterialTheme.colorScheme.error,
                                     style = MaterialTheme.typography.labelSmall,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -671,10 +672,10 @@ fun FollowUpAddEditSheet(
                             .fillMaxWidth()
                             .testTag("test_name_input"),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MediciTheme.colors.primary,
-                            unfocusedBorderColor = if (testNameError) MediciTheme.colors.warning else MediciTheme.colors.outlineVariant,
-                            errorBorderColor = MediciTheme.colors.warning,
-                            errorLabelColor = MediciTheme.colors.warning
+                            focusedBorderColor = MediciTheme.colors.accessiblePrimaryAccent(),
+                            unfocusedBorderColor = if (testNameError) MaterialTheme.colorScheme.error else MediciTheme.colors.outlineVariant,
+                            errorBorderColor = MaterialTheme.colorScheme.error,
+                            errorLabelColor = MaterialTheme.colorScheme.error
                         )
                     )
 
@@ -702,7 +703,7 @@ fun FollowUpAddEditSheet(
                             .fillMaxWidth()
                             .testTag("test_center_input"),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MediciTheme.colors.primary,
+                            focusedBorderColor = MediciTheme.colors.accessiblePrimaryAccent(),
                             unfocusedBorderColor = MediciTheme.colors.outlineVariant
                         )
                     )
@@ -725,7 +726,7 @@ fun FollowUpAddEditSheet(
                                 Icon(
                                     imageVector = Icons.Default.CalendarToday,
                                     contentDescription = null,
-                                    tint = if (testDateError) MediciTheme.colors.warning else MediciTheme.colors.primary,
+                                    tint = if (testDateError) MaterialTheme.colorScheme.error else MediciTheme.colors.accessiblePrimaryAccent(),
                                     modifier = Modifier.size(20.dp)
                                 )
                             },
@@ -734,7 +735,7 @@ fun FollowUpAddEditSheet(
                                 {
                                     Text(
                                         text = stringResource(R.string.followup_error_date),
-                                        color = MediciTheme.colors.warning,
+                                        color = MaterialTheme.colorScheme.error,
                                         style = MaterialTheme.typography.labelSmall,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
@@ -748,8 +749,8 @@ fun FollowUpAddEditSheet(
                                 .testTag("test_date_input"),
                             colors = OutlinedTextFieldDefaults.colors(
                                 disabledTextColor = MediciTheme.colors.textPrimary,
-                                disabledBorderColor = if (testDateError) MediciTheme.colors.warning else MediciTheme.colors.outlineVariant,
-                                disabledLabelColor = if (testDateError) MediciTheme.colors.warning else MediciTheme.colors.textSecondary
+                                disabledBorderColor = if (testDateError) MaterialTheme.colorScheme.error else MediciTheme.colors.outlineVariant,
+                                disabledLabelColor = if (testDateError) MaterialTheme.colorScheme.error else MediciTheme.colors.textSecondary
                             )
                         )
                         Box(
@@ -782,7 +783,7 @@ fun FollowUpAddEditSheet(
                                 Icon(
                                     imageVector = Icons.Default.AccessTime,
                                     contentDescription = null,
-                                    tint = MediciTheme.colors.primary,
+                                    tint = MediciTheme.colors.accessiblePrimaryAccent(),
                                     modifier = Modifier.size(20.dp)
                                 )
                             },
@@ -827,7 +828,7 @@ fun FollowUpAddEditSheet(
                             .fillMaxWidth()
                             .testTag("test_note_input"),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MediciTheme.colors.primary,
+                            focusedBorderColor = MediciTheme.colors.accessiblePrimaryAccent(),
                             unfocusedBorderColor = MediciTheme.colors.outlineVariant
                         )
                     )
@@ -996,9 +997,9 @@ fun FollowUpAddEditSheet(
                     onClick = { onDelete(editingFollowUp!!) },
                     interactionSource = deleteInteraction,
                     colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)
+                        contentColor = MaterialTheme.colorScheme.error
                     ),
-                    border = BorderStroke(1.dp, MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
                     shape = RoundedCornerShape(20.dp),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1009,7 +1010,7 @@ fun FollowUpAddEditSheet(
                     Icon(
                         imageVector = Icons.Outlined.DeleteOutline,
                         contentDescription = stringResource(R.string.followup_delete_action),
-                        tint = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
+                        tint = MaterialTheme.colorScheme.error,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
@@ -1017,7 +1018,7 @@ fun FollowUpAddEditSheet(
                         text = stringResource(R.string.followup_delete_action),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
-                        color = MediciTheme.colors.warning,
+                        color = MaterialTheme.colorScheme.error,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -1111,7 +1112,7 @@ private fun DocumentUploadSection(
             }
 
             item {
-                val primaryColor = MediciTheme.colors.primary
+                val primaryColor = MediciTheme.colors.accessiblePrimaryAccent()
                 Box(
                     modifier = Modifier
                         .size(88.dp)
@@ -1138,13 +1139,13 @@ private fun DocumentUploadSection(
                         Icon(
                             imageVector = Icons.Default.Add,
                             contentDescription = stringResource(R.string.action_add),
-                            tint = MediciTheme.colors.primary,
+                            tint = primaryColor,
                             modifier = Modifier.size(24.dp)
                         )
                         Text(
                             text = stringResource(R.string.followup_documents_add_btn),
                             style = MaterialTheme.typography.labelSmall,
-                            color = MediciTheme.colors.primary,
+                            color = primaryColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )

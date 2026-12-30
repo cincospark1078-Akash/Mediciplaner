@@ -107,6 +107,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
 import com.mediciplanner.app.core.theme.accessiblePrimaryAccent
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccentOnContainer
 import com.mediciplanner.app.core.theme.accessibleSemanticAccent
 import com.mediciplanner.app.core.util.DoseAmountHelper
 import com.mediciplanner.app.core.util.UnitHelper
@@ -704,8 +705,8 @@ fun AddPrescriptionListScreen(
         if (activeError != null) {
             Surface(
                 shape = RoundedCornerShape(20.dp),
-                color = MediciTheme.colors.warning.copy(alpha = 0.14f),
-                border = BorderStroke(1.dp, MediciTheme.colors.warning),
+                color = MaterialTheme.colorScheme.errorContainer,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.65f)),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -721,14 +722,14 @@ fun AddPrescriptionListScreen(
                     Icon(
                         imageVector = Icons.Default.Warning,
                         contentDescription = activeError,
-                        tint = MediciTheme.colors.warning,
+                        tint = MaterialTheme.colorScheme.onErrorContainer,
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
                         text = activeError,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
-                        color = MediciTheme.colors.warning,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
                         maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
@@ -921,7 +922,7 @@ fun AddPrescriptionListScreen(
                             ),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = MediciTheme.colors.primary,
+                            color = MediciTheme.colors.accessiblePrimaryAccentOnContainer(),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier
@@ -951,7 +952,7 @@ fun AddPrescriptionListScreen(
                             border = BorderStroke(
                                 width = 1.dp,
                                 color = if (showFormErrors) {
-                                    MediciTheme.colors.warning
+                                    MaterialTheme.colorScheme.error
                                 } else {
                                     MediciTheme.colors.outlineVariant
                                 }
@@ -973,7 +974,7 @@ fun AddPrescriptionListScreen(
                             Text(
                                 text = stringResource(R.string.error_at_least_one_medicine),
                                 style = MaterialTheme.typography.labelMedium,
-                                color = MediciTheme.colors.warning,
+                                color = MaterialTheme.colorScheme.error,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier
@@ -1145,7 +1146,7 @@ fun AddPrescriptionListScreen(
                     },
                     enabled = !isSaving,
                     shape = RoundedCornerShape(20.dp),
-                    border = BorderStroke(1.dp, MediciTheme.colors.primary),
+                    border = BorderStroke(1.dp, MediciTheme.colors.accessiblePrimaryAccent()),
                     colors = ButtonDefaults.outlinedButtonColors(
                         contentColor = MediciTheme.colors.accessiblePrimaryAccent()
                     ),
@@ -1337,8 +1338,8 @@ private fun ValidationErrorChecklistBanner(
 ) {
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = MediciTheme.colors.warning.copy(alpha = 0.12f),
-        border = BorderStroke(1.dp, MediciTheme.colors.warning.copy(alpha = 0.55f)),
+        color = MaterialTheme.colorScheme.errorContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.55f)),
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp)
@@ -1355,14 +1356,14 @@ private fun ValidationErrorChecklistBanner(
                 Icon(
                     imageVector = Icons.Default.Warning,
                     contentDescription = null,
-                    tint = MediciTheme.colors.warning,
+                    tint = MaterialTheme.colorScheme.onErrorContainer,
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
                     text = stringResource(R.string.validation_banner_summary, toBengaliDigits(issues.size.toString())),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
-                    color = MediciTheme.colors.warning,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
@@ -1378,7 +1379,7 @@ private fun ValidationErrorChecklistBanner(
                         text = stringResource(R.string.action_next),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
-                        color = MediciTheme.colors.primary,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -1413,7 +1414,7 @@ private fun ValidationErrorChecklistBanner(
                     itemsScrollState.scrollTo(0)
                 }
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    HorizontalDivider(color = MediciTheme.colors.warning.copy(alpha = 0.25f))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.error.copy(alpha = 0.25f))
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1454,7 +1455,7 @@ private fun ValidationErrorChecklistBanner(
                                         ),
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
+                                        color = MaterialTheme.colorScheme.onErrorContainer,
                                         maxLines = 1
                                     )
                                 }
@@ -1473,7 +1474,7 @@ private fun ValidationErrorChecklistBanner(
                                         Box(
                                             modifier = Modifier
                                                 .size(6.dp)
-                                                .background(MediciTheme.colors.warning, CircleShape)
+                                                .background(MaterialTheme.colorScheme.error, CircleShape)
                                         )
                                         Text(
                                             text = formatChecklistIssueMessage(issue),

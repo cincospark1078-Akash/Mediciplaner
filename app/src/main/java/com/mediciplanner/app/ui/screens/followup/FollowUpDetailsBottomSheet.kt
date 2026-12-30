@@ -41,8 +41,10 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import com.mediciplanner.app.ui.components.BouncingButton
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -233,7 +235,7 @@ fun FollowUpDetailsBottomSheet(
                                     text = stringResource(R.string.medicine_menu_delete),
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Medium,
-                                    color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
+                                    color = MaterialTheme.colorScheme.error,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -242,7 +244,7 @@ fun FollowUpDetailsBottomSheet(
                                 Icon(
                                     imageVector = Icons.Default.Delete,
                                     contentDescription = null,
-                                    tint = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
+                                    tint = MaterialTheme.colorScheme.error,
                                     modifier = Modifier.size(18.dp)
                                 )
                             },
@@ -304,14 +306,14 @@ fun FollowUpDetailsBottomSheet(
                         Icon(
                             imageVector = Icons.Default.CheckCircle,
                             contentDescription = null,
-                            tint = MediciTheme.colors.success,
+                            tint = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.success),
                             modifier = Modifier.size(15.dp)
                         )
                         Text(
                             text = stringResource(R.string.followup_status_completed),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = MediciTheme.colors.success,
+                            color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.success),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -581,19 +583,23 @@ fun FollowUpDetailsBottomSheet(
                 )
             },
             confirmButton = {
-                TextButton(
+                BouncingButton(
                     onClick = {
                         showDeleteConfirmDialog = false
                         onDeleteConfirm(followUp)
                         onDismiss()
                     },
+                    shape = RoundedCornerShape(20.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    ),
                     modifier = Modifier
                         .heightIn(min = 48.dp)
                         .testTag("confirm_delete_followup_button")
                 ) {
                     Text(
                         text = stringResource(R.string.followup_delete_action),
-                        color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                         fontWeight = FontWeight.Bold
                     )
                 }

@@ -13,7 +13,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.mediciplanner.app.core.theme.MediciTheme
@@ -73,11 +75,13 @@ class AsNeededHomeSectionTest {
     private lateinit var themePreferences: ThemePreferences
     private lateinit var activePatientRepository: ActivePatientRepository
     private val createdViewModels = mutableListOf<ViewModel>()
+    private var hostedViewModelStoreOwner: ViewModelStoreOwner? = null
 
     @Before
     fun setUp() = runBlocking {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         createdViewModels.clear()
+        hostedViewModelStoreOwner = null
         context = ApplicationProvider.getApplicationContext()
         app = context.applicationContext as MediciApplication
         MediciDatabase.closeDatabase()
@@ -96,6 +100,10 @@ class AsNeededHomeSectionTest {
 
     @After
     fun tearDown() = runBlocking {
+        composeTestRule.runOnIdle {
+            hostedViewModelStoreOwner?.viewModelStore?.clear()
+            hostedViewModelStoreOwner = null
+        }
         createdViewModels.forEach { vm ->
             vm.viewModelScope.cancel()
             vm.viewModelScope.coroutineContext[Job]?.join()
@@ -392,6 +400,7 @@ class AsNeededHomeSectionTest {
         }
 
         composeTestRule.setContent {
+            hostedViewModelStoreOwner = LocalViewModelStoreOwner.current
             MediciTheme {
                 HomeScreen(onNavigateToThemePicker = {})
             }

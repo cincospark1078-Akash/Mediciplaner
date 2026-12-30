@@ -79,7 +79,7 @@ fun OcrPreviewCard(
                 Icon(
                     imageVector = Icons.Default.Description,
                     contentDescription = stringResource(R.string.ocr_scanned_text_title),
-                    tint = MediciTheme.colors.primary,
+                    tint = MediciTheme.colors.accessiblePrimaryAccent(),
                     modifier = Modifier.size(20.dp)
                 )
                 Text(
@@ -223,7 +223,7 @@ fun OcrPreviewCard(
                                     Icon(
                                         imageVector = Icons.Default.Medication,
                                         contentDescription = parsedMedicine.name,
-                                        tint = MediciTheme.colors.primary,
+                                        tint = MediciTheme.colors.accessiblePrimaryAccent(),
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Text(
@@ -246,7 +246,7 @@ fun OcrPreviewCard(
                                         .heightIn(min = 48.dp)
                                         .testTag("ocr_add_to_prescription_button_$index"),
                                     shape = RoundedCornerShape(20.dp),
-                                    border = BorderStroke(1.dp, MediciTheme.colors.primary),
+                                    border = BorderStroke(1.dp, MediciTheme.colors.accessiblePrimaryAccent()),
                                     colors = ButtonDefaults.outlinedButtonColors(
                                         contentColor = MediciTheme.colors.accessiblePrimaryAccent()
                                     )

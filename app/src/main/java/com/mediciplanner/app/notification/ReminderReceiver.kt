@@ -141,6 +141,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     patientName = patientName
                 )
 
+                val accentColor = NotificationHelper.resolveNotificationAccentColor(context)
                 val builder = NotificationCompat.Builder(context, NotificationHelper.CHANNEL_ID)
                     .setSmallIcon(R.drawable.ic_launcher_foreground)
                     .setContentTitle(notificationTitle)
@@ -151,7 +152,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     .setDefaults(if (soundEnabled) NotificationCompat.DEFAULT_ALL else NotificationCompat.DEFAULT_VIBRATE)
                     .setSilent(!soundEnabled)
                     .setAutoCancel(true)
-                    .setColor(0xFF8BB8D6.toInt())
+                    .setColor(accentColor)
                     .setContentIntent(contentPendingIntent)
 
                 if (type == "medicine") {
@@ -199,12 +200,14 @@ class ReminderReceiver : BroadcastReceiver() {
                     val stockResult = db.prescriptionDao().decrementStockForSchedule(existing.doseScheduleId)
                     if (stockResult != null && stockResult.crossedLowStockThreshold) {
                         val patientName = PatientNotificationLabel.resolve(context, existing.patientId)
+                        val accentColor = NotificationHelper.resolveNotificationAccentColor(context)
                         NotificationHelper.showLowStockNotification(
                             context = AppLanguage.localizedContext(context),
                             medicineId = stockResult.medicine.id,
                             medicineName = stockResult.medicine.name,
                             patientName = patientName,
-                            daysRemaining = stockResult.daysRemaining
+                            daysRemaining = stockResult.daysRemaining,
+                            accentColor = accentColor
                         )
                     }
                     val knownMedicine = stockResult?.medicine
@@ -317,6 +320,7 @@ class ReminderReceiver : BroadcastReceiver() {
                         baseBody
                     }
 
+                    val accentColor = NotificationHelper.resolveNotificationAccentColor(context)
                     val builder = NotificationCompat.Builder(context, NotificationHelper.CHANNEL_ID)
                         .setSmallIcon(R.drawable.ic_launcher_foreground)
                         .setContentTitle(notificationTitle)
@@ -327,7 +331,7 @@ class ReminderReceiver : BroadcastReceiver() {
                         .setDefaults(if (soundEnabled) NotificationCompat.DEFAULT_ALL else NotificationCompat.DEFAULT_VIBRATE)
                         .setSilent(!soundEnabled)
                         .setAutoCancel(true)
-                        .setColor(0xFF8BB8D6.toInt())
+                        .setColor(accentColor)
                         .setContentIntent(contentPendingIntent)
                         .addAction(
                             R.drawable.ic_launcher_foreground,
@@ -384,12 +388,14 @@ class ReminderReceiver : BroadcastReceiver() {
                         if (existing != null && existing.status != ReminderStatus.TAKEN) {
                             val stockResult = prescriptionDao.decrementStockForSchedule(existing.doseScheduleId)
                             if (stockResult != null && stockResult.crossedLowStockThreshold) {
+                                val accentColor = NotificationHelper.resolveNotificationAccentColor(context)
                                 NotificationHelper.showLowStockNotification(
                                     context = AppLanguage.localizedContext(context),
                                     medicineId = stockResult.medicine.id,
                                     medicineName = stockResult.medicine.name,
                                     patientName = patientName,
-                                    daysRemaining = stockResult.daysRemaining
+                                    daysRemaining = stockResult.daysRemaining,
+                                    accentColor = accentColor
                                 )
                             }
                             val knownMedicine = stockResult?.medicine

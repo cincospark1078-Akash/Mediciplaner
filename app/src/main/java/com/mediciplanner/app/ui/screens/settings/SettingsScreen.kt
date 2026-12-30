@@ -64,7 +64,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -155,14 +154,6 @@ fun SettingsScreen(
             }
         }
     }
-
-    val backgroundGradient = Brush.verticalGradient(
-        colors = listOf(
-            MediciTheme.colors.primaryContainer.copy(alpha = 0.45f),
-            MediciTheme.colors.surface,
-            MediciTheme.colors.surface
-        )
-    )
 
     Scaffold(
         modifier = modifier
@@ -999,7 +990,7 @@ fun SettingsScreen(
                     text = stringResource(R.string.settings_restore_confirm_title),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
+                    color = MediciTheme.colors.textPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1028,8 +1019,8 @@ fun SettingsScreen(
                     },
                     shape = RoundedCornerShape(20.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MediciTheme.colors.warning,
-                        contentColor = MediciTheme.colors.onPrimary
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
                     ),
                     modifier = Modifier
                         .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)

@@ -32,6 +32,10 @@ data class MediciThemeTokens(
     val textSecondary: Color,
     val success: Color = SuccessGreen,
     val warning: Color = WarningAmber,
+    val error: Color = LightError,
+    val onError: Color = LightOnError,
+    val errorContainer: Color = LightErrorContainer,
+    val onErrorContainer: Color = LightOnErrorContainer,
     val cardBackground: Color = CardWhite,
     val onPrimary: Color = Color.White,
     val onPrimaryContainer: Color = textPrimary,
@@ -45,6 +49,15 @@ data class MediciThemeTokens(
 ) {
     val card: Color
         get() = cardBackground
+
+    /**
+     * Secondary ink guaranteed to clear WCAG AA (4.5:1) against [primaryContainer] / M3
+     * `surfaceVariant` without mutating the locked raw [NeutralTextSecondary] constant (#64748B).
+     * Light Mode nudges [textSecondary] slightly toward [textPrimary] (Male 4.78:1, Neutral 4.89:1,
+     * Female 5.27:1); Dark Mode already clears 5.5:1 and returns [textSecondary] directly.
+     */
+    val onPrimaryContainerSecondary: Color
+        get() = if (isDark) textSecondary else lerp(textSecondary, textPrimary, ON_CONTAINER_SECONDARY_LERP)
 
     /**
      * Dedicated theme-matched fill for primary filled CTAs and the active floating nav pill.
@@ -68,6 +81,7 @@ data class MediciThemeTokens(
 }
 
 private const val ACTION_BUTTON_FILL_LERP = 0.48f
+private const val ON_CONTAINER_SECONDARY_LERP = 0.14f
 
 
 // Light themes: the primaries are pastels, so text/icons on them are dark (white gave ~2:1 contrast).
@@ -78,7 +92,8 @@ val MaleThemeTokens = MediciThemeTokens(
     surface = MaleSurface,
     textPrimary = MaleTextPrimary,
     textSecondary = MaleTextSecondary,
-    actionFill = Color(0xFF447294)
+    // Deepened slightly from #447294 so it clears AA on both CardWhite (5.61:1) and MalePrimaryContainer (4.84:1).
+    actionFill = Color(0xFF406C8C)
 )
 
 val FemaleThemeTokens = MediciThemeTokens(
@@ -101,6 +116,8 @@ val NeutralThemeTokens = MediciThemeTokens(
     actionFill = Color(0xFF467185)
 )
 
+// Dark themes intentionally share DarkSurface/DarkCardBackground/DarkTextPrimary/DarkTextSecondary
+// for glare-free consistency across modes; theme identity is expressed via primary & primaryContainer.
 val MaleDarkThemeTokens = MediciThemeTokens(
     onPrimary = DarkOnPrimary,
     primary = MaleDarkPrimary,
@@ -108,6 +125,10 @@ val MaleDarkThemeTokens = MediciThemeTokens(
     surface = DarkSurface,
     textPrimary = DarkTextPrimary,
     textSecondary = DarkTextSecondary,
+    error = DarkError,
+    onError = DarkOnError,
+    errorContainer = DarkErrorContainer,
+    onErrorContainer = DarkOnErrorContainer,
     cardBackground = DarkCardBackground,
     isDark = true
 )
@@ -119,6 +140,10 @@ val FemaleDarkThemeTokens = MediciThemeTokens(
     surface = DarkSurface,
     textPrimary = DarkTextPrimary,
     textSecondary = DarkTextSecondary,
+    error = DarkError,
+    onError = DarkOnError,
+    errorContainer = DarkErrorContainer,
+    onErrorContainer = DarkOnErrorContainer,
     cardBackground = DarkCardBackground,
     isDark = true
 )
@@ -130,6 +155,10 @@ val NeutralDarkThemeTokens = MediciThemeTokens(
     surface = DarkSurface,
     textPrimary = DarkTextPrimary,
     textSecondary = DarkTextSecondary,
+    error = DarkError,
+    onError = DarkOnError,
+    errorContainer = DarkErrorContainer,
+    onErrorContainer = DarkOnErrorContainer,
     cardBackground = DarkCardBackground,
     isDark = true
 )

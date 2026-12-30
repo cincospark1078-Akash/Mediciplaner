@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.dp
 
 /**
  * Dedicated dark media-viewer palette used by full-screen image overlays so Dark Mode
- * never inverts the backdrop to white when [MediciThemeTokens.textPrimary] is #FFFFFF.
+ * never inverts the backdrop to white when [MediciThemeTokens.textPrimary] is #E6EDF0.
  */
 val MediaOverlayBackdrop = Color(0xFF0B1120)
 val MediaOverlayScrim = MediaOverlayBackdrop.copy(alpha = 0.96f)
@@ -25,7 +25,8 @@ val MediaOverlayControlContent = Color.White
 private const val MIN_ACCENT_LERP_FRACTION = 0.38f
 private const val DEFAULT_ACCENT_LERP_FRACTION = 0.45f
 private const val MAX_ACCENT_LERP_FRACTION = 0.45f
-private const val DEFAULT_SEMANTIC_LERP_FRACTION = 0.42f
+private const val DEFAULT_SEMANTIC_LERP_FRACTION = 0.45f
+private const val LIGHT_CONTAINER_ACCENT_LERP_FRACTION = 0.52f
 
 /**
  * Design tokens for acrylic/glass chrome and subtle 3D depth cues.
@@ -101,9 +102,21 @@ fun MediciThemeTokens.accessiblePrimaryAccent(
 }
 
 /**
+ * High-contrast primary foreground accent specifically tuned for tinted [primaryContainer]
+ * surfaces where [accessiblePrimaryAccent] (clamped to `0.38f..0.45f` for card parity) falls
+ * under 4.5:1 on Light Male (4.01:1), Light Female (4.47:1), and Light Neutral (3.98:1).
+ * Dark mode uses the standard `0.45f` blend (6.45:1–7.16:1 against dark containers).
+ */
+fun MediciThemeTokens.accessiblePrimaryAccentOnContainer(): Color {
+    val fraction = if (isDark) DEFAULT_ACCENT_LERP_FRACTION else LIGHT_CONTAINER_ACCENT_LERP_FRACTION
+    return lerp(primary, textPrimary, fraction)
+}
+
+/**
  * High-contrast semantic foreground accent helper for light surfaces (e.g., warning/success
- * badges over cards or glass). Dark mode keeps raw semantic accents intact since they already
- * exceed 7:1 contrast against DarkCardBackground (#1E1E1E).
+ * badges over cards or glass). Uses `0.45f` by default so [WarningAmber] clears WCAG AA
+ * on all 3 light themes (Female 4.75:1, Male/Neutral 4.86:1). Dark mode keeps raw semantic
+ * accents intact since they already exceed 6:1 contrast against DarkCardBackground (#222D33).
  */
 fun MediciThemeTokens.accessibleSemanticAccent(
     accent: Color,

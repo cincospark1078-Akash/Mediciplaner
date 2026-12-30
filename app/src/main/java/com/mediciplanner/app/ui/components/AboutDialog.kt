@@ -38,6 +38,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccent
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccentOnContainer
 import com.mediciplanner.app.ui.components.ApplyModalWindowBlurBehind
 
 private enum class AboutPolicyNotice {
@@ -80,7 +82,7 @@ fun AboutAppDialog(
                     Icon(
                         imageVector = Icons.Default.MedicalServices,
                         contentDescription = stringResource(R.string.about_app_name),
-                        tint = MediciTheme.colors.primary,
+                        tint = MediciTheme.colors.accessiblePrimaryAccentOnContainer(),
                         modifier = Modifier.size(28.dp)
                     )
                 }
@@ -108,7 +110,7 @@ fun AboutAppDialog(
                         text = stringResource(R.string.about_app_version),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
-                        color = MediciTheme.colors.primary,
+                        color = MediciTheme.colors.accessiblePrimaryAccentOnContainer(),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.testTag("about_app_version")
@@ -175,7 +177,7 @@ fun AboutAppDialog(
                             text = stringResource(R.string.about_privacy_policy),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold,
-                            color = MediciTheme.colors.primary,
+                            color = MediciTheme.colors.accessiblePrimaryAccent(),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -195,7 +197,7 @@ fun AboutAppDialog(
                             text = stringResource(R.string.about_terms),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold,
-                            color = MediciTheme.colors.primary,
+                            color = MediciTheme.colors.accessiblePrimaryAccent(),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )

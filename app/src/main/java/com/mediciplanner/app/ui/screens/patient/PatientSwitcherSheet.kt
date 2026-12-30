@@ -59,6 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.accessiblePrimaryAccent
+import com.mediciplanner.app.core.theme.accessibleSemanticAccent
 import com.mediciplanner.app.core.theme.MediciTheme
 import com.mediciplanner.app.ui.components.ApplyModalWindowBlurBehind
 import com.mediciplanner.app.ui.components.modalBackdropScrimColor
@@ -187,7 +188,7 @@ fun PatientSwitcherSheet(
                     border = BorderStroke(
                         width = 1.dp,
                         color = if (isSelected) {
-                            MediciTheme.colors.primary
+                            MediciTheme.colors.accessiblePrimaryAccent()
                         } else {
                             MediciTheme.colors.outlineVariant
                         }
@@ -265,7 +266,7 @@ fun PatientSwitcherSheet(
                                     style = MaterialTheme.typography.bodySmall,
                                     fontWeight = FontWeight.Medium,
                                     color = if ((todayCounts?.missed ?: 0) > 0) {
-                                        MediciTheme.colors.warning
+                                        MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)
                                     } else {
                                         MediciTheme.colors.textSecondary
                                     },
@@ -280,7 +281,7 @@ fun PatientSwitcherSheet(
                             Icon(
                                 imageVector = Icons.Default.Check,
                                 contentDescription = stringResource(R.string.patient_selected_desc),
-                                tint = MediciTheme.colors.success,
+                                tint = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.success),
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -403,7 +404,7 @@ fun PatientSwitcherSheet(
                             ) {
                                 Text(
                                     text = stringResource(R.string.patient_restore_button),
-                                    color = MediciTheme.colors.primary,
+                                    color = MediciTheme.colors.accessiblePrimaryAccent(),
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -455,7 +456,7 @@ fun PatientSwitcherSheet(
                 ) {
                     Text(
                         text = stringResource(R.string.patient_delete_confirm),
-                        color = MediciTheme.colors.warning,
+                        color = MaterialTheme.colorScheme.error,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -523,7 +524,7 @@ private fun SheetProfileMenuItem(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = MediciTheme.colors.primary,
+                tint = MediciTheme.colors.accessiblePrimaryAccent(),
                 modifier = Modifier.size(20.dp)
             )
             Text(

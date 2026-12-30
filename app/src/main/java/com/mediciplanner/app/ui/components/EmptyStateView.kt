@@ -32,6 +32,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccentOnContainer
+import com.mediciplanner.app.core.theme.accessibleSemanticAccent
 
 enum class EmptyStateIllustrationStyle {
     PLANT_WELLNESS,
@@ -58,10 +60,10 @@ fun EmptyStateView(
     onActionClick: (() -> Unit)? = null,
     testTag: String = "empty_state_view"
 ) {
-    val primaryColor = MediciTheme.colors.primary
+    val primaryColor = MediciTheme.colors.accessiblePrimaryAccentOnContainer()
     val primaryContainer = MediciTheme.colors.primaryContainer
     val cardBackground = MediciTheme.colors.card
-    val successColor = MediciTheme.colors.success
+    val successColor = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.success)
     val textSecondary = MediciTheme.colors.textSecondary
 
     Card(

@@ -67,7 +67,7 @@ import java.util.UUID
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
 import com.mediciplanner.app.core.theme.accessiblePrimaryAccent
-import com.mediciplanner.app.core.theme.accessibleSemanticAccent
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccentOnContainer
 import com.mediciplanner.app.core.util.UnitHelper
 import com.mediciplanner.app.data.local.entity.MedicineType
 import com.mediciplanner.app.ui.screens.prescription.DraftMedicine
@@ -194,7 +194,7 @@ fun Card2MedicineDetails(
                             .testTag("added_medicines_accordion_button"),
                         shape = RoundedCornerShape(20.dp),
                         color = MediciTheme.colors.primaryContainer.copy(alpha = 0.55f),
-                        border = BorderStroke(1.dp, MediciTheme.colors.primary.copy(alpha = 0.35f)),
+                        border = BorderStroke(1.dp, MediciTheme.colors.accessiblePrimaryAccent().copy(alpha = 0.45f)),
                         shadowElevation = 2.dp
                     ) {
                         Row(
@@ -212,7 +212,7 @@ fun Card2MedicineDetails(
                                 Icon(
                                     imageVector = Icons.Default.Medication,
                                     contentDescription = null,
-                                    tint = MediciTheme.colors.primary,
+                                    tint = MediciTheme.colors.accessiblePrimaryAccentOnContainer(),
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Text(
@@ -222,7 +222,7 @@ fun Card2MedicineDetails(
                                     ),
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = MediciTheme.colors.primary,
+                                    color = MediciTheme.colors.accessiblePrimaryAccentOnContainer(),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -241,7 +241,7 @@ fun Card2MedicineDetails(
                                         R.string.card2_accordion_expand_desc
                                     }
                                 ),
-                                tint = MediciTheme.colors.primary
+                                tint = MediciTheme.colors.accessiblePrimaryAccentOnContainer()
                             )
                         }
                     }
@@ -293,7 +293,7 @@ fun Card2MedicineDetails(
                                         border = BorderStroke(
                                             width = if (isSelected) 1.5.dp else 1.dp,
                                             color = if (isSelected) {
-                                                MediciTheme.colors.primary
+                                                MediciTheme.colors.accessiblePrimaryAccentOnContainer()
                                             } else {
                                                 MediciTheme.colors.outlineVariant
                                             }
@@ -311,7 +311,7 @@ fun Card2MedicineDetails(
                                                 imageVector = Icons.Default.Edit,
                                                 contentDescription = stringResource(R.string.card2_edit_medicine_desc),
                                                 tint = if (isSelected) {
-                                                    MediciTheme.colors.primary
+                                                    MediciTheme.colors.accessiblePrimaryAccentOnContainer()
                                                 } else {
                                                     MediciTheme.colors.textSecondary
                                                 },
@@ -322,7 +322,7 @@ fun Card2MedicineDetails(
                                                 style = MaterialTheme.typography.bodyMedium,
                                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                                 color = if (isSelected) {
-                                                    MediciTheme.colors.primary
+                                                    MediciTheme.colors.accessiblePrimaryAccentOnContainer()
                                                 } else {
                                                     MediciTheme.colors.textPrimary
                                                 },
@@ -341,7 +341,7 @@ fun Card2MedicineDetails(
                                                 Icon(
                                                     imageVector = Icons.Default.Close,
                                                     contentDescription = stringResource(R.string.card2_delete_medicine_desc),
-                                                    tint = MediciTheme.colors.warning,
+                                                    tint = MaterialTheme.colorScheme.error,
                                                     modifier = Modifier.size(18.dp)
                                                 )
                                             }
@@ -380,7 +380,7 @@ fun Card2MedicineDetails(
                         Icon(
                             imageVector = Icons.Default.Medication,
                             contentDescription = stringResource(R.string.field_medicine_name),
-                            tint = MediciTheme.tokens.primary
+                            tint = MediciTheme.tokens.accessiblePrimaryAccent()
                         )
                     },
                     isError = showError && draftMedicine.name.isBlank(),
@@ -390,17 +390,17 @@ fun Card2MedicineDetails(
                         .testTag("medicine_name_input"),
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = MediciTheme.tokens.primary,
+                        focusedBorderColor = MediciTheme.tokens.accessiblePrimaryAccent(),
                         unfocusedBorderColor = if (showError && draftMedicine.name.isBlank()) {
-                            MediciTheme.tokens.warning
+                            MaterialTheme.colorScheme.error
                         } else {
                             MediciTheme.tokens.outline
                         },
-                        errorBorderColor = MediciTheme.tokens.warning,
-                        errorLabelColor = MediciTheme.tokens.warning,
+                        errorBorderColor = MaterialTheme.colorScheme.error,
+                        errorLabelColor = MaterialTheme.colorScheme.error,
                         focusedTextColor = MediciTheme.tokens.textPrimary,
                         unfocusedTextColor = MediciTheme.tokens.textPrimary,
-                        focusedLabelColor = MediciTheme.tokens.primary,
+                        focusedLabelColor = MediciTheme.tokens.accessiblePrimaryAccent(),
                         unfocusedLabelColor = MediciTheme.tokens.textSecondary
                     )
                 )
@@ -409,7 +409,7 @@ fun Card2MedicineDetails(
                     Text(
                         text = stringResource(R.string.error_name_required),
                         style = MaterialTheme.typography.labelMedium,
-                        color = MediciTheme.tokens.warning,
+                        color = MaterialTheme.colorScheme.error,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
@@ -478,7 +478,7 @@ fun Card2MedicineDetails(
                             Icon(
                                 imageVector = Icons.Default.Medication,
                                 contentDescription = stringResource(R.string.field_medicine_type),
-                                tint = if (isTypeError) MediciTheme.colors.accessibleSemanticAccent(MediciTheme.tokens.warning) else MediciTheme.colors.accessiblePrimaryAccent()
+                                tint = if (isTypeError) MaterialTheme.colorScheme.error else MediciTheme.colors.accessiblePrimaryAccent()
                             )
                         },
                         trailingIcon = {
@@ -488,19 +488,19 @@ fun Card2MedicineDetails(
                         colors = OutlinedTextFieldDefaults.colors(
                             disabledTextColor = MediciTheme.tokens.textPrimary,
                             disabledBorderColor = when {
-                                isTypeError -> MediciTheme.colors.accessibleSemanticAccent(MediciTheme.tokens.warning)
+                                isTypeError -> MaterialTheme.colorScheme.error
                                 typeDropdownExpanded -> MediciTheme.colors.accessiblePrimaryAccent()
                                 else -> MediciTheme.tokens.outline
                             },
                             disabledLabelColor = if (isTypeError) {
-                                MediciTheme.colors.accessibleSemanticAccent(MediciTheme.tokens.warning)
+                                MaterialTheme.colorScheme.error
                             } else if (typeDropdownExpanded) {
                                 MediciTheme.colors.accessiblePrimaryAccent()
                             } else {
                                 MediciTheme.tokens.textSecondary
                             },
                             disabledLeadingIconColor = if (isTypeError) {
-                                MediciTheme.colors.accessibleSemanticAccent(MediciTheme.tokens.warning)
+                                MaterialTheme.colorScheme.error
                             } else {
                                 MediciTheme.colors.accessiblePrimaryAccent()
                             },
@@ -602,7 +602,7 @@ fun Card2MedicineDetails(
                     Text(
                         text = stringResource(R.string.error_type_required),
                         style = MaterialTheme.typography.labelMedium,
-                        color = MediciTheme.tokens.warning,
+                        color = MaterialTheme.colorScheme.error,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
@@ -665,7 +665,7 @@ fun Card2MedicineDetails(
                                 Icon(
                                     imageVector = Icons.Default.Add,
                                     contentDescription = stringResource(R.string.action_upload_image),
-                                    tint = MediciTheme.tokens.primary,
+                                    tint = MediciTheme.tokens.accessiblePrimaryAccentOnContainer(),
                                     modifier = Modifier.size(24.dp)
                                 )
                             }
@@ -673,7 +673,7 @@ fun Card2MedicineDetails(
                                 text = stringResource(R.string.action_upload_image),
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Medium,
-                                color = MediciTheme.tokens.primary,
+                                color = MediciTheme.tokens.accessiblePrimaryAccent(),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )

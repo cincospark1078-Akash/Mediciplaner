@@ -237,9 +237,14 @@ fun MedicineCard(
                                     stringResource(R.string.badge_edit)
                                 }
                                 val badgeColor = if (changeType == ChangeType.NEW) {
-                                    MediciTheme.colors.success
+                                    MediciTheme.colors.successFill
                                 } else {
                                     MediciTheme.colors.warning
+                                }
+                                val badgeContentColor = if (changeType == ChangeType.NEW) {
+                                    MediciTheme.colors.onSuccessFill
+                                } else {
+                                    MediciTheme.colors.onPrimary
                                 }
                                 Box(
                                     modifier = Modifier
@@ -255,7 +260,7 @@ fun MedicineCard(
                                         fontSize = 10.sp,
                                         lineHeight = 12.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = MediciTheme.colors.onPrimary,
+                                        color = badgeContentColor,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.testTag("medicine_change_badge_text_${medicine.id}")
@@ -336,7 +341,7 @@ fun MedicineCard(
                                 Icon(
                                     imageVector = Icons.Default.Check,
                                     contentDescription = stringResource(R.string.status_taken),
-                                    tint = MediciTheme.colors.success,
+                                    tint = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.success),
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -394,7 +399,7 @@ fun MedicineCard(
                                                 text = stringResource(R.string.medicine_menu_delete),
                                                 style = MaterialTheme.typography.bodyMedium,
                                                 fontWeight = FontWeight.Medium,
-                                                color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
+                                                color = MaterialTheme.colorScheme.error,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -403,7 +408,7 @@ fun MedicineCard(
                                             Icon(
                                                 imageVector = Icons.Default.Delete,
                                                 contentDescription = null,
-                                                tint = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
+                                                tint = MaterialTheme.colorScheme.error,
                                                 modifier = Modifier.size(18.dp)
                                             )
                                         },
@@ -1013,16 +1018,22 @@ fun MedicineCard(
                 )
             },
             confirmButton = {
-                TextButton(
+                BouncingButton(
                     onClick = {
                         showDeleteConfirmDialog = false
                         onDeleteClick()
                     },
-                    modifier = Modifier.testTag("confirm_delete_button")
+                    shape = RoundedCornerShape(20.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    ),
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .testTag("confirm_delete_button")
                 ) {
                     Text(
                         text = stringResource(R.string.medicine_menu_delete),
-                        color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis

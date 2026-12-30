@@ -94,6 +94,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -109,11 +110,13 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import com.mediciplanner.app.ui.navigation.LocalBottomBarScrimController
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
@@ -237,6 +240,7 @@ fun TrackScreen(
     var showAdvanceFilterSheet by remember { mutableStateOf(false) }
     var expandedQuickFilter by remember { mutableStateOf<QuickDropdownField?>(null) }
     var pendingUndoDose by remember { mutableStateOf<TrackDoseItem?>(null) }
+    var dateStripCenterRequestToken by rememberSaveable { mutableIntStateOf(0) }
     val historyScrollState = rememberScrollState()
     val coroutineScope = rememberCoroutineScope()
     var historySectionOffsetY by remember { mutableIntStateOf(0) }
@@ -319,6 +323,7 @@ fun TrackScreen(
                 selectedDate = selectedDate,
                 today = uiState.todayDate,
                 onSelectDate = { trackViewModel.selectDate(it) },
+                centerRequestToken = dateStripCenterRequestToken,
                 modifier = Modifier.fillMaxWidth()
             )
         }
@@ -531,7 +536,10 @@ fun TrackScreen(
                             }
                             selectedDate != uiState.todayDate -> {
                                 emptyActionLabel = stringResource(R.string.track_empty_action_today)
-                                emptyActionClick = { trackViewModel.selectDate(uiState.todayDate) }
+                                emptyActionClick = {
+                                    trackViewModel.selectDate(uiState.todayDate)
+                                    dateStripCenterRequestToken += 1
+                                }
                             }
                             onNavigateToPrescription != null -> {
                                 emptyActionLabel = stringResource(R.string.track_empty_action_add_prescription)
@@ -2102,24 +2110,44 @@ private fun <T> QuickSingleSelectList(
  * - Today (when unselected): primary border circle and indicator dot
  * - Unselected: transparent background with MediciTheme.colors.textSecondary
  */
+private data class DateStripScrollPosition(
+    val index: Int,
+    val offsetPx: Int
+)
+
+private fun computeCenteredDateStripPosition(
+    itemCount: Int,
+    targetIndex: Int,
+    viewportWidthPx: Int,
+    itemWidthPx: Float,
+    spacingPx: Float,
+    contentPaddingPx: Float
+): DateStripScrollPosition {
+    if (itemCount <= 0 || viewportWidthPx <= 0 || targetIndex !in 0 until itemCount) {
+        return DateStripScrollPosition(index = 0, offsetPx = 0)
+    }
+    val stepPx = itemWidthPx + spacingPx
+    val contentWidthPx = contentPaddingPx * 2f + itemCount * itemWidthPx + (itemCount - 1) * spacingPx
+    val maxScrollPx = (contentWidthPx - viewportWidthPx).coerceAtLeast(0f)
+    val itemCenterInContentPx = contentPaddingPx + targetIndex * stepPx + itemWidthPx / 2f
+    val desiredScrollPx = (itemCenterInContentPx - viewportWidthPx / 2f).coerceIn(0f, maxScrollPx)
+    if (desiredScrollPx <= 0f || stepPx <= 0f) {
+        return DateStripScrollPosition(index = 0, offsetPx = 0)
+    }
+    val firstIndex = (desiredScrollPx / stepPx).toInt().coerceIn(0, itemCount - 1)
+    val firstOffsetPx = (desiredScrollPx - firstIndex * stepPx).roundToInt().coerceAtLeast(0)
+    return DateStripScrollPosition(index = firstIndex, offsetPx = firstOffsetPx)
+}
+
 @Composable
 private fun DateStrip(
     dates: List<LocalDate>,
     selectedDate: LocalDate,
     today: LocalDate = LocalDate.now(),
     onSelectDate: (LocalDate) -> Unit,
+    centerRequestToken: Int = 0,
     modifier: Modifier = Modifier
 ) {
-    val listState = rememberLazyListState()
-
-    // Scroll so today is comfortably visible with past dates on the left and future dates on the right
-    androidx.compose.runtime.LaunchedEffect(dates) {
-        val todayIndex = dates.indexOf(today)
-        if (todayIndex >= 0) {
-            listState.scrollToItem(index = (todayIndex - 2).coerceAtLeast(0))
-        }
-    }
-
     val selectedPillBg = MediciTheme.colors.actionButtonFill
     val selectedPillFg = MediciTheme.colors.onActionButtonFill
     val accentInk = MediciTheme.colors.accessiblePrimaryAccent()
@@ -2143,74 +2171,167 @@ private fun DateStrip(
         }
     )
 
-    Card(
-        modifier = modifier.testTag("date_strip_card"),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MediciTheme.colors.card
-        ),
-        border = BorderStroke(
-            width = 1.dp,
-            color = MediciTheme.colors.actionButtonFill.copy(alpha = 0.22f)
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
-    ) {
-        LazyRow(
-            state = listState,
+    val itemWidthDp = 48.dp
+    val spacingDp = MediciTheme.spacing.small
+    val contentPaddingDp = 8.dp
+    val density = LocalDensity.current
+    val itemWidthPx = with(density) { itemWidthDp.toPx() }
+    val spacingPx = with(density) { spacingDp.toPx() }
+    val contentPaddingPx = with(density) { contentPaddingDp.toPx() }
+
+    BoxWithConstraints(modifier = modifier) {
+        val boundedWidthPx = if (constraints.hasBoundedWidth) constraints.maxWidth else 0
+        var measuredViewportWidthPx by remember { mutableIntStateOf(0) }
+        val targetIndex = remember(dates, selectedDate, today) {
+            dates.indexOf(selectedDate).takeIf { it >= 0 } ?: dates.indexOf(today)
+        }
+        val initialViewportWidthPx = measuredViewportWidthPx.takeIf { it > 0 } ?: boundedWidthPx
+        val initialPosition = computeCenteredDateStripPosition(
+            itemCount = dates.size,
+            targetIndex = targetIndex,
+            viewportWidthPx = initialViewportWidthPx,
+            itemWidthPx = itemWidthPx,
+            spacingPx = spacingPx,
+            contentPaddingPx = contentPaddingPx
+        )
+
+        val listState = rememberLazyListState(
+            initialFirstVisibleItemIndex = initialPosition.index,
+            initialFirstVisibleItemScrollOffset = initialPosition.offsetPx
+        )
+
+        val datesKey = remember(dates) {
+            if (dates.isEmpty()) "" else "${dates.first()}_${dates.last()}_${dates.size}"
+        }
+        var centeredDatesKey by rememberSaveable { mutableStateOf("") }
+        var lastHandledCenterToken by rememberSaveable { mutableIntStateOf(centerRequestToken) }
+        var isReadyToShow by remember { mutableStateOf(initialViewportWidthPx > 0) }
+
+        // Center target date once per date-strip range after real viewport width is known,
+        // so returning via bottom-nav saveState/restoreState preserves the user's scroll position.
+        LaunchedEffect(datesKey, measuredViewportWidthPx) {
+            val viewportPx = measuredViewportWidthPx.takeIf { it > 0 }
+                ?: listState.layoutInfo.viewportSize.width
+            if (dates.isNotEmpty() && viewportPx > 0 && targetIndex >= 0) {
+                if (centeredDatesKey != datesKey) {
+                    val position = computeCenteredDateStripPosition(
+                        itemCount = dates.size,
+                        targetIndex = targetIndex,
+                        viewportWidthPx = viewportPx,
+                        itemWidthPx = itemWidthPx,
+                        spacingPx = spacingPx,
+                        contentPaddingPx = contentPaddingPx
+                    )
+                    listState.scrollToItem(
+                        index = position.index,
+                        scrollOffset = position.offsetPx
+                    )
+                    centeredDatesKey = datesKey
+                }
+                isReadyToShow = true
+            }
+        }
+
+        // Explicit user-triggered "return to today" action smoothly recenters on today.
+        LaunchedEffect(centerRequestToken, measuredViewportWidthPx) {
+            val viewportPx = measuredViewportWidthPx.takeIf { it > 0 }
+                ?: listState.layoutInfo.viewportSize.width
+            if (centerRequestToken != lastHandledCenterToken && dates.isNotEmpty() && viewportPx > 0) {
+                val todayIndex = dates.indexOf(today)
+                if (todayIndex >= 0) {
+                    val position = computeCenteredDateStripPosition(
+                        itemCount = dates.size,
+                        targetIndex = todayIndex,
+                        viewportWidthPx = viewportPx,
+                        itemWidthPx = itemWidthPx,
+                        spacingPx = spacingPx,
+                        contentPaddingPx = contentPaddingPx
+                    )
+                    listState.animateScrollToItem(
+                        index = position.index,
+                        scrollOffset = position.offsetPx
+                    )
+                }
+                lastHandledCenterToken = centerRequestToken
+            }
+        }
+
+        Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(cardGradient)
-                .padding(vertical = MediciTheme.spacing.small)
-                .testTag("date_strip_row"),
-            contentPadding = PaddingValues(horizontal = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(MediciTheme.spacing.small),
-            verticalAlignment = Alignment.CenterVertically
+                .testTag("date_strip_card"),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = MediciTheme.colors.card
+            ),
+            border = BorderStroke(
+                width = 1.dp,
+                color = MediciTheme.colors.actionButtonFill.copy(alpha = 0.22f)
+            ),
+            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
         ) {
-            items(
-                items = dates,
-                key = { it.toString() }
-            ) { date ->
-                val isSelected = date == selectedDate
-                val isToday = date == today
-                val dayOfWeekBengali = when (date.dayOfWeek) {
-                    DayOfWeek.SUNDAY -> stringResource(R.string.day_sun)
-                    DayOfWeek.MONDAY -> stringResource(R.string.day_mon)
-                    DayOfWeek.TUESDAY -> stringResource(R.string.day_tue)
-                    DayOfWeek.WEDNESDAY -> stringResource(R.string.day_wed)
-                    DayOfWeek.THURSDAY -> stringResource(R.string.day_thu)
-                    DayOfWeek.FRIDAY -> stringResource(R.string.day_fri)
-                    DayOfWeek.SATURDAY -> stringResource(R.string.day_sat)
-                }
-                val dayNumber = toBengaliDigits(String.format(Locale.US, "%02d", date.dayOfMonth))
+            LazyRow(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onSizeChanged { size ->
+                        if (size.width > 0 && size.width != measuredViewportWidthPx) {
+                            measuredViewportWidthPx = size.width
+                        }
+                    }
+                    .graphicsLayer { alpha = if (isReadyToShow) 1f else 0f }
+                    .background(cardGradient)
+                    .padding(vertical = MediciTheme.spacing.small)
+                    .testTag("date_strip_row"),
+                contentPadding = PaddingValues(horizontal = contentPaddingDp),
+                horizontalArrangement = Arrangement.spacedBy(spacingDp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                items(
+                    items = dates,
+                    key = { it.toString() }
+                ) { date ->
+                    val isSelected = date == selectedDate
+                    val isToday = date == today
+                    val dayOfWeekBengali = when (date.dayOfWeek) {
+                        DayOfWeek.SUNDAY -> stringResource(R.string.day_sun)
+                        DayOfWeek.MONDAY -> stringResource(R.string.day_mon)
+                        DayOfWeek.TUESDAY -> stringResource(R.string.day_tue)
+                        DayOfWeek.WEDNESDAY -> stringResource(R.string.day_wed)
+                        DayOfWeek.THURSDAY -> stringResource(R.string.day_thu)
+                        DayOfWeek.FRIDAY -> stringResource(R.string.day_fri)
+                        DayOfWeek.SATURDAY -> stringResource(R.string.day_sat)
+                    }
+                    val dayNumber = toBengaliDigits(String.format(Locale.US, "%02d", date.dayOfMonth))
 
-                Column(
-                    modifier = Modifier
-                        .width(48.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .then(
-                            if (isSelected) {
-                                Modifier
-                                    .background(
-                                        color = selectedPillBg.copy(
-                                            alpha = if (MediciTheme.colors.isDark) 0.18f else 0.12f
-                                        ),
-                                        shape = RoundedCornerShape(16.dp)
-                                    )
-                                    .border(
-                                        width = 1.dp,
-                                        color = selectedPillBg.copy(alpha = 0.4f),
-                                        shape = RoundedCornerShape(16.dp)
-                                    )
-                            } else {
-                                Modifier
-                            }
-                        )
-                        .clickable { onSelectDate(date) }
-                        .padding(vertical = 6.dp)
-                        .testTag("date_item_${date}"),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
+                    Column(
+                        modifier = Modifier
+                            .width(itemWidthDp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .then(
+                                if (isSelected) {
+                                    Modifier
+                                        .background(
+                                            color = selectedPillBg.copy(
+                                                alpha = if (MediciTheme.colors.isDark) 0.18f else 0.12f
+                                            ),
+                                            shape = RoundedCornerShape(16.dp)
+                                        )
+                                        .border(
+                                            width = 1.dp,
+                                            color = selectedPillBg.copy(alpha = 0.4f),
+                                            shape = RoundedCornerShape(16.dp)
+                                        )
+                                } else {
+                                    Modifier
+                                }
+                            )
+                            .clickable { onSelectDate(date) }
+                            .padding(vertical = 6.dp)
+                            .testTag("date_item_${date}"),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
                     // Day of week text
                     Text(
                         text = dayOfWeekBengali,
@@ -2269,6 +2390,7 @@ private fun DateStrip(
                     } else {
                         Box(modifier = Modifier.size(4.dp))
                     }
+                    }
                 }
             }
         }
@@ -2302,7 +2424,9 @@ private fun MissedDoseSummaryCard(
     modifier: Modifier = Modifier
 ) {
     val amberColor = MediciTheme.colors.warning
+    val amberAccent = MediciTheme.colors.accessibleSemanticAccent(amberColor)
     val mintGreenColor = MediciTheme.colors.success
+    val mintGreenAccent = MediciTheme.colors.accessibleSemanticAccent(mintGreenColor)
     val neutralColor = MediciTheme.colors.textSecondary
     val isNoMedicines = !hasAnyScheduledMedicine
     val isNoScheduledForDate = hasAnyScheduledMedicine && totalDoses == 0
@@ -2311,25 +2435,26 @@ private fun MissedDoseSummaryCard(
     val remainingCount = (totalDoses - completedDoses - missedCount).coerceAtLeast(0)
     val isClickable = hasMissed || (isNoMedicines && onAddPrescription != null)
 
+    val isDark = MediciTheme.colors.isDark
     val containerColor = when {
-        hasMissed -> amberColor.copy(alpha = 0.08f)
-        isAllTaken -> mintGreenColor.copy(alpha = 0.14f)
+        hasMissed -> lerp(MediciTheme.colors.card, amberColor, if (isDark) 0.08f else 0.05f)
+        isAllTaken -> lerp(MediciTheme.colors.card, mintGreenColor, if (isDark) 0.10f else 0.06f)
         else -> MediciTheme.colors.surface
     }
     val accentColor = when {
-        hasMissed -> amberColor
-        isAllTaken -> mintGreenColor
+        hasMissed -> amberAccent
+        isAllTaken -> mintGreenAccent
         else -> neutralColor
     }
     val iconBgColor = when {
-        hasMissed -> amberColor.copy(alpha = 0.14f)
-        isAllTaken -> mintGreenColor.copy(alpha = 0.22f)
+        hasMissed -> amberColor.copy(alpha = 0.12f)
+        isAllTaken -> mintGreenColor.copy(alpha = 0.14f)
         else -> MediciTheme.colors.textSecondary.copy(alpha = 0.12f)
     }
-    val allGoodTextColor = MediciTheme.colors.accessibleSemanticAccent(mintGreenColor)
+    val allGoodTextColor = mintGreenAccent
     val borderColor = when {
-        hasMissed -> amberColor.copy(alpha = 0.4f)
-        isAllTaken -> mintGreenColor.copy(alpha = 0.45f)
+        hasMissed -> amberAccent.copy(alpha = 0.32f)
+        isAllTaken -> mintGreenAccent.copy(alpha = 0.35f)
         else -> MediciTheme.colors.outline.copy(alpha = 0.35f)
     }
     val summaryText = when {
@@ -2425,7 +2550,7 @@ private fun MissedDoseSummaryCard(
                         text = summarySubtitle,
                         style = MaterialTheme.typography.bodySmall,
                         color = MediciTheme.colors.textSecondary,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -2470,7 +2595,7 @@ private fun SlotGroupSection(
             Box(
                 modifier = Modifier
                     .size(8.dp)
-                    .background(MediciTheme.colors.primary, CircleShape)
+                    .background(MediciTheme.colors.accessiblePrimaryAccent(), CircleShape)
             )
             Text(
                 text = slotTitle,
@@ -2588,10 +2713,14 @@ private fun HistoryDoseCard(
                         isMissed -> Icons.Default.WarningAmber
                         else -> Icons.Default.Schedule
                     },
-                    contentDescription = null,
+                    contentDescription = when {
+                        isTaken -> stringResource(R.string.status_taken_label)
+                        isMissed -> stringResource(R.string.status_missed_label)
+                        else -> null
+                    },
                     tint = when {
-                        isTaken -> mintGreen
-                        isMissed -> softAmber
+                        isTaken -> MediciTheme.colors.accessibleSemanticAccent(mintGreen)
+                        isMissed -> MediciTheme.colors.accessibleSemanticAccent(softAmber)
                         else -> greyColor
                     },
                     modifier = Modifier.size(22.dp)
@@ -2640,6 +2769,15 @@ private fun HistoryDoseCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.testTag("track_future_date_disabled_${doseItem.schedule.id}")
+                    )
+                } else if (isMissed) {
+                    Text(
+                        text = stringResource(R.string.status_missed_label),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MediciTheme.colors.accessibleSemanticAccent(softAmber),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 } else if (isPending && (!doseItem.isSlotActive || doseItem.isSlotPast)) {
                     Text(
@@ -3039,9 +3177,9 @@ private fun MissedItemRow(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Default.Medication,
-                    contentDescription = null,
-                    tint = amberColor,
+                    imageVector = Icons.Default.WarningAmber,
+                    contentDescription = stringResource(R.string.status_missed_label),
+                    tint = MediciTheme.colors.accessibleSemanticAccent(amberColor),
                     modifier = Modifier.size(22.dp)
                 )
             }

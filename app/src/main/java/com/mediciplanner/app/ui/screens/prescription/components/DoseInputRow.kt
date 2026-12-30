@@ -35,6 +35,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccent
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccentOnContainer
 import com.mediciplanner.app.core.util.DoseAmountHelper
 import com.mediciplanner.app.core.util.UnitHelper
 import com.mediciplanner.app.data.local.entity.MedicineType
@@ -100,7 +102,7 @@ fun DoseInputRow(
                                 onClick = { unitMenuExpanded = true },
                                 shape = RoundedCornerShape(12.dp),
                                 color = MediciTheme.tokens.primaryContainer,
-                                border = BorderStroke(1.dp, MediciTheme.tokens.primary.copy(alpha = 0.25f)),
+                                border = BorderStroke(1.dp, MediciTheme.tokens.accessiblePrimaryAccentOnContainer().copy(alpha = 0.35f)),
                                 modifier = Modifier.testTag("dose_unit_dropdown_$slotTag")
                             ) {
                                 Row(
@@ -112,7 +114,7 @@ fun DoseInputRow(
                                         text = displayDoseUnit,
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = MediciTheme.tokens.primary,
+                                        color = MediciTheme.tokens.accessiblePrimaryAccentOnContainer(),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.testTag("dose_unit_badge_$slotTag")
@@ -120,7 +122,7 @@ fun DoseInputRow(
                                     Icon(
                                         imageVector = Icons.Default.ArrowDropDown,
                                         contentDescription = stringResource(R.string.dose_unit_select_desc),
-                                        tint = MediciTheme.tokens.primary,
+                                        tint = MediciTheme.tokens.accessiblePrimaryAccentOnContainer(),
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
@@ -139,7 +141,7 @@ fun DoseInputRow(
                                                 text = resolveDisplayDoseUnit(unit, medicineType),
                                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                                 color = if (isSelected) {
-                                                    MediciTheme.tokens.primary
+                                                    MediciTheme.tokens.accessiblePrimaryAccent()
                                                 } else {
                                                     MediciTheme.tokens.textPrimary
                                                 }
@@ -164,7 +166,7 @@ fun DoseInputRow(
                                 text = displayDoseUnit,
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
-                                color = MediciTheme.tokens.primary,
+                                color = MediciTheme.tokens.accessiblePrimaryAccentOnContainer(),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier
@@ -185,17 +187,17 @@ fun DoseInputRow(
                 .testTag("dose_amount_input_$slotTag"),
             shape = RoundedCornerShape(8.dp),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = MediciTheme.tokens.primary,
+                focusedBorderColor = MediciTheme.tokens.accessiblePrimaryAccent(),
                 unfocusedBorderColor = if (showError && hasAmountError) {
-                    MediciTheme.tokens.warning
+                    MaterialTheme.colorScheme.error
                 } else {
                     MediciTheme.tokens.outline
                 },
-                errorBorderColor = MediciTheme.tokens.warning,
-                errorLabelColor = MediciTheme.tokens.warning,
+                errorBorderColor = MaterialTheme.colorScheme.error,
+                errorLabelColor = MaterialTheme.colorScheme.error,
                 focusedTextColor = MediciTheme.tokens.textPrimary,
                 unfocusedTextColor = MediciTheme.tokens.textPrimary,
-                focusedLabelColor = MediciTheme.tokens.primary,
+                focusedLabelColor = MediciTheme.tokens.accessiblePrimaryAccent(),
                 unfocusedLabelColor = MediciTheme.tokens.textSecondary
             )
         )
@@ -217,7 +219,7 @@ fun DoseInputRow(
             Text(
                 text = stringResource(R.string.error_dose_amount_required),
                 style = MaterialTheme.typography.labelSmall,
-                color = MediciTheme.tokens.warning,
+                color = MaterialTheme.colorScheme.error,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(start = MediciTheme.spacing.extraSmall)
@@ -226,7 +228,7 @@ fun DoseInputRow(
             Text(
                 text = stringResource(R.string.error_dose_amount_invalid),
                 style = MaterialTheme.typography.labelSmall,
-                color = MediciTheme.tokens.warning,
+                color = MaterialTheme.colorScheme.error,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(start = MediciTheme.spacing.extraSmall)

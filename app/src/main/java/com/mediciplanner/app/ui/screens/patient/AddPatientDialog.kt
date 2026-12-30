@@ -40,6 +40,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccent
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccentOnContainer
 import com.mediciplanner.app.ui.components.ApplyModalWindowBlurBehind
 import com.mediciplanner.app.data.repository.AddPatientResult
 import com.mediciplanner.app.data.repository.PatientRepository
@@ -127,16 +129,16 @@ fun AddPatientDialog(
                         isError = errorText != null,
                         shape = RoundedCornerShape(20.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MediciTheme.colors.primary,
+                            focusedBorderColor = MediciTheme.colors.accessiblePrimaryAccent(),
                             unfocusedBorderColor = if (errorText != null) {
-                                MediciTheme.colors.warning
+                                MaterialTheme.colorScheme.error
                             } else {
                                 MediciTheme.colors.outline
                             },
-                            errorBorderColor = MediciTheme.colors.warning,
-                            focusedLabelColor = MediciTheme.colors.primary,
+                            errorBorderColor = MaterialTheme.colorScheme.error,
+                            focusedLabelColor = MediciTheme.colors.accessiblePrimaryAccent(),
                             unfocusedLabelColor = MediciTheme.colors.textSecondary,
-                            errorLabelColor = MediciTheme.colors.warning,
+                            errorLabelColor = MaterialTheme.colorScheme.error,
                             focusedTextColor = MediciTheme.colors.textPrimary,
                             unfocusedTextColor = MediciTheme.colors.textPrimary,
                             focusedContainerColor = MediciTheme.colors.surface,
@@ -152,7 +154,7 @@ fun AddPatientDialog(
                         Text(
                             text = errorText,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MediciTheme.colors.warning,
+                            color = MaterialTheme.colorScheme.error,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.testTag("add_patient_error_text")
@@ -195,7 +197,7 @@ fun AddPatientDialog(
                                 shape = RoundedCornerShape(20.dp),
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = MediciTheme.colors.primaryContainer,
-                                    selectedLabelColor = MediciTheme.colors.primary,
+                                    selectedLabelColor = MediciTheme.colors.accessiblePrimaryAccentOnContainer(),
                                     containerColor = MediciTheme.colors.surface,
                                     labelColor = MediciTheme.colors.textPrimary
                                 ),
@@ -203,7 +205,7 @@ fun AddPatientDialog(
                                     enabled = true,
                                     selected = isSelected,
                                     borderColor = MediciTheme.colors.outlineVariant,
-                                    selectedBorderColor = MediciTheme.colors.primary
+                                    selectedBorderColor = MediciTheme.colors.accessiblePrimaryAccentOnContainer()
                                 ),
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)

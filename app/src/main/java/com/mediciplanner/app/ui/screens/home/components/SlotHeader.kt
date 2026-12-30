@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import com.mediciplanner.app.R
 import com.mediciplanner.app.ui.components.frostedSurface
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccent
 import com.mediciplanner.app.data.local.entity.DoseSlot
 import com.mediciplanner.app.ui.screens.home.toBengaliDigits
 import com.mediciplanner.app.ui.screens.prescription.getDoseSlotEmojiResId
@@ -116,7 +117,7 @@ fun SlotHeader(
                     )
                     .border(
                         width = 1.dp,
-                        color = MediciTheme.colors.primary.copy(alpha = 0.24f),
+                        color = MediciTheme.colors.accessiblePrimaryAccent().copy(alpha = 0.24f),
                         shape = CircleShape
                     ),
                 contentAlignment = Alignment.Center

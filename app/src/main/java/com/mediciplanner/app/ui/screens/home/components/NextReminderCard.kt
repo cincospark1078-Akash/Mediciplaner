@@ -129,9 +129,13 @@ fun NextReminderCard(
                     .testTag("next_reminder_empty_card"),
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = cardAccent.copy(alpha = if (isDark) 0.14f else 0.10f)
+                    containerColor = lerp(
+                        MediciTheme.colors.cardBackground,
+                        cardAccent,
+                        if (isDark) 0.10f else 0.04f
+                    )
                 ),
-                border = BorderStroke(1.dp, cardAccent.copy(alpha = if (isDark) 0.30f else 0.24f)),
+                border = BorderStroke(1.dp, cardAccent.copy(alpha = if (isDark) 0.28f else 0.22f)),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
                 Column(
@@ -149,7 +153,7 @@ fun NextReminderCard(
                             modifier = Modifier
                                 .size(44.dp)
                                 .background(
-                                    color = cardAccent.copy(alpha = if (isDark) 0.18f else 0.14f),
+                                    color = cardAccent.copy(alpha = if (isDark) 0.16f else 0.10f),
                                     shape = CircleShape
                                 ),
                             contentAlignment = Alignment.Center
@@ -187,7 +191,7 @@ fun NextReminderCard(
                         onClick = onNavigateToTrack,
                         shape = RoundedCornerShape(50),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = cardAccent.copy(alpha = if (isDark) 0.24f else 0.18f),
+                            containerColor = cardAccent.copy(alpha = if (isDark) 0.18f else 0.10f),
                             contentColor = MediciTheme.colors.textPrimary
                         ),
                         shadowElevation = 0.dp,

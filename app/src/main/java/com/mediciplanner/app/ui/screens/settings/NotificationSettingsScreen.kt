@@ -45,7 +45,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -83,13 +82,6 @@ fun NotificationSettingsScreen(
         .collectAsStateWithLifecycle(initialValue = true)
     val soundEnabled by themePreferences.notificationSoundEnabledFlow
         .collectAsStateWithLifecycle(initialValue = true)
-
-    val backgroundGradient = Brush.verticalGradient(
-        colors = listOf(
-            MediciTheme.colors.primaryContainer.copy(alpha = 0.5f),
-            MediciTheme.colors.surface
-        )
-    )
 
     Scaffold(
         modifier = modifier

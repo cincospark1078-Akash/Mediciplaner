@@ -45,6 +45,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccent
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccentOnContainer
 import com.mediciplanner.app.ui.components.BouncingButton
 import kotlinx.coroutines.launch
 
@@ -136,7 +138,7 @@ fun TutorialScreen(
                         text = stringResource(R.string.tutorial_skip),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
-                        color = MediciTheme.colors.primary,
+                        color = MediciTheme.colors.accessiblePrimaryAccent(),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -179,7 +181,7 @@ fun TutorialScreen(
                         )
                         val dotColor by animateColorAsState(
                             targetValue = if (isSelected) {
-                                MediciTheme.colors.primary
+                                MediciTheme.colors.accessiblePrimaryAccent()
                             } else {
                                 MediciTheme.colors.primaryContainer.copy(alpha = 0.5f)
                             },
@@ -264,7 +266,7 @@ private fun TutorialPageContent(
             Icon(
                 imageVector = data.icon,
                 contentDescription = stringResource(data.titleRes),
-                tint = MediciTheme.colors.primary,
+                tint = MediciTheme.colors.accessiblePrimaryAccentOnContainer(),
                 modifier = Modifier.size(68.dp)
             )
         }

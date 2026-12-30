@@ -70,6 +70,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccent
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccentOnContainer
+import com.mediciplanner.app.core.theme.accessibleSemanticAccent
 import com.mediciplanner.app.ui.components.ApplyModalWindowBlurBehind
 import com.mediciplanner.app.core.util.DoseAmountHelper
 import com.mediciplanner.app.core.util.OngoingStockCalculator
@@ -189,7 +192,7 @@ fun Card4DurationNotes(
                     Icon(
                         imageVector = Icons.Default.Medication,
                         contentDescription = null,
-                        tint = MediciTheme.colors.primary
+                        tint = MediciTheme.colors.accessiblePrimaryAccentOnContainer()
                     )
                     Text(
                         text = stringResource(
@@ -197,7 +200,7 @@ fun Card4DurationNotes(
                             draftPrescription.medicines.size
                         ),
                         style = MaterialTheme.typography.labelLarge,
-                        color = MediciTheme.colors.primary,
+                        color = MediciTheme.colors.accessiblePrimaryAccentOnContainer(),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -214,7 +217,7 @@ fun Card4DurationNotes(
                         )
                         .border(
                             width = 1.dp,
-                            color = MediciTheme.colors.primary.copy(alpha = 0.25f),
+                            color = MediciTheme.colors.accessiblePrimaryAccent().copy(alpha = 0.35f),
                             shape = RoundedCornerShape(20.dp)
                         )
                         .padding(horizontal = 16.dp, vertical = 14.dp)
@@ -228,7 +231,7 @@ fun Card4DurationNotes(
                         Icon(
                             imageVector = Icons.Default.Info,
                             contentDescription = null,
-                            tint = MediciTheme.colors.primary,
+                            tint = MediciTheme.colors.accessiblePrimaryAccentOnContainer(),
                             modifier = Modifier.size(20.dp)
                         )
                         Text(
@@ -255,7 +258,7 @@ fun Card4DurationNotes(
                     Icon(
                         imageVector = Icons.Default.Repeat,
                         contentDescription = null,
-                        tint = MediciTheme.colors.primary,
+                        tint = MediciTheme.colors.accessiblePrimaryAccent(),
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
@@ -370,7 +373,7 @@ fun Card4DurationNotes(
                     Text(
                         text = intervalError ?: stringResource(R.string.error_interval_greater_than_duration),
                         style = MaterialTheme.typography.labelMedium,
-                        color = MediciTheme.colors.warning,
+                        color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
@@ -390,7 +393,7 @@ fun Card4DurationNotes(
                         )
                         .border(
                             width = 1.dp,
-                            color = MediciTheme.colors.primary.copy(alpha = 0.25f),
+                            color = MediciTheme.colors.accessiblePrimaryAccent().copy(alpha = 0.35f),
                             shape = RoundedCornerShape(20.dp)
                         )
                         .padding(horizontal = 16.dp, vertical = 14.dp)
@@ -404,7 +407,7 @@ fun Card4DurationNotes(
                         Icon(
                             imageVector = Icons.Default.Info,
                             contentDescription = null,
-                            tint = MediciTheme.colors.primary,
+                            tint = MediciTheme.colors.accessiblePrimaryAccentOnContainer(),
                             modifier = Modifier.size(20.dp)
                         )
                         Text(
@@ -443,7 +446,7 @@ fun Card4DurationNotes(
                         shape = RoundedCornerShape(20.dp),
                         colors = IconButtonDefaults.filledIconButtonColors(
                             containerColor = MediciTheme.colors.primaryContainer,
-                            contentColor = MediciTheme.colors.primary
+                            contentColor = MediciTheme.colors.accessiblePrimaryAccentOnContainer()
                         ),
                         modifier = Modifier
                             .size(48.dp)
@@ -473,9 +476,9 @@ fun Card4DurationNotes(
                                 imageVector = Icons.Default.DateRange,
                                 contentDescription = stringResource(R.string.field_duration_days),
                                 tint = if (showError && isDurationInvalid) {
-                                    MediciTheme.colors.warning
+                                    MaterialTheme.colorScheme.error
                                 } else {
-                                    MediciTheme.colors.primary
+                                    MediciTheme.colors.accessiblePrimaryAccent()
                                 }
                             )
                         },
@@ -487,17 +490,17 @@ fun Card4DurationNotes(
                             .testTag("duration_days_input"),
                         shape = RoundedCornerShape(12.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MediciTheme.colors.primary,
+                            focusedBorderColor = MediciTheme.colors.accessiblePrimaryAccent(),
                             unfocusedBorderColor = if (showError && isDurationInvalid) {
-                                MediciTheme.colors.warning
+                                MaterialTheme.colorScheme.error
                             } else {
                                 MediciTheme.colors.outlineVariant
                             },
-                            errorBorderColor = MediciTheme.colors.warning,
-                            errorLabelColor = MediciTheme.colors.warning,
+                            errorBorderColor = MaterialTheme.colorScheme.error,
+                            errorLabelColor = MaterialTheme.colorScheme.error,
                             focusedTextColor = MediciTheme.colors.textPrimary,
                             unfocusedTextColor = MediciTheme.colors.textPrimary,
-                            focusedLabelColor = MediciTheme.colors.primary,
+                            focusedLabelColor = MediciTheme.colors.accessiblePrimaryAccent(),
                             unfocusedLabelColor = MediciTheme.colors.textSecondary
                         )
                     )
@@ -507,7 +510,7 @@ fun Card4DurationNotes(
                         shape = RoundedCornerShape(20.dp),
                         colors = IconButtonDefaults.filledIconButtonColors(
                             containerColor = MediciTheme.colors.primaryContainer,
-                            contentColor = MediciTheme.colors.primary
+                            contentColor = MediciTheme.colors.accessiblePrimaryAccentOnContainer()
                         ),
                         modifier = Modifier
                             .size(48.dp)
@@ -524,7 +527,7 @@ fun Card4DurationNotes(
                     Text(
                         text = durationError ?: stringResource(R.string.error_duration_required),
                         style = MaterialTheme.typography.labelMedium,
-                        color = MediciTheme.colors.warning,
+                        color = MaterialTheme.colorScheme.error,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
@@ -560,7 +563,7 @@ fun Card4DurationNotes(
                         shape = RoundedCornerShape(20.dp),
                         colors = IconButtonDefaults.filledIconButtonColors(
                             containerColor = MediciTheme.colors.primaryContainer,
-                            contentColor = MediciTheme.colors.primary
+                            contentColor = MediciTheme.colors.accessiblePrimaryAccentOnContainer()
                         ),
                         modifier = Modifier
                             .size(48.dp)
@@ -590,7 +593,7 @@ fun Card4DurationNotes(
                             Icon(
                                 imageVector = Icons.Default.Inventory2,
                                 contentDescription = stringResource(R.string.field_stock_quantity),
-                                tint = MediciTheme.colors.primary
+                                tint = MediciTheme.colors.accessiblePrimaryAccent()
                             )
                         },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -600,11 +603,11 @@ fun Card4DurationNotes(
                             .testTag("stock_count_input"),
                         shape = RoundedCornerShape(12.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MediciTheme.colors.primary,
+                            focusedBorderColor = MediciTheme.colors.accessiblePrimaryAccent(),
                             unfocusedBorderColor = MediciTheme.colors.outlineVariant,
                             focusedTextColor = MediciTheme.colors.textPrimary,
                             unfocusedTextColor = MediciTheme.colors.textPrimary,
-                            focusedLabelColor = MediciTheme.colors.primary,
+                            focusedLabelColor = MediciTheme.colors.accessiblePrimaryAccent(),
                             unfocusedLabelColor = MediciTheme.colors.textSecondary
                         )
                     )
@@ -614,7 +617,7 @@ fun Card4DurationNotes(
                         shape = RoundedCornerShape(20.dp),
                         colors = IconButtonDefaults.filledIconButtonColors(
                             containerColor = MediciTheme.colors.primaryContainer,
-                            contentColor = MediciTheme.colors.primary
+                            contentColor = MediciTheme.colors.accessiblePrimaryAccentOnContainer()
                         ),
                         modifier = Modifier
                             .size(48.dp)
@@ -647,7 +650,7 @@ fun Card4DurationNotes(
                         text = stringResource(R.string.warning_stock_less_than_single_dose),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
-                        color = MediciTheme.colors.warning,
+                        color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
@@ -679,9 +682,9 @@ fun Card4DurationNotes(
                     val isSubDayPositive = draftMedicine.stockCount > 0 && ongoingPlan.isBelowOneDayStock
                     val isWarningState = !showEstimate || ongoingPlan.isLowStock || isSubDayPositive
                     val accentColor = if (isWarningState) {
-                        MediciTheme.colors.warning
+                        MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)
                     } else {
-                        MediciTheme.colors.primary
+                        MediciTheme.colors.accessiblePrimaryAccentOnContainer()
                     }
                     val containerColor = if (isWarningState) {
                         MediciTheme.colors.warning.copy(alpha = 0.10f)
@@ -691,7 +694,7 @@ fun Card4DurationNotes(
                     val borderColor = if (isWarningState) {
                         MediciTheme.colors.warning.copy(alpha = 0.35f)
                     } else {
-                        MediciTheme.colors.primary.copy(alpha = 0.25f)
+                        MediciTheme.colors.accessiblePrimaryAccent().copy(alpha = 0.35f)
                     }
                     val guidanceText = when {
                         showEstimate -> stringResource(
@@ -733,7 +736,7 @@ fun Card4DurationNotes(
                                         lineHeight = 18.sp,
                                         fontWeight = FontWeight.Medium
                                     ),
-                                    color = if (!showEstimate) MediciTheme.colors.warning else MediciTheme.colors.textPrimary,
+                                    color = if (!showEstimate) MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning) else MediciTheme.colors.textPrimary,
                                     maxLines = 3,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.testTag("card4_ongoing_stock_guidance")
@@ -748,7 +751,7 @@ fun Card4DurationNotes(
                                     ),
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = MediciTheme.colors.warning,
+                                    color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier
@@ -791,7 +794,7 @@ fun Card4DurationNotes(
                             Icon(
                                 imageVector = Icons.Default.Medication,
                                 contentDescription = null,
-                                tint = MediciTheme.colors.primary,
+                                tint = MediciTheme.colors.accessiblePrimaryAccentOnContainer(),
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
@@ -800,7 +803,7 @@ fun Card4DurationNotes(
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold
                                 ),
-                                color = MediciTheme.colors.primary,
+                                color = MediciTheme.colors.accessiblePrimaryAccentOnContainer(),
                                 modifier = Modifier.testTag("total_medicine_summary_text")
                             )
                         }
@@ -826,7 +829,7 @@ fun Card4DurationNotes(
                                         text = stringResource(R.string.stock_shortfall, bengaliShortfall),
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = MediciTheme.colors.warning,
+                                        color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier
@@ -862,7 +865,7 @@ fun Card4DurationNotes(
                     .border(
                         width = 1.dp,
                         color = if (isAdditionalInfoExpanded || hasNote) {
-                            MediciTheme.colors.primary.copy(alpha = 0.35f)
+                            MediciTheme.colors.accessiblePrimaryAccent().copy(alpha = 0.45f)
                         } else {
                             MediciTheme.colors.outlineVariant
                         },
@@ -882,7 +885,7 @@ fun Card4DurationNotes(
                     Icon(
                         imageVector = Icons.Default.EditNote,
                         contentDescription = null,
-                        tint = MediciTheme.colors.primary,
+                        tint = MediciTheme.colors.accessiblePrimaryAccent(),
                         modifier = Modifier.size(20.dp)
                     )
                     Column(
@@ -900,7 +903,7 @@ fun Card4DurationNotes(
                         Text(
                             text = additionalInfoSummary,
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (hasNote) MediciTheme.colors.primary else MediciTheme.colors.textSecondary,
+                            color = if (hasNote) MediciTheme.colors.accessiblePrimaryAccent() else MediciTheme.colors.textSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.testTag("card4_additional_info_summary")
@@ -919,7 +922,7 @@ fun Card4DurationNotes(
                                 R.string.additional_info_expand_desc
                             }
                         ),
-                        tint = MediciTheme.colors.primary,
+                        tint = MediciTheme.colors.accessiblePrimaryAccent(),
                         modifier = Modifier
                             .size(22.dp)
                             .testTag("card4_additional_info_toggle")
@@ -962,7 +965,7 @@ fun Card4DurationNotes(
                                 Icon(
                                     imageVector = Icons.Default.EditNote,
                                     contentDescription = stringResource(R.string.field_notes),
-                                    tint = MediciTheme.colors.primary
+                                    tint = MediciTheme.colors.accessiblePrimaryAccent()
                                 )
                             },
                             minLines = 3,
@@ -972,7 +975,7 @@ fun Card4DurationNotes(
                                 .testTag("notes_input"),
                             shape = RoundedCornerShape(12.dp),
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = MediciTheme.colors.primary,
+                                focusedBorderColor = MediciTheme.colors.accessiblePrimaryAccent(),
                                 unfocusedBorderColor = MediciTheme.colors.outlineVariant,
                                 focusedTextColor = MediciTheme.colors.textPrimary,
                                 unfocusedTextColor = MediciTheme.colors.textPrimary
@@ -1030,9 +1033,9 @@ fun Card4DurationNotes(
                             .fillMaxWidth()
                             .testTag("custom_interval_input"),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MediciTheme.colors.primary,
-                            unfocusedBorderColor = if (inputError) MediciTheme.colors.warning else MediciTheme.colors.outlineVariant,
-                            errorBorderColor = MediciTheme.colors.warning
+                            focusedBorderColor = MediciTheme.colors.accessiblePrimaryAccent(),
+                            unfocusedBorderColor = if (inputError) MaterialTheme.colorScheme.error else MediciTheme.colors.outlineVariant,
+                            errorBorderColor = MaterialTheme.colorScheme.error
                         )
                     )
                 }

@@ -14,11 +14,20 @@ import androidx.core.app.NotificationManagerCompat
 import com.mediciplanner.app.MainActivity
 import com.mediciplanner.app.MediciApplication
 import com.mediciplanner.app.R
+import androidx.compose.ui.graphics.toArgb
 import com.mediciplanner.app.core.data.preferences.ThemePreferences
+import com.mediciplanner.app.core.theme.AppThemeMode
+import com.mediciplanner.app.core.theme.FemaleDarkThemeTokens
+import com.mediciplanner.app.core.theme.FemaleThemeTokens
+import com.mediciplanner.app.core.theme.MaleDarkThemeTokens
+import com.mediciplanner.app.core.theme.MaleThemeTokens
+import com.mediciplanner.app.core.theme.NeutralDarkThemeTokens
+import com.mediciplanner.app.core.theme.NeutralThemeTokens
 import com.mediciplanner.app.core.util.StockEscalationLevel
 import com.mediciplanner.app.core.util.formatTime
 import com.mediciplanner.app.ui.screens.home.toBengaliDigits
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlin.math.ceil
 
 object NotificationHelper {
@@ -48,6 +57,22 @@ object NotificationHelper {
             notificationManager.createNotificationChannel(channel)
         }
     }
+
+    suspend fun resolveNotificationAccentColor(context: Context): Int {
+        val prefs = (context.applicationContext as? MediciApplication)?.themePreferences
+            ?: ThemePreferences(context.applicationContext)
+        val themeMode = runCatching { prefs.themeModeFlow.first() }.getOrDefault(AppThemeMode.NEUTRAL)
+        val isDark = runCatching { prefs.isDarkModeFlow.first() }.getOrDefault(false)
+        val tokens = when (themeMode) {
+            AppThemeMode.MALE -> if (isDark) MaleDarkThemeTokens else MaleThemeTokens
+            AppThemeMode.FEMALE -> if (isDark) FemaleDarkThemeTokens else FemaleThemeTokens
+            AppThemeMode.NEUTRAL -> if (isDark) NeutralDarkThemeTokens else NeutralThemeTokens
+        }
+        return tokens.actionButtonFill.toArgb()
+    }
+
+    private fun resolveFallbackNotificationAccentColor(): Int =
+        NeutralThemeTokens.actionButtonFill.toArgb()
 
     suspend fun is24HourPreferred(context: Context): Boolean {
         val prefs = (context.applicationContext as? MediciApplication)?.themePreferences
@@ -103,7 +128,8 @@ object NotificationHelper {
         medicineName: String,
         patientName: String? = null,
         daysRemaining: Double? = null,
-        escalationLevel: StockEscalationLevel = StockEscalationLevel.NONE
+        escalationLevel: StockEscalationLevel = StockEscalationLevel.NONE,
+        accentColor: Int? = null
     ) {
         createNotificationChannel(context)
         val notificationId = "low_stock_$medicineId".hashCode()
@@ -151,6 +177,10 @@ object NotificationHelper {
             baseBody
         }
 
+        val resolvedAccentColor = accentColor ?: runCatching {
+            runBlocking { resolveNotificationAccentColor(context) }
+        }.getOrElse { resolveFallbackNotificationAccentColor() }
+
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(title)
@@ -158,6 +188,7 @@ object NotificationHelper {
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
+            .setColor(resolvedAccentColor)
             .setContentIntent(contentPendingIntent)
 
         try {

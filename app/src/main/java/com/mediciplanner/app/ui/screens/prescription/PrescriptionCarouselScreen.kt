@@ -397,8 +397,8 @@ fun PrescriptionCarouselScreen(
             if (activeError != null) {
                 Surface(
                     shape = RoundedCornerShape(20.dp),
-                    color = MediciTheme.colors.warning.copy(alpha = 0.12f),
-                    border = BorderStroke(1.dp, MediciTheme.colors.warning.copy(alpha = 0.45f)),
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.55f)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("carousel_error_container")
@@ -413,7 +413,7 @@ fun PrescriptionCarouselScreen(
                             text = activeError,
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
+                            color = MaterialTheme.colorScheme.onErrorContainer,
                             maxLines = 3,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.testTag("carousel_error_banner")
@@ -430,9 +430,9 @@ fun PrescriptionCarouselScreen(
                                 },
                                 shape = RoundedCornerShape(20.dp),
                                 colors = ButtonDefaults.outlinedButtonColors(
-                                    contentColor = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)
+                                    contentColor = MaterialTheme.colorScheme.error
                                 ),
-                                border = BorderStroke(1.dp, MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = 48.dp)

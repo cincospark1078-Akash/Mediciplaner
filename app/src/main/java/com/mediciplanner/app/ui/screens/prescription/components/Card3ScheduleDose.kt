@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -60,9 +61,16 @@ import androidx.compose.ui.text.font.FontWeight
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
 import com.mediciplanner.app.core.theme.SlotCustomColor
+import com.mediciplanner.app.core.theme.SlotCustomDarkColor
 import com.mediciplanner.app.core.theme.SlotMorningColor
+import com.mediciplanner.app.core.theme.SlotMorningDarkColor
 import com.mediciplanner.app.core.theme.SlotNightColor
+import com.mediciplanner.app.core.theme.SlotNightDarkColor
 import com.mediciplanner.app.core.theme.SlotNoonColor
+import com.mediciplanner.app.core.theme.SlotNoonDarkColor
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccent
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccentOnContainer
+import com.mediciplanner.app.core.theme.accessibleSemanticAccent
 import com.mediciplanner.app.core.util.DoseAmountHelper
 import com.mediciplanner.app.core.util.UnitHelper
 import com.mediciplanner.app.core.util.formatTime
@@ -80,12 +88,21 @@ import com.mediciplanner.app.ui.screens.prescription.getFoodRuleResId
 import com.mediciplanner.app.ui.screens.prescription.isDraftScheduleIncomplete
 import java.util.Locale
 
-fun getSlotColor(slot: DoseSlot): Color {
-    return when (slot) {
-        DoseSlot.MORNING -> SlotMorningColor.copy(alpha = 0.5f)
-        DoseSlot.NOON -> SlotNoonColor.copy(alpha = 0.5f)
-        DoseSlot.NIGHT -> SlotNightColor.copy(alpha = 0.5f)
-        DoseSlot.CUSTOM -> SlotCustomColor.copy(alpha = 0.5f)
+fun getSlotColor(slot: DoseSlot, isDark: Boolean = false): Color {
+    return if (isDark) {
+        when (slot) {
+            DoseSlot.MORNING -> SlotMorningDarkColor
+            DoseSlot.NOON -> SlotNoonDarkColor
+            DoseSlot.NIGHT -> SlotNightDarkColor
+            DoseSlot.CUSTOM -> SlotCustomDarkColor
+        }
+    } else {
+        when (slot) {
+            DoseSlot.MORNING -> SlotMorningColor.copy(alpha = 0.5f)
+            DoseSlot.NOON -> SlotNoonColor.copy(alpha = 0.5f)
+            DoseSlot.NIGHT -> SlotNightColor.copy(alpha = 0.5f)
+            DoseSlot.CUSTOM -> SlotCustomColor.copy(alpha = 0.5f)
+        }
     }
 }
 
@@ -207,7 +224,7 @@ fun Card3ScheduleDose(
                             shape = RoundedCornerShape(8.dp),
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = MediciTheme.tokens.primaryContainer,
-                                selectedLabelColor = MediciTheme.tokens.primary,
+                                selectedLabelColor = MediciTheme.tokens.accessiblePrimaryAccentOnContainer(),
                                 containerColor = MediciTheme.tokens.cardBackground,
                                 labelColor = MediciTheme.tokens.textPrimary
                             ),
@@ -215,7 +232,7 @@ fun Card3ScheduleDose(
                                 enabled = true,
                                 selected = isSelected,
                                 borderColor = MediciTheme.tokens.outline,
-                                selectedBorderColor = MediciTheme.tokens.primary,
+                                selectedBorderColor = MediciTheme.tokens.accessiblePrimaryAccentOnContainer(),
                                 borderWidth = 1.dp,
                                 selectedBorderWidth = 1.5.dp
                             ),
@@ -228,7 +245,7 @@ fun Card3ScheduleDose(
                     Text(
                         text = stringResource(R.string.error_slot_required),
                         style = MaterialTheme.typography.labelMedium,
-                        color = MediciTheme.tokens.warning,
+                        color = MaterialTheme.colorScheme.error,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
@@ -307,6 +324,10 @@ private fun ScheduleSectionItem(
     val slotTag = schedule.slot.name.lowercase()
     val slotTitle = stringResource(getDoseSlotResId(schedule.slot))
     val isIncomplete = isDraftScheduleIncomplete(schedule)
+    val isDark = MediciTheme.colors.isDark
+    val warningAccent = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)
+    val errorColor = MaterialTheme.colorScheme.error
+    val accentColor = MediciTheme.colors.accessiblePrimaryAccent()
 
     Card(
         modifier = Modifier
@@ -314,13 +335,13 @@ private fun ScheduleSectionItem(
             .testTag("schedule_item_$slotTag"),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
-            containerColor = getSlotColor(schedule.slot),
+            containerColor = getSlotColor(schedule.slot, isDark = isDark),
             contentColor = MediciTheme.colors.textPrimary
         ),
         border = BorderStroke(
             width = 1.dp,
             color = if (!schedule.isExpanded && isIncomplete) {
-                MediciTheme.colors.warning.copy(alpha = 0.7f)
+                warningAccent.copy(alpha = 0.7f)
             } else {
                 MediciTheme.colors.outlineVariant
             }
@@ -348,9 +369,9 @@ private fun ScheduleSectionItem(
                     imageVector = Icons.Default.Schedule,
                     contentDescription = slotTitle,
                     tint = if (!schedule.isExpanded && isIncomplete) {
-                        MediciTheme.colors.warning
+                        warningAccent
                     } else {
-                        MediciTheme.colors.primary
+                        accentColor
                     },
                     modifier = Modifier.size(18.dp)
                 )
@@ -365,7 +386,8 @@ private fun ScheduleSectionItem(
                             style = MaterialTheme.typography.titleMedium,
                             color = MediciTheme.colors.textPrimary,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
                         )
                         val formattedTime = formatTime(schedule.time, is24Hour)
                         Text(
@@ -376,9 +398,9 @@ private fun ScheduleSectionItem(
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = if (showError && schedule.time.isBlank()) {
-                                MediciTheme.colors.warning
+                                errorColor
                             } else {
-                                MediciTheme.colors.textSecondary
+                                MediciTheme.colors.onPrimaryContainerSecondary
                             },
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -404,20 +426,30 @@ private fun ScheduleSectionItem(
                     if (isIncomplete) {
                         Surface(
                             shape = RoundedCornerShape(20.dp),
-                            color = MediciTheme.colors.warning.copy(alpha = 0.14f),
-                            border = BorderStroke(1.dp, MediciTheme.colors.warning)
+                            color = warningAccent.copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, warningAccent)
                         ) {
-                            Text(
-                                text = stringResource(R.string.slot_incomplete_badge),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MediciTheme.colors.warning,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier
-                                    .padding(horizontal = 8.dp, vertical = 3.dp)
-                                    .testTag("schedule_incomplete_$slotTag")
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.WarningAmber,
+                                    contentDescription = null,
+                                    tint = warningAccent,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.slot_incomplete_badge),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = warningAccent,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.testTag("schedule_incomplete_$slotTag")
+                                )
+                            }
                         }
                     }
                 }
@@ -437,7 +469,7 @@ private fun ScheduleSectionItem(
                         contentDescription = stringResource(
                             if (schedule.isExpanded) R.string.slot_collapse else R.string.slot_expand
                         ),
-                        tint = MediciTheme.tokens.textSecondary
+                        tint = MediciTheme.tokens.onPrimaryContainerSecondary
                     )
                 }
             }
@@ -462,7 +494,7 @@ private fun ScheduleSectionItem(
                             .fillMaxWidth()
                             .border(
                                 width = 1.dp,
-                                color = if (isTimeMissing) MediciTheme.tokens.warning else MediciTheme.tokens.outline,
+                                color = if (isTimeMissing) errorColor else MediciTheme.tokens.outline,
                                 shape = RoundedCornerShape(8.dp)
                             )
                             .background(
@@ -481,7 +513,7 @@ private fun ScheduleSectionItem(
                         Text(
                             text = stringResource(R.string.field_time_picker),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = if (isTimeMissing) MediciTheme.tokens.warning else MediciTheme.tokens.textSecondary,
+                            color = if (isTimeMissing) errorColor else MediciTheme.tokens.textSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -492,13 +524,13 @@ private fun ScheduleSectionItem(
                             Icon(
                                 imageVector = Icons.Default.AccessTime,
                                 contentDescription = stringResource(R.string.field_time_picker),
-                                tint = if (isTimeMissing) MediciTheme.tokens.warning else MediciTheme.tokens.primary
+                                tint = if (isTimeMissing) errorColor else accentColor
                             )
                             Text(
                                 text = formattedTime.ifBlank { stringResource(R.string.field_select_time) },
                                 style = MaterialTheme.typography.titleMedium,
                                 color = if (formattedTime.isBlank()) {
-                                    if (isTimeMissing) MediciTheme.tokens.warning else MediciTheme.tokens.textSecondary
+                                    if (isTimeMissing) errorColor else MediciTheme.tokens.textSecondary
                                 } else {
                                     MediciTheme.tokens.textPrimary
                                 },
@@ -511,7 +543,7 @@ private fun ScheduleSectionItem(
                         Text(
                             text = stringResource(R.string.error_time_required),
                             style = MaterialTheme.typography.labelSmall,
-                            color = MediciTheme.tokens.warning,
+                            color = errorColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier
@@ -568,7 +600,7 @@ private fun ScheduleSectionItem(
                                     shape = RoundedCornerShape(8.dp),
                                     colors = FilterChipDefaults.filterChipColors(
                                         selectedContainerColor = MediciTheme.tokens.primaryContainer,
-                                        selectedLabelColor = MediciTheme.tokens.primary,
+                                        selectedLabelColor = MediciTheme.tokens.accessiblePrimaryAccentOnContainer(),
                                         containerColor = MediciTheme.tokens.cardBackground,
                                         labelColor = MediciTheme.tokens.textPrimary
                                     ),
@@ -576,7 +608,7 @@ private fun ScheduleSectionItem(
                                         enabled = true,
                                         selected = isSelected,
                                         borderColor = MediciTheme.tokens.outline,
-                                        selectedBorderColor = MediciTheme.tokens.primary,
+                                        selectedBorderColor = MediciTheme.tokens.accessiblePrimaryAccentOnContainer(),
                                         borderWidth = 1.dp,
                                         selectedBorderWidth = 1.5.dp
                                     ),
@@ -589,7 +621,7 @@ private fun ScheduleSectionItem(
                             Text(
                                 text = stringResource(R.string.food_rule_required),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MediciTheme.tokens.warning,
+                                color = errorColor,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier

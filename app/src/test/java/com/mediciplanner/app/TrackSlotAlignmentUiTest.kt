@@ -1,6 +1,10 @@
 package com.mediciplanner.app
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -14,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.room.Room
@@ -56,6 +61,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import kotlin.math.abs
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -904,8 +910,21 @@ class TrackSlotAlignmentUiTest {
             }
         }
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
-            composeTestRule.nodeExists("history_dose_sched-date-switch")
+            composeTestRule.nodeExists("history_dose_sched-date-switch") &&
+                composeTestRule.nodeExists("date_item_$fixedToday")
         }
+        composeTestRule.waitForIdle()
+        val initialRowBounds = composeTestRule.onNodeWithTag("date_strip_row")
+            .fetchSemanticsNode().boundsInRoot
+        val initialTodayBounds = composeTestRule.onNodeWithTag("date_item_$fixedToday")
+            .fetchSemanticsNode().boundsInRoot
+        val tolerancePx = with(composeTestRule.density) { 4.dp.toPx() }
+        val initialRowCenterX = (initialRowBounds.left + initialRowBounds.right) / 2f
+        val initialTodayCenterX = (initialTodayBounds.left + initialTodayBounds.right) / 2f
+        assertTrue(
+            "Expected today ($initialTodayCenterX) centered within ${tolerancePx}px of date_strip_row center ($initialRowCenterX)",
+            abs(initialTodayCenterX - initialRowCenterX) <= tolerancePx
+        )
 
         // Tap past empty date in DateStrip
         composeTestRule.onNodeWithTag("date_strip_row")
@@ -942,6 +961,58 @@ class TrackSlotAlignmentUiTest {
             composeTestRule.nodeExists("history_dose_sched-date-switch")
         }
         assertEquals(fixedToday, vm.selectedDate.value)
+    }
+
+    @Test
+    fun dateStrip_preservesScrollAndSelectionAcrossTabRestore() = runBlocking<Unit> {
+        val fixedToday = LocalDate.of(2026, 12, 10)
+        val pastEdge = fixedToday.minusDays(7)
+        val vm = TrackViewModel(
+            prescriptionRepository = prescriptionRepository,
+            reminderRepository = reminderRepository,
+            nowProvider = { LocalDateTime.of(fixedToday, LocalTime.of(9, 0)) }
+        ).also { createdViewModels.add(it) }
+
+        val showTrackState = mutableStateOf(true)
+        composeTestRule.setContent {
+            val stateHolder = rememberSaveableStateHolder()
+            val showTrack by showTrackState
+            MediciTheme {
+                if (showTrack) {
+                    stateHolder.SaveableStateProvider("track") {
+                        TrackScreen(trackViewModelOverride = vm)
+                    }
+                }
+            }
+        }
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.nodeExists("date_item_$fixedToday")
+        }
+        composeTestRule.waitForIdle()
+
+        // Scroll to the earliest date and select it
+        composeTestRule.onNodeWithTag("date_strip_row")
+            .performScrollToNode(hasTestTag("date_item_$pastEdge"))
+        composeTestRule.onNodeWithTag("date_item_$pastEdge").performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(pastEdge, vm.selectedDate.value)
+        val boundsBeforeLeave = composeTestRule.onNodeWithTag("date_item_$pastEdge")
+            .fetchSemanticsNode().boundsInRoot
+
+        // Simulate switching away to another bottom-nav tab (saveState) and returning (restoreState)
+        showTrackState.value = false
+        composeTestRule.waitForIdle()
+        showTrackState.value = true
+        composeTestRule.waitForIdle()
+
+        assertEquals(pastEdge, vm.selectedDate.value)
+        val boundsAfterReturn = composeTestRule.onNodeWithTag("date_item_$pastEdge")
+            .fetchSemanticsNode().boundsInRoot
+        val tolerancePx = with(composeTestRule.density) { 4.dp.toPx() }
+        assertTrue(
+            "Expected scrolled position for $pastEdge to persist across tab restore (before=${boundsBeforeLeave.left}, after=${boundsAfterReturn.left})",
+            abs(boundsAfterReturn.left - boundsBeforeLeave.left) <= tolerancePx
+        )
     }
 
     private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.nodeExists(

@@ -38,6 +38,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccent
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccentOnContainer
 import kotlinx.coroutines.delay
 
 @Composable
@@ -97,7 +99,7 @@ fun SplashScreen(
                 Icon(
                     imageVector = Icons.Outlined.Medication,
                     contentDescription = stringResource(R.string.app_name),
-                    tint = MediciTheme.colors.primary,
+                    tint = MediciTheme.colors.accessiblePrimaryAccentOnContainer(),
                     modifier = Modifier.size(52.dp)
                 )
             }
@@ -127,7 +129,7 @@ fun SplashScreen(
         }
 
         CircularProgressIndicator(
-            color = MediciTheme.colors.primary,
+            color = MediciTheme.colors.accessiblePrimaryAccent(),
             strokeWidth = 3.dp,
             modifier = Modifier
                 .align(Alignment.BottomCenter)

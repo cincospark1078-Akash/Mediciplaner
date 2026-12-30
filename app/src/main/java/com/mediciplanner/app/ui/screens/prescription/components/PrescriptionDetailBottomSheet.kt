@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -423,7 +424,7 @@ fun PrescriptionDetailBottomSheet(
                                         text = stringResource(R.string.prescription_menu_delete),
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.Medium,
-                                        color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
+                                        color = MaterialTheme.colorScheme.error,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -432,7 +433,7 @@ fun PrescriptionDetailBottomSheet(
                                     Icon(
                                         imageVector = Icons.Default.Delete,
                                         contentDescription = null,
-                                        tint = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
+                                        tint = MaterialTheme.colorScheme.error,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 },
@@ -1154,17 +1155,23 @@ fun PrescriptionDetailBottomSheet(
                 )
             },
             confirmButton = {
-                TextButton(
+                BouncingButton(
                     onClick = {
                         showDeleteConfirmDialog = false
                         onDismiss()
                         onDeleteClick(prescription.id)
                     },
-                    modifier = Modifier.testTag("confirm_delete_prescription_button")
+                    shape = RoundedCornerShape(20.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    ),
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .testTag("confirm_delete_prescription_button")
                 ) {
                     Text(
                         text = stringResource(R.string.prescription_delete),
-                        color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis

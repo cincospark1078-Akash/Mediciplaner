@@ -168,14 +168,14 @@ fun Card1BaseInfo(
             subheadContentColor = MediciTheme.colors.textSecondary,
             navigationContentColor = MediciTheme.colors.textPrimary,
             yearContentColor = MediciTheme.colors.textPrimary,
-            currentYearContentColor = MediciTheme.colors.primary,
+            currentYearContentColor = MediciTheme.colors.accessiblePrimaryAccent(),
             selectedYearContentColor = MediciTheme.colors.onActionButtonFill,
             selectedYearContainerColor = MediciTheme.colors.actionButtonFill,
             dayContentColor = MediciTheme.colors.textPrimary,
             selectedDayContainerColor = MediciTheme.colors.actionButtonFill,
             selectedDayContentColor = MediciTheme.colors.onActionButtonFill,
-            todayContentColor = MediciTheme.colors.primary,
-            todayDateBorderColor = MediciTheme.colors.primary
+            todayContentColor = MediciTheme.colors.accessiblePrimaryAccent(),
+            todayDateBorderColor = MediciTheme.colors.accessiblePrimaryAccent()
         )
 
         DatePickerDialog(
@@ -197,7 +197,7 @@ fun Card1BaseInfo(
                 ) {
                     Text(
                         text = stringResource(R.string.settings_ok_btn),
-                        color = MediciTheme.colors.primary,
+                        color = MediciTheme.colors.accessiblePrimaryAccent(),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -299,7 +299,7 @@ fun Card1BaseInfo(
                         .heightIn(min = 52.dp)
                         .testTag("sheet_upload_gallery_option"),
                     shape = RoundedCornerShape(20.dp),
-                    border = BorderStroke(1.dp, MediciTheme.colors.primary),
+                    border = BorderStroke(1.dp, MediciTheme.colors.accessiblePrimaryAccent()),
                     colors = ButtonDefaults.outlinedButtonColors(
                         contentColor = MediciTheme.colors.accessiblePrimaryAccent()
                     )
@@ -409,7 +409,7 @@ fun Card1BaseInfo(
                             Icon(
                                 imageVector = Icons.Default.CalendarMonth,
                                 contentDescription = stringResource(R.string.field_date),
-                                tint = MediciTheme.tokens.primary
+                                tint = MediciTheme.tokens.accessiblePrimaryAccent()
                             )
                         },
                         isError = showError && draftPrescription.date.isNullOrBlank(),
@@ -420,12 +420,12 @@ fun Card1BaseInfo(
                         colors = OutlinedTextFieldDefaults.colors(
                             disabledTextColor = MediciTheme.tokens.textPrimary,
                             disabledBorderColor = if (showError && draftPrescription.date.isNullOrBlank()) {
-                                MediciTheme.tokens.warning
+                                MaterialTheme.colorScheme.error
                             } else {
                                 MediciTheme.tokens.outline
                             },
                             disabledLabelColor = MediciTheme.tokens.textSecondary,
-                            disabledLeadingIconColor = MediciTheme.tokens.primary,
+                            disabledLeadingIconColor = MediciTheme.tokens.accessiblePrimaryAccent(),
                             disabledPlaceholderColor = MediciTheme.tokens.textSecondary
                         )
                     )
@@ -447,7 +447,7 @@ fun Card1BaseInfo(
                     Text(
                         text = stringResource(R.string.error_date_required),
                         style = MaterialTheme.typography.labelMedium,
-                        color = MediciTheme.tokens.warning,
+                        color = MaterialTheme.colorScheme.error,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
@@ -479,7 +479,7 @@ fun Card1BaseInfo(
                     Icon(
                         imageVector = Icons.Default.Person,
                         contentDescription = stringResource(R.string.field_doctor_name),
-                        tint = MediciTheme.tokens.primary
+                        tint = MediciTheme.tokens.accessiblePrimaryAccent()
                     )
                 },
                 singleLine = true,
@@ -488,11 +488,11 @@ fun Card1BaseInfo(
                     .testTag("doctor_name_input"),
                 shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = MediciTheme.tokens.primary,
+                    focusedBorderColor = MediciTheme.tokens.accessiblePrimaryAccent(),
                     unfocusedBorderColor = MediciTheme.tokens.outline,
                     focusedTextColor = MediciTheme.tokens.textPrimary,
                     unfocusedTextColor = MediciTheme.tokens.textPrimary,
-                    focusedLabelColor = MediciTheme.tokens.primary,
+                    focusedLabelColor = MediciTheme.tokens.accessiblePrimaryAccent(),
                     unfocusedLabelColor = MediciTheme.tokens.textSecondary
                 )
             )
@@ -519,7 +519,7 @@ fun Card1BaseInfo(
                     Icon(
                         imageVector = Icons.Default.LocalHospital,
                         contentDescription = stringResource(R.string.field_location),
-                        tint = MediciTheme.tokens.primary
+                        tint = MediciTheme.tokens.accessiblePrimaryAccent()
                     )
                 },
                 singleLine = true,
@@ -528,17 +528,17 @@ fun Card1BaseInfo(
                     .testTag("location_input"),
                 shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = MediciTheme.tokens.primary,
+                    focusedBorderColor = MediciTheme.tokens.accessiblePrimaryAccent(),
                     unfocusedBorderColor = MediciTheme.tokens.outline,
                     focusedTextColor = MediciTheme.tokens.textPrimary,
                     unfocusedTextColor = MediciTheme.tokens.textPrimary,
-                    focusedLabelColor = MediciTheme.tokens.primary,
+                    focusedLabelColor = MediciTheme.tokens.accessiblePrimaryAccent(),
                     unfocusedLabelColor = MediciTheme.tokens.textSecondary
                 )
             )
 
             // Unified Add Prescription (Scan / Upload) Dashed Box
-            val primaryColor = MediciTheme.tokens.primary
+            val primaryColor = MediciTheme.tokens.accessiblePrimaryAccent()
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -569,13 +569,13 @@ fun Card1BaseInfo(
                     Icon(
                         imageVector = Icons.Default.AddAPhoto,
                         contentDescription = stringResource(R.string.action_add_prescription_unified),
-                        tint = MediciTheme.tokens.primary,
+                        tint = MediciTheme.tokens.accessiblePrimaryAccent(),
                         modifier = Modifier.size(22.dp)
                     )
                     Text(
                         text = stringResource(R.string.action_add_prescription_unified),
                         style = MaterialTheme.typography.titleSmall,
-                        color = MediciTheme.tokens.primary,
+                        color = MediciTheme.tokens.accessiblePrimaryAccent(),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -591,7 +591,7 @@ fun Card1BaseInfo(
                 ) {
                     LinearProgressIndicator(
                         modifier = Modifier.fillMaxWidth(),
-                        color = MediciTheme.colors.primary,
+                        color = MediciTheme.colors.accessiblePrimaryAccent(),
                         trackColor = MediciTheme.colors.primaryContainer
                     )
                     Text(

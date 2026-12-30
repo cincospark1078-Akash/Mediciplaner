@@ -324,13 +324,17 @@ class TrackCompactViewportUiTest {
 
         val rootBounds = composeTestRule.onRoot().getUnclippedBoundsInRoot()
         val navBounds = composeTestRule.onNodeWithTag("bottom_nav_bar").getUnclippedBoundsInRoot()
-        val ctaBefore = composeTestRule.onNodeWithTag("track_empty_state_action_button").getUnclippedBoundsInRoot()
         val tolerance = 1.dp
 
-        // Open ধরন (9 items) with multi-select trail (2 items)
+        // Apply multi-select filter (2 items) and settle scroll position before capturing baseline CTA bounds
         vm.toggleTypeFilter(MedicineType.TABLET)
         vm.toggleTypeFilter(MedicineType.CAPSULE)
-        composeTestRule.onNodeWithTag("track_quick_filter_type").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("track_quick_filter_type").performScrollTo()
+        composeTestRule.waitForIdle()
+        val ctaBefore = composeTestRule.onNodeWithTag("track_empty_state_action_button").getUnclippedBoundsInRoot()
+
+        // Open ধরন (9 items) with multi-select trail (2 items)
+        composeTestRule.onNodeWithTag("track_quick_filter_type").performClick()
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
             composeTestRule.nodeExists("track_quick_type_dropdown_list") &&
                 composeTestRule.nodeExists("track_quick_type_dropdown_list_options") &&
@@ -349,7 +353,7 @@ class TrackCompactViewportUiTest {
             .performScrollToNode(hasTestTag("track_quick_type_option_injection"))
         composeTestRule.onNodeWithTag("track_quick_type_option_injection").assertIsDisplayed()
 
-        // EmptyStateView "প্রেসক্রিপশন যোগ করুন" button coordinates must not shift when overlay opens
+        // EmptyStateView filtered CTA ("সব মুছুন") coordinates must not shift when overlay opens
         val ctaWhileOpen = composeTestRule.onNodeWithTag("track_empty_state_action_button").getUnclippedBoundsInRoot()
         assertEquals(ctaBefore.top, ctaWhileOpen.top)
         assertEquals(ctaBefore.bottom, ctaWhileOpen.bottom)

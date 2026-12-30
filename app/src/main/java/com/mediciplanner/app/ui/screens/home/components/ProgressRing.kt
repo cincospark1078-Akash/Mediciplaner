@@ -116,7 +116,7 @@ fun ProgressRing(
             .clickable { onNavigateToTrack() }
             .testTag("progress_ring_card"),
         shape = RoundedCornerShape(20.dp),
-        borderColor = MediciTheme.colors.primary.copy(alpha = if (isDark) 0.20f else 0.28f)
+        borderColor = accentColor.copy(alpha = if (isDark) 0.22f else 0.28f)
     ) {
         Column(
             modifier = Modifier
@@ -150,7 +150,7 @@ fun ProgressRing(
                         )
                         .border(
                             width = 1.dp,
-                            color = MediciTheme.colors.primary.copy(alpha = 0.24f),
+                            color = accentColor.copy(alpha = 0.24f),
                             shape = CircleShape
                         ),
                     contentAlignment = Alignment.Center
@@ -234,11 +234,14 @@ fun ProgressRing(
                             )
                             Text(
                                 text = "${toBengaliDigits(progressTaken.toString())}/${toBengaliDigits(totalDoses.toString())} ${stringResource(R.string.doses_completed)}",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 11.sp,
+                                    lineHeight = 13.sp
+                                ),
                                 fontWeight = FontWeight.Medium,
                                 color = MediciTheme.colors.textSecondary,
                                 textAlign = TextAlign.Center,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -259,7 +262,7 @@ fun ProgressRing(
                             )
                             .border(
                                 width = 1.dp,
-                                color = MediciTheme.colors.primary.copy(alpha = 0.26f),
+                                color = accentColor.copy(alpha = 0.26f),
                                 shape = RoundedCornerShape(14.dp)
                             )
                             .padding(horizontal = 14.dp, vertical = 8.dp)
@@ -331,7 +334,7 @@ fun ProgressRing(
                                 )
                                 .border(
                                     width = 1.dp,
-                                    color = warningColor.copy(alpha = 0.35f),
+                                    color = warningAccent.copy(alpha = 0.35f),
                                     shape = RoundedCornerShape(14.dp)
                                 )
                                 .padding(horizontal = 14.dp, vertical = 8.dp)

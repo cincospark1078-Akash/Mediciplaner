@@ -375,7 +375,7 @@ fun HomeScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             CircularProgressIndicator(
-                                color = MediciTheme.colors.primary,
+                                color = MediciTheme.colors.accessiblePrimaryAccent(),
                                 strokeWidth = 3.dp
                             )
                         }

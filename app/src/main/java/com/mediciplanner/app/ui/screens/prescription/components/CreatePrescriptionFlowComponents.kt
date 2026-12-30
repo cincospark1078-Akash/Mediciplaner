@@ -274,7 +274,7 @@ fun CreatePrescriptionUploadStep(
                         .heightIn(min = 52.dp)
                         .testTag("sheet_upload_gallery_option"),
                     shape = RoundedCornerShape(20.dp),
-                    border = BorderStroke(1.dp, MediciTheme.colors.primary),
+                    border = BorderStroke(1.dp, MediciTheme.colors.accessiblePrimaryAccent()),
                     colors = ButtonDefaults.outlinedButtonColors(
                         contentColor = MediciTheme.colors.accessiblePrimaryAccent()
                     )
@@ -367,8 +367,8 @@ fun CreatePrescriptionUploadStep(
         if (errorMessage != null) {
             Surface(
                 shape = RoundedCornerShape(20.dp),
-                color = MediciTheme.colors.warning.copy(alpha = 0.14f),
-                border = BorderStroke(1.dp, MediciTheme.colors.warning),
+                color = MaterialTheme.colorScheme.errorContainer,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.65f)),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -384,14 +384,14 @@ fun CreatePrescriptionUploadStep(
                     Icon(
                         imageVector = Icons.Default.Warning,
                         contentDescription = errorMessage,
-                        tint = MediciTheme.colors.warning,
+                        tint = MaterialTheme.colorScheme.onErrorContainer,
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
                         text = errorMessage,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
-                        color = MediciTheme.colors.warning,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
                         maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
@@ -448,7 +448,7 @@ fun CreatePrescriptionUploadStep(
                         )
                     }
 
-                    val primaryColor = MediciTheme.colors.primary
+                    val primaryColor = MediciTheme.colors.accessiblePrimaryAccent()
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -482,13 +482,13 @@ fun CreatePrescriptionUploadStep(
                             Icon(
                                 imageVector = Icons.Default.AddAPhoto,
                                 contentDescription = stringResource(R.string.action_add_prescription_unified),
-                                tint = MediciTheme.colors.primary,
+                                tint = MediciTheme.colors.accessiblePrimaryAccent(),
                                 modifier = Modifier.size(22.dp)
                             )
                             Text(
                                 text = stringResource(R.string.action_add_prescription_unified),
                                 style = MaterialTheme.typography.titleSmall,
-                                color = MediciTheme.colors.primary,
+                                color = MediciTheme.colors.accessiblePrimaryAccent(),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -504,7 +504,7 @@ fun CreatePrescriptionUploadStep(
                         ) {
                             LinearProgressIndicator(
                                 modifier = Modifier.fillMaxWidth(),
-                                color = MediciTheme.colors.primary,
+                                color = MediciTheme.colors.accessiblePrimaryAccent(),
                                 trackColor = MediciTheme.colors.primaryContainer
                             )
                             Text(
@@ -657,7 +657,7 @@ fun CreatePrescriptionUploadStep(
                         },
                         enabled = !isScanningOcr,
                         shape = RoundedCornerShape(20.dp),
-                        border = BorderStroke(1.dp, MediciTheme.colors.primary),
+                        border = BorderStroke(1.dp, MediciTheme.colors.accessiblePrimaryAccent()),
                         colors = ButtonDefaults.outlinedButtonColors(
                             contentColor = MediciTheme.colors.accessiblePrimaryAccent()
                         ),
@@ -718,14 +718,14 @@ fun ManualPrescriptionDetailsDialog(
             subheadContentColor = MediciTheme.colors.textSecondary,
             navigationContentColor = MediciTheme.colors.textPrimary,
             yearContentColor = MediciTheme.colors.textPrimary,
-            currentYearContentColor = MediciTheme.colors.primary,
+            currentYearContentColor = MediciTheme.colors.accessiblePrimaryAccent(),
             selectedYearContentColor = MediciTheme.colors.onActionButtonFill,
             selectedYearContainerColor = MediciTheme.colors.actionButtonFill,
             dayContentColor = MediciTheme.colors.textPrimary,
             selectedDayContainerColor = MediciTheme.colors.actionButtonFill,
             selectedDayContentColor = MediciTheme.colors.onActionButtonFill,
-            todayContentColor = MediciTheme.colors.primary,
-            todayDateBorderColor = MediciTheme.colors.primary
+            todayContentColor = MediciTheme.colors.accessiblePrimaryAccent(),
+            todayDateBorderColor = MediciTheme.colors.accessiblePrimaryAccent()
         )
 
         DatePickerDialog(
@@ -748,7 +748,7 @@ fun ManualPrescriptionDetailsDialog(
                 ) {
                     Text(
                         text = stringResource(R.string.settings_ok_btn),
-                        color = MediciTheme.colors.primary,
+                        color = MediciTheme.colors.accessiblePrimaryAccent(),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -872,7 +872,7 @@ fun ManualPrescriptionDetailsDialog(
                                 Icon(
                                     imageVector = Icons.Default.CalendarMonth,
                                     contentDescription = stringResource(R.string.field_date),
-                                    tint = MediciTheme.colors.primary
+                                    tint = MediciTheme.colors.accessiblePrimaryAccent()
                                 )
                             },
                             isError = showDateError && draftPrescription.date.isNullOrBlank(),
@@ -883,12 +883,12 @@ fun ManualPrescriptionDetailsDialog(
                             colors = OutlinedTextFieldDefaults.colors(
                                 disabledTextColor = MediciTheme.colors.textPrimary,
                                 disabledBorderColor = if (showDateError && draftPrescription.date.isNullOrBlank()) {
-                                    MediciTheme.colors.warning
+                                    MaterialTheme.colorScheme.error
                                 } else {
                                     MediciTheme.colors.outline
                                 },
                                 disabledLabelColor = MediciTheme.colors.textSecondary,
-                                disabledLeadingIconColor = MediciTheme.colors.primary,
+                                disabledLeadingIconColor = MediciTheme.colors.accessiblePrimaryAccent(),
                                 disabledPlaceholderColor = MediciTheme.colors.textSecondary
                             )
                         )
@@ -910,7 +910,7 @@ fun ManualPrescriptionDetailsDialog(
                         Text(
                             text = stringResource(R.string.error_date_required),
                             style = MaterialTheme.typography.labelMedium,
-                            color = MediciTheme.colors.warning,
+                            color = MaterialTheme.colorScheme.error,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier
@@ -942,7 +942,7 @@ fun ManualPrescriptionDetailsDialog(
                         Icon(
                             imageVector = Icons.Default.Person,
                             contentDescription = stringResource(R.string.field_doctor_name),
-                            tint = MediciTheme.colors.primary
+                            tint = MediciTheme.colors.accessiblePrimaryAccent()
                         )
                     },
                     singleLine = true,
@@ -951,11 +951,11 @@ fun ManualPrescriptionDetailsDialog(
                         .testTag("doctor_name_input"),
                     shape = RoundedCornerShape(20.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = MediciTheme.colors.primary,
+                        focusedBorderColor = MediciTheme.colors.accessiblePrimaryAccent(),
                         unfocusedBorderColor = MediciTheme.colors.outline,
                         focusedTextColor = MediciTheme.colors.textPrimary,
                         unfocusedTextColor = MediciTheme.colors.textPrimary,
-                        focusedLabelColor = MediciTheme.colors.primary,
+                        focusedLabelColor = MediciTheme.colors.accessiblePrimaryAccent(),
                         unfocusedLabelColor = MediciTheme.colors.textSecondary
                     )
                 )
@@ -982,7 +982,7 @@ fun ManualPrescriptionDetailsDialog(
                         Icon(
                             imageVector = Icons.Default.LocalHospital,
                             contentDescription = stringResource(R.string.field_location),
-                            tint = MediciTheme.colors.primary
+                            tint = MediciTheme.colors.accessiblePrimaryAccent()
                         )
                     },
                     singleLine = true,
@@ -991,11 +991,11 @@ fun ManualPrescriptionDetailsDialog(
                         .testTag("location_input"),
                     shape = RoundedCornerShape(20.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = MediciTheme.colors.primary,
+                        focusedBorderColor = MediciTheme.colors.accessiblePrimaryAccent(),
                         unfocusedBorderColor = MediciTheme.colors.outline,
                         focusedTextColor = MediciTheme.colors.textPrimary,
                         unfocusedTextColor = MediciTheme.colors.textPrimary,
-                        focusedLabelColor = MediciTheme.colors.primary,
+                        focusedLabelColor = MediciTheme.colors.accessiblePrimaryAccent(),
                         unfocusedLabelColor = MediciTheme.colors.textSecondary
                     )
                 )
@@ -1054,7 +1054,7 @@ fun PrescriptionDetailsSummaryCard(
         ),
         border = BorderStroke(
             width = 1.dp,
-            color = if (hasBlankDateError) MediciTheme.colors.warning else MediciTheme.colors.outlineVariant
+            color = if (hasBlankDateError) MaterialTheme.colorScheme.error else MediciTheme.colors.outlineVariant
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
@@ -1072,7 +1072,7 @@ fun PrescriptionDetailsSummaryCard(
                 Icon(
                     imageVector = Icons.Default.CalendarMonth,
                     contentDescription = stringResource(R.string.field_date),
-                    tint = MediciTheme.colors.primary,
+                    tint = MediciTheme.colors.accessiblePrimaryAccent(),
                     modifier = Modifier.size(20.dp)
                 )
 
@@ -1117,7 +1117,7 @@ fun PrescriptionDetailsSummaryCard(
                 Text(
                     text = stringResource(R.string.error_date_required),
                     style = MaterialTheme.typography.labelMedium,
-                    color = MediciTheme.colors.warning,
+                    color = MaterialTheme.colorScheme.error,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.testTag("error_date_required")

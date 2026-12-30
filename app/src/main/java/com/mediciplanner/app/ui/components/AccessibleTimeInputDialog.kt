@@ -29,6 +29,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccent
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccentOnContainer
 import com.mediciplanner.app.ui.components.ApplyModalWindowBlurBehind
 import com.mediciplanner.app.core.util.formatTime
 import com.mediciplanner.app.ui.screens.home.toBengaliDigits
@@ -106,12 +108,12 @@ fun AccessibleTimeInputDialog(
                         colors = TimePickerDefaults.colors(
                             timeSelectorSelectedContainerColor = MediciTheme.tokens.primaryContainer,
                             timeSelectorUnselectedContainerColor = MediciTheme.colors.surface,
-                            timeSelectorSelectedContentColor = MediciTheme.tokens.primary,
+                            timeSelectorSelectedContentColor = MediciTheme.tokens.accessiblePrimaryAccentOnContainer(),
                             timeSelectorUnselectedContentColor = MediciTheme.colors.textPrimary,
                             periodSelectorBorderColor = MediciTheme.tokens.outline,
                             periodSelectorSelectedContainerColor = MediciTheme.tokens.primaryContainer,
                             periodSelectorUnselectedContainerColor = MediciTheme.colors.card,
-                            periodSelectorSelectedContentColor = MediciTheme.tokens.primary,
+                            periodSelectorSelectedContentColor = MediciTheme.tokens.accessiblePrimaryAccentOnContainer(),
                             periodSelectorUnselectedContentColor = MediciTheme.colors.textPrimary
                         )
                     )
@@ -175,7 +177,7 @@ fun AccessibleTimeInputDialog(
                 Text(
                     text = stringResource(R.string.time_input_confirm),
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = MediciTheme.colors.primary
+                    color = MediciTheme.colors.accessiblePrimaryAccent()
                 )
             }
         },

@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccent
 import com.mediciplanner.app.ui.screens.home.toBengaliDigits
 import com.mediciplanner.app.ui.screens.prescription.DraftMedicine
 
@@ -65,7 +66,7 @@ fun MedicineSwitcher(
                 Icon(
                     imageVector = Icons.Default.Medication,
                     contentDescription = null,
-                    tint = MediciTheme.colors.primary,
+                    tint = MediciTheme.colors.accessiblePrimaryAccent(),
                     modifier = Modifier.size(16.dp)
                 )
                 Text(
@@ -86,7 +87,7 @@ fun MedicineSwitcher(
                     ),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = MediciTheme.colors.primary,
+                    color = MediciTheme.colors.accessiblePrimaryAccent(),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -148,7 +149,7 @@ fun MedicineSwitcher(
                             enabled = true,
                             selected = isSelected,
                             borderColor = MediciTheme.colors.outlineVariant,
-                            selectedBorderColor = MediciTheme.colors.primary,
+                            selectedBorderColor = MediciTheme.colors.accessiblePrimaryAccent(),
                             borderWidth = 1.dp,
                             selectedBorderWidth = 1.5.dp
                         ),

@@ -82,7 +82,11 @@ fun MediciTheme(
             surface = tokens.cardBackground,
             onSurface = tokens.textPrimary,
             surfaceVariant = tokens.primaryContainer,
-            onSurfaceVariant = tokens.textSecondary,
+            onSurfaceVariant = tokens.onPrimaryContainerSecondary,
+            error = tokens.error,
+            onError = tokens.onError,
+            errorContainer = tokens.errorContainer,
+            onErrorContainer = tokens.onErrorContainer,
             outline = tokens.outline,
             outlineVariant = tokens.outlineVariant
         )
@@ -103,7 +107,11 @@ fun MediciTheme(
             surface = tokens.cardBackground,
             onSurface = tokens.textPrimary,
             surfaceVariant = tokens.primaryContainer,
-            onSurfaceVariant = tokens.textSecondary,
+            onSurfaceVariant = tokens.onPrimaryContainerSecondary,
+            error = tokens.error,
+            onError = tokens.onError,
+            errorContainer = tokens.errorContainer,
+            onErrorContainer = tokens.onErrorContainer,
             outline = tokens.outline,
             outlineVariant = tokens.outlineVariant
         )

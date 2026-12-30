@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -45,11 +46,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.AppThemeMode
+import com.mediciplanner.app.core.theme.FemaleDarkThemeTokens
 import com.mediciplanner.app.core.theme.FemaleThemeTokens
+import com.mediciplanner.app.core.theme.MaleDarkThemeTokens
 import com.mediciplanner.app.core.theme.MaleThemeTokens
 import com.mediciplanner.app.core.theme.MediciTheme
 import com.mediciplanner.app.core.theme.MediciThemeTokens
+import com.mediciplanner.app.core.theme.NeutralDarkThemeTokens
 import com.mediciplanner.app.core.theme.NeutralThemeTokens
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccent
 import com.mediciplanner.app.data.preferences.ThemePreferences
 import com.mediciplanner.app.ui.components.BouncingButton
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -158,7 +163,7 @@ fun ThemePickerScreen(
                                 text = stringResource(R.string.tutorial_skip),
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold,
-                                color = MediciTheme.colors.primary,
+                                color = MediciTheme.colors.accessiblePrimaryAccent(),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -166,12 +171,14 @@ fun ThemePickerScreen(
                     }
                 }
 
+                val isDark = MediciTheme.colors.isDark
+
                 // Neutral Theme Option (Muted Grayish Teal)
                 ThemeOptionCard(
                     mode = AppThemeMode.NEUTRAL,
                     title = stringResource(R.string.theme_neutral_title),
                     description = stringResource(R.string.theme_neutral_desc),
-                    tokens = NeutralThemeTokens,
+                    tokens = if (isDark) NeutralDarkThemeTokens else NeutralThemeTokens,
                     isSelected = currentTheme == AppThemeMode.NEUTRAL,
                     onClick = { onThemeConfirmed(AppThemeMode.NEUTRAL) },
                     testTag = "theme_card_neutral"
@@ -182,7 +189,7 @@ fun ThemePickerScreen(
                     mode = AppThemeMode.MALE,
                     title = stringResource(R.string.theme_male_title),
                     description = stringResource(R.string.theme_male_desc),
-                    tokens = MaleThemeTokens,
+                    tokens = if (isDark) MaleDarkThemeTokens else MaleThemeTokens,
                     isSelected = currentTheme == AppThemeMode.MALE,
                     onClick = { onThemeConfirmed(AppThemeMode.MALE) },
                     testTag = "theme_card_male"
@@ -193,7 +200,7 @@ fun ThemePickerScreen(
                     mode = AppThemeMode.FEMALE,
                     title = stringResource(R.string.theme_female_title),
                     description = stringResource(R.string.theme_female_desc),
-                    tokens = FemaleThemeTokens,
+                    tokens = if (isDark) FemaleDarkThemeTokens else FemaleThemeTokens,
                     isSelected = currentTheme == AppThemeMode.FEMALE,
                     onClick = { onThemeConfirmed(AppThemeMode.FEMALE) },
                     testTag = "theme_card_female"
@@ -239,7 +246,7 @@ private fun ThemeOptionCard(
     testTag: String
 ) {
     val borderColor by animateColorAsState(
-        targetValue = if (isSelected) tokens.primary else MediciTheme.colors.outlineVariant,
+        targetValue = if (isSelected) tokens.primary else tokens.outlineVariant,
         label = "card_border"
     )
 
@@ -319,6 +326,14 @@ private fun ThemeOptionCard(
                 overflow = TextOverflow.Ellipsis
             )
 
+            // Compact decorative mini-card preview (no extra text strings)
+            ThemeMiniCardPreview(
+                tokens = tokens,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 32.dp)
+            )
+
             // Token Swatches Preview showing soft pastel palette
             Row(
                 modifier = Modifier
@@ -327,10 +342,30 @@ private fun ThemeOptionCard(
                 horizontalArrangement = Arrangement.spacedBy(MediciTheme.spacing.small),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                ColorSwatch(label = stringResource(R.string.swatch_primary_bn), color = tokens.primary)
-                ColorSwatch(label = stringResource(R.string.swatch_container_bn), color = tokens.primaryContainer)
-                ColorSwatch(label = stringResource(R.string.swatch_surface_bn), color = tokens.surface)
-                ColorSwatch(label = stringResource(R.string.swatch_text_bn), color = tokens.textPrimary)
+                ColorSwatch(
+                    label = stringResource(R.string.swatch_primary_bn),
+                    color = tokens.primary,
+                    labelColor = tokens.textSecondary,
+                    borderColor = tokens.textSecondary
+                )
+                ColorSwatch(
+                    label = stringResource(R.string.swatch_container_bn),
+                    color = tokens.primaryContainer,
+                    labelColor = tokens.textSecondary,
+                    borderColor = tokens.textSecondary
+                )
+                ColorSwatch(
+                    label = stringResource(R.string.swatch_surface_bn),
+                    color = tokens.surface,
+                    labelColor = tokens.textSecondary,
+                    borderColor = tokens.textSecondary
+                )
+                ColorSwatch(
+                    label = stringResource(R.string.swatch_text_bn),
+                    color = tokens.textPrimary,
+                    labelColor = tokens.textSecondary,
+                    borderColor = tokens.textSecondary
+                )
             }
         }
     }
@@ -339,7 +374,9 @@ private fun ThemeOptionCard(
 @Composable
 private fun ColorSwatch(
     label: String,
-    color: Color
+    color: Color,
+    labelColor: Color,
+    borderColor: Color
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -350,14 +387,80 @@ private fun ColorSwatch(
                 .size(28.dp)
                 .clip(CircleShape)
                 .background(color)
-                .border(1.dp, MediciTheme.colors.outline.copy(alpha = 0.15f), CircleShape)
+                .border(1.dp, borderColor, CircleShape)
         )
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = MediciTheme.colors.textSecondary,
+            color = labelColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
+    }
+}
+
+@Composable
+private fun ThemeMiniCardPreview(
+    tokens: MediciThemeTokens,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .height(40.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(tokens.surface)
+            .border(1.dp, tokens.outlineVariant, RoundedCornerShape(12.dp))
+            .padding(horizontal = 10.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(12.dp)
+                    .clip(CircleShape)
+                    .background(tokens.primary)
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(
+                    modifier = Modifier
+                        .width(64.dp)
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(tokens.textPrimary.copy(alpha = 0.72f))
+                )
+                Box(
+                    modifier = Modifier
+                        .width(42.dp)
+                        .height(5.dp)
+                        .clip(RoundedCornerShape(2.5.dp))
+                        .background(tokens.textSecondary.copy(alpha = 0.50f))
+                )
+            }
+        }
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(26.dp)
+                    .height(14.dp)
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(tokens.primaryContainer)
+                    .border(1.dp, tokens.outlineVariant, RoundedCornerShape(7.dp))
+            )
+            Box(
+                modifier = Modifier
+                    .width(34.dp)
+                    .height(16.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(tokens.actionButtonFill)
+            )
+        }
     }
 }

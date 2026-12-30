@@ -202,7 +202,8 @@ class ReminderScheduler(
         medicineName: String,
         patientName: String? = null,
         daysRemaining: Double? = null,
-        escalationLevel: StockEscalationLevel = StockEscalationLevel.NONE
+        escalationLevel: StockEscalationLevel = StockEscalationLevel.NONE,
+        accentColor: Int? = null
     ) {
         NotificationHelper.showLowStockNotification(
             context = context,
@@ -210,7 +211,8 @@ class ReminderScheduler(
             medicineName = medicineName,
             patientName = patientName,
             daysRemaining = daysRemaining,
-            escalationLevel = escalationLevel
+            escalationLevel = escalationLevel,
+            accentColor = accentColor
         )
     }
 
@@ -222,12 +224,14 @@ class ReminderScheduler(
         escalationLevel: StockEscalationLevel = StockEscalationLevel.NONE
     ) {
         val patientName = PatientNotificationLabel.resolve(context, patientId)
+        val accentColor = NotificationHelper.resolveNotificationAccentColor(context)
         notifyLowStock(
             medicineId = medicineId,
             medicineName = medicineName,
             patientName = patientName,
             daysRemaining = daysRemaining,
-            escalationLevel = escalationLevel
+            escalationLevel = escalationLevel,
+            accentColor = accentColor
         )
     }
 

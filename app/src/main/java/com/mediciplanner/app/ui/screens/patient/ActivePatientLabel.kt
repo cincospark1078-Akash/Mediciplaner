@@ -19,6 +19,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mediciplanner.app.MediciApplication
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccentOnContainer
 
 @Composable
 fun ActivePatientLabel(
@@ -52,7 +53,7 @@ fun ActivePatientLabel(
             text = stringResource(R.string.patient_label_for, activePatient.name),
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
-            color = MediciTheme.colors.primary,
+            color = MediciTheme.colors.accessiblePrimaryAccentOnContainer(),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = modifier

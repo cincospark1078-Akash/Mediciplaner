@@ -8,6 +8,12 @@ val CardWhite = Color(0xFFFFFFFF)
 val TextPrimary = Color(0xFF1E293B) // Slightly softer black
 val TextSecondary = Color(0xFF64748B)
 
+// Semantic Error / Danger Tokens (Light)
+val LightError = Color(0xFFB91C1C)
+val LightOnError = Color(0xFFFFFFFF)
+val LightErrorContainer = Color(0xFFFEE2E2)
+val LightOnErrorContainer = Color(0xFF7F1D1D)
+
 // Male Theme (Soft Sky Blue)
 val MalePrimary = Color(0xFF8BB8D6) // Soft sky blue
 val MalePrimaryContainer = Color(0xFFE3F0F9) // Very pale blue
@@ -29,15 +35,24 @@ val NeutralSurface = Color(0xFFF6F9FA) // Muted white
 val NeutralTextPrimary = TextPrimary
 val NeutralTextSecondary = TextSecondary
 
-// Dose Slot Card Pastel Background Colors
+// Dose Slot Card Pastel Background Colors (Light)
 val SlotMorningColor = Color(0xFFFEF3C7)   // Soft Amber
 val SlotNoonColor = Color(0xFFE0F2FE)      // Soft Sky Blue
 val SlotNightColor = Color(0xFFE2E8F0)     // Soft Slate
 val SlotCustomColor = Color(0xFFD1FAE5)    // Soft Mint
 
+// Dose Slot Card Background Colors (Dark: >= 11.4:1 primary ink, >= 6.5:1 secondary ink)
+val SlotMorningDarkColor = Color(0xFF332C1E) // Warm Amber Charcoal
+val SlotNoonDarkColor = Color(0xFF1E2E3B)    // Cool Sky Slate
+val SlotNightDarkColor = Color(0xFF242B34)   // Deep Muted Slate
+val SlotCustomDarkColor = Color(0xFF1D322B)  // Soft Mint Charcoal
+
 // Dark Mode Tokens
 // Softer dark palette: tinted charcoal instead of near-black, off-white text instead of pure white
 // (less glare/halation), and dimmed primaries so button fills are not light-mode pastels on black.
+// Intentional sharing: DarkSurface, DarkCardBackground, DarkTextPrimary, and DarkTextSecondary
+// are shared across Male/Female/Neutral dark modes to keep contrast consistent and prevent hue
+// drift between low-luminance surfaces; per-theme identity is carried by primary & primaryContainer.
 val DarkSurface = Color(0xFF182126)
 val DarkCardBackground = Color(0xFF222D33)
 val DarkTextPrimary = Color(0xFFE6EDF0)
@@ -52,7 +67,13 @@ val MaleDarkPrimaryContainer = Color(0xFF1E3A5F)
 val FemaleDarkPrimaryContainer = Color(0xFF33294D)
 val NeutralDarkPrimaryContainer = Color(0xFF1F3840)
 
-// Theme Selection Dialog Swatch Colors
-val MalePreviewSwatch = Color(0xFF3B82C4)
-val FemalePreviewSwatch = Color(0xFF6C8CD5)
-val NeutralPreviewSwatch = Color(0xFF5A9BC4)
+// Semantic Error / Danger Tokens (Dark)
+val DarkError = Color(0xFFF87171)
+val DarkOnError = Color(0xFF2B0A0A)
+val DarkErrorContainer = Color(0xFF5C1B1B)
+val DarkOnErrorContainer = Color(0xFFFECACA)
+
+// Theme Selection Dialog Swatch Colors (distinct, hue-faithful previews for light & dark cards)
+val MalePreviewSwatch = Color(0xFF3E86B8)    // Sky blue
+val FemalePreviewSwatch = Color(0xFF8570C2)  // Soft lavender/violet
+val NeutralPreviewSwatch = Color(0xFF4B8E9E) // Muted teal

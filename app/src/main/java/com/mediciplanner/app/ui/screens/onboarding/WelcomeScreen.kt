@@ -47,6 +47,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.theme.MediciTheme
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccent
+import com.mediciplanner.app.core.theme.accessiblePrimaryAccentOnContainer
 import com.mediciplanner.app.ui.components.bouncyClickable
 import kotlinx.coroutines.delay
 
@@ -98,7 +100,7 @@ fun WelcomeScreen(
                     Icon(
                         imageVector = Icons.Outlined.HealthAndSafety,
                         contentDescription = stringResource(R.string.welcome_title),
-                        tint = MediciTheme.colors.primary,
+                        tint = MediciTheme.colors.accessiblePrimaryAccentOnContainer(),
                         modifier = Modifier.size(60.dp)
                     )
                 }
@@ -220,7 +222,7 @@ private fun WelcomeFeatureRow(
             Icon(
                 imageVector = Icons.Outlined.CheckCircle,
                 contentDescription = null,
-                tint = MediciTheme.colors.primary,
+                tint = MediciTheme.colors.accessiblePrimaryAccent(),
                 modifier = Modifier.size(22.dp)
             )
             Text(
