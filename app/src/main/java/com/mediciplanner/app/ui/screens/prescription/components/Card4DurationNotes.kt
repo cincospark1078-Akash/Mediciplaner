@@ -298,7 +298,7 @@ fun Card4DurationNotes(
                         modifier = Modifier.testTag("interval_chip_1")
                     )
 
-                    // 2: ১ দিন পরপর (Alternate days - intervalDays = 2)
+                    // 2: ২ দিন পরপর (every 2 days - intervalDays = 2)
                     FilterChip(
                         selected = currentInterval == 2,
                         onClick = { onIntervalChanged(2) },

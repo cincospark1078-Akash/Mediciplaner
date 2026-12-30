@@ -1580,7 +1580,7 @@ fun MedicineFormCard(
                             modifier = Modifier.testTag("medicine_form_${index}_interval_chip_1")
                         )
 
-                        // 2. ১ দিন পরপর
+                        // 2. ২ দিন পরপর (intervalDays = 2)
                         val is2Selected = currentInterval == 2
                         FilterChip(
                             selected = is2Selected,
@@ -1599,7 +1599,7 @@ fun MedicineFormCard(
                             modifier = Modifier.testTag("medicine_form_${index}_interval_chip_2")
                         )
 
-                        // 3. নির্দিষ্ট বিরতি (or floating label + "প্রতি N দিনে" when custom active)
+                        // 3. নির্দিষ্ট বিরতি (or floating label + "N দিন পরপর" when custom active)
                         Box {
                             FilterChip(
                                 selected = isCustomIntervalActive,
