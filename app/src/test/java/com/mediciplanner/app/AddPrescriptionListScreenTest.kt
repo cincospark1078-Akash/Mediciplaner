@@ -334,6 +334,7 @@ class AddPrescriptionListScreenTest {
         // drain the main looper and retry the scroll until the selected card can be reached.
         composeTestRule.waitUntil(timeoutMillis = 20_000) {
             Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
             runCatching {
                 composeTestRule.onNodeWithTag("add_prescription_lazy_column")
                     .performScrollToNode(hasTestTag("medicine_form_card_content_1"))
