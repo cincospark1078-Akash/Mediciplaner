@@ -338,12 +338,16 @@ class AddPrescriptionListScreenTest {
         composeTestRule.onNodeWithTag("add_prescription_lazy_column")
             .performScrollToNode(hasTestTag("medicine_form_card_content_1"))
 
+        composeTestRule.onNodeWithTag("add_prescription_lazy_column").performScrollToIndex(0)
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("add_prescription_edit_badge").assertIsDisplayed()
         composeTestRule.onNodeWithTag("doctor_name_input").assertTextContains("ডা. হাসান")
         composeTestRule.onNodeWithTag("location_input").assertTextContains("স্কয়ার হাসপাতাল")
         composeTestRule.onNodeWithTag("prescription_date_input").assertTextContains("২১ নভেম্বর, ২০২৬")
 
         // Existing medicines shown in expandable cards, and selected medicine (index 1) is auto-expanded
+        composeTestRule.onNodeWithTag("add_prescription_lazy_column")
+            .performScrollToNode(hasTestTag("medicine_form_card_0"))
         composeTestRule.onNodeWithTag("medicine_form_card_0").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("medicine_form_card_subtitle_0", useUnmergedTree = true)
             .assertTextEquals("Maxpro")

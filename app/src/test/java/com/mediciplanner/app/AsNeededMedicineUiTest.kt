@@ -338,6 +338,9 @@ class AsNeededMedicineUiTest {
     // (ঘ) ১টি প্রয়োজনে ও ১টি নিয়মিত ওষুধসহ প্রেসক্রিপশন তালিকা থেকে detail sheet খুললে crash হয় না এবং "প্রয়োজনে" ব্যাজ দেখায়
     @Test
     fun prescriptionListAndDetailSheet_rendersAsNeededMedicineWithBadgeAndNoCrash() {
+        // This screen collects with the lifecycle on the real main looper; the test dispatcher set in
+        // setUp can drop the first emission, so use the real Main dispatcher here.
+        Dispatchers.resetMain()
         val patientId = ensureSmallestPatientId()
         // The list only shows the active patient's prescriptions; make that explicit so the test
         // does not depend on active-patient state left over from other tests in the same JVM.
