@@ -422,7 +422,10 @@ class AsNeededMedicineUiTest {
             val active = runBlocking { app.activePatientRepository.activePatientId.first() }
             throw AssertionError(
                 "DIAG rows=$rows patient=$patientId active=$active " +
-                    "screen=${composeTestRule.hasTag("prescription_list_screen")}",
+                    "screen=${composeTestRule.hasTag("prescription_list_screen")} " +
+                    "list=${composeTestRule.hasTag("prescriptions_list")} " +
+                    "empty=${composeTestRule.hasTag("prescription_empty_state")} " +
+                    "fab=${composeTestRule.hasTag("add_prescription_fab")}",
                 t
             )
         }
