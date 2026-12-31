@@ -1,5 +1,6 @@
 package com.mediciplanner.app.notification
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -9,6 +10,7 @@ import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.os.Build
 import android.util.Log
+import com.mediciplanner.app.BuildConfig
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.mediciplanner.app.MainActivity
@@ -181,12 +183,15 @@ object NotificationHelper {
             runBlocking { resolveNotificationAccentColor(context) }
         }.getOrElse { resolveFallbackNotificationAccentColor() }
 
+        val publicNotification = buildPublicNotification(context, resolvedAccentColor)
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicNotification)
             .setAutoCancel(true)
             .setColor(resolvedAccentColor)
             .setContentIntent(contentPendingIntent)
@@ -194,7 +199,23 @@ object NotificationHelper {
         try {
             NotificationManagerCompat.from(context).notify(notificationId, builder.build())
         } catch (e: SecurityException) {
-            Log.w("NotificationHelper", "Skipped low stock notification due to missing permission", e)
+            if (BuildConfig.DEBUG) {
+                Log.w("NotificationHelper", "Skipped low stock notification due to missing permission", e)
+            }
         }
+    }
+
+    fun buildPublicNotification(context: Context, accentColor: Int): Notification {
+        val publicTitle = context.getString(R.string.notification_public_title)
+        val publicBody = context.getString(R.string.notification_public_body)
+        return NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentTitle(publicTitle)
+            .setContentText(publicBody)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setAutoCancel(true)
+            .setColor(accentColor)
+            .build()
     }
 }

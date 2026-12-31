@@ -14,6 +14,10 @@ class ListConverter {
     fun toList(json: String?): List<String> {
         if (json.isNullOrEmpty()) return emptyList()
         val type = object : TypeToken<List<String>>() {}.type
-        return Gson().fromJson(json, type)
+        return try {
+            Gson().fromJson<List<String>>(json, type) ?: emptyList()
+        } catch (_: Exception) {
+            emptyList()
+        }
     }
 }

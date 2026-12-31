@@ -488,6 +488,8 @@
     <string name="stock_low_days_badge">About %1$s days of stock • Refill</string>
     <string name="notification_slot_group_body">It is time to take your %1$s medicines</string>
     <string name="notification_body_with_patient">%1$s: %2$s</string>
+    <string name="notification_public_title">MediciPlanner reminder</string>
+    <string name="notification_public_body">Unlock to view details.</string>
     <!-- Error Strings -->
     <string name="error_generic">Something went wrong</string>
 

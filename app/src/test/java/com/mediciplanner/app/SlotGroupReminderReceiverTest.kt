@@ -580,4 +580,97 @@ class SlotGroupReminderReceiverTest {
         assertEquals(originalTakenAt, saved?.takenAt)
         assertEquals(8, withContext(Dispatchers.IO) { db.prescriptionDao().getMedicineById("med-act")?.stockCount })
     }
+
+    @Test
+    fun mainActivity_handleNotificationTap_rejectsMissingActionAndUnknownType() = runTest {
+        val date = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
+        seedSchedule(date, DoseSlot.MORNING, ReminderStatus.PENDING)
+
+        val activity = Robolectric.buildActivity(MainActivity::class.java).get()
+
+        // Missing ACTION_NOTIFICATION_TAP must be rejected even if reminder ID is present
+        val noActionIntent = Intent(context, MainActivity::class.java).apply {
+            putExtra(ReminderConstants.EXTRA_REMINDER_ID, "rem-1")
+            putExtra(ReminderConstants.EXTRA_NOTIFICATION_TYPE, ReminderConstants.TYPE_MEDICINE)
+        }
+        assertFalse(activity.handleNotificationTap(noActionIntent))
+
+        // Unknown notification type must be rejected and extras consumed
+        val badTypeIntent = Intent(context, MainActivity::class.java).apply {
+            action = ReminderConstants.ACTION_NOTIFICATION_TAP
+            putExtra(ReminderConstants.EXTRA_REMINDER_ID, "rem-1")
+            putExtra(ReminderConstants.EXTRA_NOTIFICATION_TYPE, "unexpected_type")
+        }
+        assertFalse(activity.handleNotificationTap(badTypeIntent))
+        assertFalse(badTypeIntent.hasExtra(ReminderConstants.EXTRA_REMINDER_ID))
+        assertFalse(badTypeIntent.hasExtra(ReminderConstants.EXTRA_NOTIFICATION_TYPE))
+        assertNull(badTypeIntent.action)
+
+        withContext(Dispatchers.IO) { kotlinx.coroutines.delay(100) }
+        val db = MediciDatabase.getDatabase(context)
+        assertEquals(ReminderStatus.PENDING, withContext(Dispatchers.IO) { db.reminderDao().getReminderById("rem-1")?.status })
+    }
+
+    @Test
+    fun reminderReceiver_rejectsNullActionAndInvalidDate_andPreservesMissedStatus() = runTest {
+        val date = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
+        seedSchedule(date, DoseSlot.NIGHT, ReminderStatus.MISSED)
+
+        // Null action ignored
+        val nullActionIntent = Intent(context, ReminderReceiver::class.java).apply {
+            putExtra(ReminderConstants.EXTRA_REMINDER_ID, "rem-1")
+        }
+        ReminderReceiver().onReceive(context, nullActionIntent)
+
+        // Invalid date ignored
+        val badDateIntent = Intent(context, ReminderReceiver::class.java).apply {
+            action = ReminderConstants.ACTION_FIRE_SLOT_GROUP_REMINDER
+            putExtra(ReminderConstants.EXTRA_DATE, "not-a-date")
+            putExtra(ReminderConstants.EXTRA_SLOT, DoseSlot.NIGHT.name)
+        }
+        ReminderReceiver().onReceive(context, badDateIntent)
+
+        // MISSED reminder must NOT be flipped to TAKEN via mark-taken broadcast
+        val markMissedIntent = Intent(context, ReminderReceiver::class.java).apply {
+            action = ReminderConstants.ACTION_MARK_TAKEN
+            putExtra(ReminderConstants.EXTRA_REMINDER_ID, "rem-1")
+        }
+        ReminderReceiver().onReceive(context, markMissedIntent)
+
+        withContext(Dispatchers.IO) { kotlinx.coroutines.delay(150) }
+        val db = MediciDatabase.getDatabase(context)
+        assertEquals(ReminderStatus.MISSED, withContext(Dispatchers.IO) { db.reminderDao().getReminderById("rem-1")?.status })
+        assertTrue(Shadows.shadowOf(notificationManager).allNotifications.isEmpty())
+    }
+
+    @Test
+    fun reminderNotification_setsPrivateVisibilityAndRedactedPublicVersion() = runTest {
+        val date = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
+        seedSchedule(date, DoseSlot.MORNING, ReminderStatus.PENDING)
+
+        val fireIntent = Intent(context, ReminderReceiver::class.java).apply {
+            action = ReminderConstants.ACTION_FIRE_REMINDER
+            putExtra(ReminderConstants.EXTRA_REMINDER_ID, "rem-1")
+            putExtra(ReminderConstants.EXTRA_MEDICINE_NAME, "নাপা")
+            putExtra(ReminderConstants.EXTRA_SCHEDULED_AT, "${date}T08:00:00")
+            putExtra(ReminderConstants.EXTRA_NOTIFICATION_TYPE, ReminderConstants.TYPE_MEDICINE)
+        }
+        ReminderReceiver().onReceive(context, fireIntent)
+
+        val shadowNm = Shadows.shadowOf(notificationManager)
+        awaitCondition { shadowNm.allNotifications.isNotEmpty() }
+        val posted = shadowNm.allNotifications.first()
+        assertEquals(Notification.VISIBILITY_PRIVATE, posted.visibility)
+        assertNotNull(posted.publicVersion)
+        val publicText = posted.publicVersion!!.extras.getString(Notification.EXTRA_TEXT) ?: ""
+        assertFalse("Public notification must not leak medicine name", publicText.contains("নাপা"))
+    }
+
+    @Test
+    fun listConverter_returnsEmptyListOnMalformedJson() {
+        val converter = com.mediciplanner.app.data.local.converter.ListConverter()
+        assertEquals(emptyList<String>(), converter.toList("{bad json"))
+        assertEquals(emptyList<String>(), converter.toList("null"))
+        assertEquals(listOf("a.jpg", "b.jpg"), converter.toList("[\"a.jpg\",\"b.jpg\"]"))
+    }
 }

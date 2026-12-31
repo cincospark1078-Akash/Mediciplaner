@@ -8,6 +8,7 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.mediciplanner.app.BuildConfig
 import com.mediciplanner.app.core.util.parsePrescriptionDateToLocalDate
 import com.mediciplanner.app.data.local.converter.Converters
 import com.mediciplanner.app.data.local.converter.ListConverter
@@ -370,11 +371,13 @@ abstract class MediciDatabase : RoomDatabase() {
                         val date = cursor.getString(2)
                         val slot = cursor.getString(3)
                         collidingIdsWithCustom.add(rowId)
-                        runCatching {
-                            Log.i(
-                                "MediciDatabase",
-                                "MIGRATION_21_22 deleted colliding slot_reminder_states row (CUSTOM kept): patientId=$patientId, date=$date, id=$rowId, slot=$slot"
-                            )
+                        if (BuildConfig.DEBUG) {
+                            runCatching {
+                                Log.i(
+                                    "MediciDatabase",
+                                    "MIGRATION_21_22 deleted colliding slot_reminder_states row (CUSTOM kept): slot=$slot"
+                                )
+                            }
                         }
                     }
                 }
@@ -405,11 +408,13 @@ abstract class MediciDatabase : RoomDatabase() {
                         val date = cursor.getString(2)
                         val slot = cursor.getString(3)
                         duplicateEveningIds.add(rowId)
-                        runCatching {
-                            Log.i(
-                                "MediciDatabase",
-                                "MIGRATION_21_22 deleted duplicate slot_reminder_states row (AFTERNOON kept as CUSTOM): patientId=$patientId, date=$date, id=$rowId, slot=$slot"
-                            )
+                        if (BuildConfig.DEBUG) {
+                            runCatching {
+                                Log.i(
+                                    "MediciDatabase",
+                                    "MIGRATION_21_22 deleted duplicate slot_reminder_states row (AFTERNOON kept as CUSTOM): slot=$slot"
+                                )
+                            }
                         }
                     }
                 }
@@ -473,11 +478,13 @@ abstract class MediciDatabase : RoomDatabase() {
                                 arrayOf<Any>(survivorId, dupId, survivorId)
                             )
                             db.execSQL("DELETE FROM dose_schedules WHERE id = ?", arrayOf<Any>(dupId))
-                            runCatching {
-                                Log.i(
-                                    "MediciDatabase",
-                                    "MIGRATION_21_22 merged identical dose_schedules row: medicineId=$medicineId, time=$time, keptId=$survivorId, deletedId=$dupId, deletedSlot=$dupSlot"
-                                )
+                            if (BuildConfig.DEBUG) {
+                                runCatching {
+                                    Log.i(
+                                        "MediciDatabase",
+                                        "MIGRATION_21_22 merged identical dose_schedules row: deletedSlot=$dupSlot"
+                                    )
+                                }
                             }
                         }
                     }
@@ -514,11 +521,13 @@ abstract class MediciDatabase : RoomDatabase() {
                         if (parsed != null) {
                             updates.add(id to parsed.format(DateTimeFormatter.ISO_LOCAL_DATE))
                         } else {
-                            runCatching {
-                                Log.w(
-                                    "MediciDatabase",
-                                    "MIGRATION_22_23 could not parse prescription date; leaving untouched: id=$id, rawDate=$rawDate"
-                                )
+                            if (BuildConfig.DEBUG) {
+                                runCatching {
+                                    Log.w(
+                                        "MediciDatabase",
+                                        "MIGRATION_22_23 could not parse prescription date; leaving untouched"
+                                    )
+                                }
                             }
                         }
                     }
@@ -550,7 +559,9 @@ abstract class MediciDatabase : RoomDatabase() {
                     try {
                         oldDb.copyTo(targetDb, overwrite = true)
                     } catch (e: Exception) {
-                        e.printStackTrace()
+                        if (BuildConfig.DEBUG) {
+                            Log.w("MediciDatabase", "Failed to copy legacy database", e)
+                        }
                     }
                 }
 
@@ -609,7 +620,9 @@ abstract class MediciDatabase : RoomDatabase() {
                 try {
                     INSTANCE?.close()
                 } catch (e: Exception) {
-                    e.printStackTrace()
+                    if (BuildConfig.DEBUG) {
+                        Log.w("MediciDatabase", "Failed to close database", e)
+                    }
                 }
                 INSTANCE = null
             }

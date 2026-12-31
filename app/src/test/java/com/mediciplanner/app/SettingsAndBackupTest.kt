@@ -2,6 +2,7 @@ package com.mediciplanner.app
 
 import android.app.NotificationManager
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
@@ -165,13 +166,23 @@ class SettingsAndBackupTest {
         val staleImage = File(imagesDir, "stale_old_image.png")
         staleImage.writeText("Stale")
 
+        // Create a valid minimal SQLite backup database with core MediciPlanner tables
+        val sourceDbFile = File(context.cacheDir, "test_valid_restore.db").apply { delete() }
+        SQLiteDatabase.openOrCreateDatabase(sourceDbFile, null).use { sqlite ->
+            BackupManager.REQUIRED_DB_TABLES.forEach { table ->
+                sqlite.execSQL("CREATE TABLE IF NOT EXISTS $table (id TEXT PRIMARY KEY)")
+            }
+            sqlite.execSQL("INSERT INTO patients (id) VALUES ('restored_marker')")
+        }
+        val expectedDbBytes = sourceDbFile.readBytes()
+
         // Create a custom backup archive to restore from
         val restoreSourceZip = File(context.cacheDir, "test_restore_source.zip")
         ZipOutputStream(FileOutputStream(restoreSourceZip)).use { zos ->
             // Add medici.db
             val dbEntry = ZipEntry(BackupManager.BACKUP_DB_ENTRY_NAME)
             zos.putNextEntry(dbEntry)
-            zos.write("Restored Database Content Header".toByteArray())
+            zos.write(expectedDbBytes)
             zos.closeEntry()
 
             // Add restored image
@@ -186,6 +197,7 @@ class SettingsAndBackupTest {
             zos.write("Restored DataStore Prefs".toByteArray())
             zos.closeEntry()
         }
+        sourceDbFile.delete()
 
         val zipUri = Uri.fromFile(restoreSourceZip)
 
@@ -193,10 +205,14 @@ class SettingsAndBackupTest {
         val result = BackupManager.restoreData(context, zipUri)
         assertTrue("Restore should succeed: ${result.exceptionOrNull()?.message}", result.isSuccess)
 
-        // Verify target database was replaced
+        // Verify target database was replaced with valid SQLite content
         val targetDb = context.getDatabasePath(MediciDatabase.DATABASE_NAME)
         assertTrue("Target database must exist", targetDb.exists())
-        assertEquals("Restored Database Content Header", targetDb.readText())
+        SQLiteDatabase.openDatabase(targetDb.absolutePath, null, SQLiteDatabase.OPEN_READONLY).use { restored ->
+            restored.rawQuery("SELECT id FROM patients WHERE id = 'restored_marker'", null).use { cursor ->
+                assertTrue("Restored marker row should exist", cursor.moveToFirst())
+            }
+        }
 
         // Verify image was restored and stale image removed
         assertFalse("Stale image should be removed on restore", staleImage.exists())
@@ -208,6 +224,57 @@ class SettingsAndBackupTest {
         val restoredPrefs = File(context.filesDir, "${BackupManager.DATASTORE_DIR_NAME}/medici_planner_prefs.preferences_pb")
         assertTrue("Restored DataStore prefs must exist", restoredPrefs.exists())
         assertEquals("Restored DataStore Prefs", restoredPrefs.readText())
+    }
+
+    @Test
+    fun testRestoreRejectsInvalidSqliteHeaderAndMissingTables() {
+        // 1. Non-SQLite file must fail validation
+        val badHeaderZip = File(context.cacheDir, "test_bad_header.zip")
+        ZipOutputStream(FileOutputStream(badHeaderZip)).use { zos ->
+            zos.putNextEntry(ZipEntry(BackupManager.BACKUP_DB_ENTRY_NAME))
+            zos.write("Not a real SQLite database".toByteArray())
+            zos.closeEntry()
+        }
+        val badHeaderResult = BackupManager.restoreData(context, Uri.fromFile(badHeaderZip))
+        assertTrue("Restore should reject non-SQLite header", badHeaderResult.isFailure)
+
+        // 2. Valid SQLite file missing required tables must fail validation
+        val missingTablesDb = File(context.cacheDir, "test_missing_tables.db").apply { delete() }
+        SQLiteDatabase.openOrCreateDatabase(missingTablesDb, null).use { sqlite ->
+            sqlite.execSQL("CREATE TABLE unrelated (id TEXT PRIMARY KEY)")
+        }
+        val missingTablesZip = File(context.cacheDir, "test_missing_tables.zip")
+        ZipOutputStream(FileOutputStream(missingTablesZip)).use { zos ->
+            zos.putNextEntry(ZipEntry(BackupManager.BACKUP_DB_ENTRY_NAME))
+            zos.write(missingTablesDb.readBytes())
+            zos.closeEntry()
+        }
+        missingTablesDb.delete()
+        val missingTablesResult = BackupManager.restoreData(context, Uri.fromFile(missingTablesZip))
+        assertTrue("Restore should reject DB missing required tables", missingTablesResult.isFailure)
+    }
+
+    @Test
+    fun testUnzipRejectsExcessiveEntryCount() {
+        val manyEntriesZip = File(context.cacheDir, "test_many_entries.zip")
+        ZipOutputStream(FileOutputStream(manyEntriesZip)).use { zos ->
+            repeat(505) { idx ->
+                zos.putNextEntry(ZipEntry("medicine_images/f_$idx.txt"))
+                zos.write("x".toByteArray())
+                zos.closeEntry()
+            }
+        }
+        val targetDir = File(context.cacheDir, "unzip_limit_test").apply { deleteRecursively(); mkdirs() }
+        var failedWithSecurityException = false
+        try {
+            manyEntriesZip.inputStream().use { BackupManager.unzip(it, targetDir) }
+        } catch (_: SecurityException) {
+            failedWithSecurityException = true
+        } finally {
+            targetDir.deleteRecursively()
+            manyEntriesZip.delete()
+        }
+        assertTrue("Unzip should reject archives over max entry limit", failedWithSecurityException)
     }
 
     @Test

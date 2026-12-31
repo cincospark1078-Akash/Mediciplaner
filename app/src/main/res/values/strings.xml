@@ -488,6 +488,8 @@
     <string name="stock_low_days_badge">প্রায় %1$s দিনের স্টক • রিফিল করুন</string>
     <string name="notification_slot_group_body">আপনার %1$s ওষুধ সেবনের সময় হয়ে গেছে</string>
     <string name="notification_body_with_patient">%1$s: %2$s</string>
+    <string name="notification_public_title">MediciPlanner রিমাইন্ডার</string>
+    <string name="notification_public_body">বিস্তারিত দেখতে আনলক করুন।</string>
     <!-- Error Strings -->
     <string name="error_generic">কিছু একটা ভুল হয়েছে</string>
 

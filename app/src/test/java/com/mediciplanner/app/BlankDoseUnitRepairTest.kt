@@ -298,12 +298,19 @@ class BlankDoseUnitRepairTest {
         MediciDatabase.markBlankDoseUnitRepairDone(context)
         assertTrue(MediciDatabase.isBlankDoseUnitRepairDone(context))
 
+        val sourceDbFile = File(context.cacheDir, "test_blank_unit_source.db").apply { delete() }
+        android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(sourceDbFile, null).use { sqlite ->
+            BackupManager.REQUIRED_DB_TABLES.forEach { table ->
+                sqlite.execSQL("CREATE TABLE IF NOT EXISTS $table (id TEXT PRIMARY KEY)")
+            }
+        }
         val restoreSourceZip = File(context.cacheDir, "test_blank_unit_restore.zip")
         ZipOutputStream(FileOutputStream(restoreSourceZip)).use { zos ->
             zos.putNextEntry(ZipEntry(BackupManager.BACKUP_DB_ENTRY_NAME))
-            zos.write("SQLite format 3\u0000".toByteArray())
+            zos.write(sourceDbFile.readBytes())
             zos.closeEntry()
         }
+        sourceDbFile.delete()
 
         val restoreResult = BackupManager.restoreData(context, Uri.fromFile(restoreSourceZip))
         assertTrue(restoreResult.isSuccess)

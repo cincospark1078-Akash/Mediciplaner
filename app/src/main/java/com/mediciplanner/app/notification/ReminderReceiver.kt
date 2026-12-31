@@ -9,6 +9,7 @@ import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import com.mediciplanner.app.BuildConfig
 import com.mediciplanner.app.MainActivity
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.data.preferences.ThemePreferences
@@ -24,6 +25,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.ConcurrentHashMap
@@ -31,12 +33,20 @@ import java.util.concurrent.ConcurrentHashMap
 class ReminderReceiver : BroadcastReceiver() {
 
     companion object {
-        private val inFlightReminderIds = ConcurrentHashMap.newKeySet<String>()
+        internal val inFlightReminderIds: MutableSet<String> = ConcurrentHashMap.newKeySet()
+        private val ISO_DATE_REGEX = Regex("""^\d{4}-\d{2}-\d{2}$""")
+
+        internal fun isValidIsoDate(date: String?): Boolean {
+            if (date == null || !ISO_DATE_REGEX.matches(date)) return false
+            return runCatching { LocalDate.parse(date, DateTimeFormatter.ISO_LOCAL_DATE) }.isSuccess
+        }
     }
 
     override fun onReceive(context: Context, intent: Intent) {
-        val action = intent.action
-        Log.d("ReminderReceiver", "onReceive action=$action")
+        val action = intent.action ?: return
+        if (BuildConfig.DEBUG) {
+            Log.d("ReminderReceiver", "onReceive action=$action")
+        }
 
         when (action) {
             ReminderConstants.ACTION_MARK_TAKEN -> {
@@ -48,7 +58,7 @@ class ReminderReceiver : BroadcastReceiver() {
             ReminderConstants.ACTION_FIRE_SLOT_GROUP_REMINDER -> {
                 handleFireSlotGroupReminder(context, intent)
             }
-            ReminderConstants.ACTION_FIRE_REMINDER, null -> {
+            ReminderConstants.ACTION_FIRE_REMINDER -> {
                 handleFireReminder(context, intent)
             }
         }
@@ -56,12 +66,16 @@ class ReminderReceiver : BroadcastReceiver() {
 
     private fun handleFireReminder(context: Context, intent: Intent) {
         val localizedContext = AppLanguage.localizedContext(context)
-        val reminderId = intent.getStringExtra(ReminderConstants.EXTRA_REMINDER_ID) ?: return
+        val reminderId = intent.getStringExtra(ReminderConstants.EXTRA_REMINDER_ID)
+            ?.takeIf { it.isNotBlank() } ?: return
         val medicineName = intent.getStringExtra(ReminderConstants.EXTRA_MEDICINE_NAME) ?: localizedContext.getString(R.string.today_medicines_header)
         val scheduledAt = intent.getStringExtra(ReminderConstants.EXTRA_SCHEDULED_AT)
         val notificationId = reminderId.hashCode()
 
-        val type = intent.getStringExtra("notification_type") ?: "medicine"
+        val type = intent.getStringExtra(ReminderConstants.EXTRA_NOTIFICATION_TYPE) ?: ReminderConstants.TYPE_MEDICINE
+        if (type != ReminderConstants.TYPE_MEDICINE && type != ReminderConstants.TYPE_FOLLOWUP) {
+            return
+        }
 
         // Ensure notification channel is initialized
         NotificationHelper.createNotificationChannel(localizedContext)
@@ -102,35 +116,43 @@ class ReminderReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val db = MediciDatabase.getDatabase(context)
-                val patientId: Long? = if (type == "followup") {
+                val patientId: Long? = if (type == ReminderConstants.TYPE_FOLLOWUP) {
                     val followUp = db.followUpDao().getFollowUpById(reminderId)
                     if (followUp == null || followUp.isCompleted || !followUp.reminderEnabled) {
-                        Log.d("ReminderReceiver", "skipping notification: follow-up $reminderId inactive or missing")
+                        if (BuildConfig.DEBUG) {
+                            Log.d("ReminderReceiver", "skipping notification: follow-up inactive or missing")
+                        }
                         return@launch
                     }
                     followUp.patientId
                 } else {
                     val reminder = db.reminderDao().getReminderById(reminderId)
                     if (reminder == null || reminder.status != ReminderStatus.PENDING) {
-                        Log.d("ReminderReceiver", "skipping notification: reminder $reminderId no longer pending")
+                        if (BuildConfig.DEBUG) {
+                            Log.d("ReminderReceiver", "skipping notification: reminder no longer pending")
+                        }
                         return@launch
                     }
                     reminder.patientId
                 }
 
                 if (patientId != null && db.patientDao().isPatientArchived(patientId) == true) {
-                    Log.d("ReminderReceiver", "skipping notification: patient $patientId is archived")
+                    if (BuildConfig.DEBUG) {
+                        Log.d("ReminderReceiver", "skipping notification: patient is archived")
+                    }
                     return@launch
                 }
 
                 val prefs = ThemePreferences(context)
-                val isEnabled = if (type == "medicine") {
+                val isEnabled = if (type == ReminderConstants.TYPE_MEDICINE) {
                     prefs.medicineRemindersEnabledFlow.first()
                 } else {
                     prefs.followupRemindersEnabledFlow.first()
                 }
                 if (!isEnabled) {
-                    Log.d("ReminderReceiver", "Skipped $type notification because user disabled it in settings")
+                    if (BuildConfig.DEBUG) {
+                        Log.d("ReminderReceiver", "Skipped $type notification because user disabled it in settings")
+                    }
                     return@launch
                 }
 
@@ -147,6 +169,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 )
 
                 val accentColor = NotificationHelper.resolveNotificationAccentColor(context)
+                val publicNotification = NotificationHelper.buildPublicNotification(localizedContext, accentColor)
                 val builder = NotificationCompat.Builder(context, NotificationHelper.CHANNEL_ID)
                     .setSmallIcon(R.drawable.ic_launcher_foreground)
                     .setContentTitle(notificationTitle)
@@ -154,13 +177,15 @@ class ReminderReceiver : BroadcastReceiver() {
                     .setStyle(NotificationCompat.BigTextStyle().bigText(notificationBody))
                     .setPriority(NotificationCompat.PRIORITY_HIGH)
                     .setCategory(NotificationCompat.CATEGORY_ALARM)
+                    .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                    .setPublicVersion(publicNotification)
                     .setDefaults(if (soundEnabled) NotificationCompat.DEFAULT_ALL else NotificationCompat.DEFAULT_VIBRATE)
                     .setSilent(!soundEnabled)
                     .setAutoCancel(true)
                     .setColor(accentColor)
                     .setContentIntent(contentPendingIntent)
 
-                if (type == "medicine") {
+                if (type == ReminderConstants.TYPE_MEDICINE) {
                     builder.addAction(
                         R.drawable.ic_launcher_foreground,
                         markTakenLabel,
@@ -171,9 +196,13 @@ class ReminderReceiver : BroadcastReceiver() {
                 val notificationManager = NotificationManagerCompat.from(context)
                 try {
                     notificationManager.notify(notificationId, builder.build())
-                    Log.d("ReminderReceiver", "Displayed reminder notification $notificationId for $medicineName")
+                    if (BuildConfig.DEBUG) {
+                        Log.d("ReminderReceiver", "Displayed reminder notification ($type)")
+                    }
                 } catch (e: SecurityException) {
-                    Log.e("ReminderReceiver", "SecurityException posting notification", e)
+                    if (BuildConfig.DEBUG) {
+                        Log.e("ReminderReceiver", "SecurityException posting notification", e)
+                    }
                 }
             } finally {
                 pendingResult?.finish()
@@ -182,8 +211,10 @@ class ReminderReceiver : BroadcastReceiver() {
     }
 
     private fun handleMarkTakenAction(context: Context, intent: Intent) {
-        val reminderId = intent.getStringExtra(ReminderConstants.EXTRA_REMINDER_ID) ?: return
-        val notificationId = intent.getIntExtra(ReminderConstants.EXTRA_NOTIFICATION_ID, reminderId.hashCode())
+        val reminderId = intent.getStringExtra(ReminderConstants.EXTRA_REMINDER_ID)
+            ?.takeIf { it.isNotBlank() } ?: return
+        // Recompute notification ID from reminderId rather than trusting intent extra
+        val notificationId = reminderId.hashCode()
 
         // 1. Dismiss notification
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -193,15 +224,23 @@ class ReminderReceiver : BroadcastReceiver() {
         val scheduler = ReminderScheduler(context)
         scheduler.cancelReminder(reminderId)
 
-        // 3. Update Room Database status to TAKEN and takenAt = currentTime (idempotent)
+        // 3. Update Room Database status to TAKEN and takenAt = currentTime (idempotent, PENDING only)
         if (!inFlightReminderIds.add(reminderId)) return
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val db = MediciDatabase.getDatabase(context)
                 val existing = db.reminderDao().getReminderById(reminderId)
-                if (existing == null || existing.status == ReminderStatus.TAKEN) {
-                    Log.d("ReminderReceiver", "Skipped mark-taken for $reminderId (missing or already TAKEN)")
+                if (existing == null || existing.status != ReminderStatus.PENDING) {
+                    if (BuildConfig.DEBUG) {
+                        Log.d("ReminderReceiver", "Skipped mark-taken (missing or not PENDING)")
+                    }
+                    return@launch
+                }
+                if (existing.patientId != null && db.patientDao().isPatientArchived(existing.patientId) == true) {
+                    if (BuildConfig.DEBUG) {
+                        Log.d("ReminderReceiver", "Skipped mark-taken (patient is archived)")
+                    }
                     return@launch
                 }
                 val nowIso = LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
@@ -232,9 +271,13 @@ class ReminderReceiver : BroadcastReceiver() {
                         )
                     }
                 }
-                Log.d("ReminderReceiver", "Marked reminder $reminderId as TAKEN in database")
+                if (BuildConfig.DEBUG) {
+                    Log.d("ReminderReceiver", "Marked reminder as TAKEN in database")
+                }
             } catch (e: Exception) {
-                Log.e("ReminderReceiver", "Error updating reminder status in database", e)
+                if (BuildConfig.DEBUG) {
+                    Log.e("ReminderReceiver", "Error updating reminder status in database", e)
+                }
             } finally {
                 inFlightReminderIds.remove(reminderId)
                 pendingResult?.finish()
@@ -244,11 +287,14 @@ class ReminderReceiver : BroadcastReceiver() {
 
     private fun handleFireSlotGroupReminder(context: Context, intent: Intent) {
         val patientId = if (intent.hasExtra(ReminderConstants.EXTRA_PATIENT_ID)) {
-            intent.getLongExtra(ReminderConstants.EXTRA_PATIENT_ID, -1L).takeIf { it >= 0L }
+            val rawId = intent.getLongExtra(ReminderConstants.EXTRA_PATIENT_ID, -1L)
+            if (rawId < 0L) return
+            rawId
         } else {
             null
         }
-        val date = intent.getStringExtra(ReminderConstants.EXTRA_DATE) ?: return
+        val date = intent.getStringExtra(ReminderConstants.EXTRA_DATE)
+            ?.takeIf { isValidIsoDate(it) } ?: return
         val slotName = intent.getStringExtra(ReminderConstants.EXTRA_SLOT) ?: return
         val slot = runCatching { DoseSlot.valueOf(slotName) }.getOrNull() ?: return
 
@@ -261,7 +307,9 @@ class ReminderReceiver : BroadcastReceiver() {
                 if (patientId != null && db.patientDao().isPatientArchived(patientId) == true) {
                     db.slotReminderStateDao().deleteByPatientDateSlot(patientId, date, slot)
                     scheduler.cancelSlotGroupAlarm(context, patientId, date, slot)
-                    Log.d("ReminderReceiver", "skipping slot-group notification: patient $patientId is archived")
+                    if (BuildConfig.DEBUG) {
+                        Log.d("ReminderReceiver", "skipping slot-group notification: patient is archived")
+                    }
                     return@launch
                 }
 
@@ -330,6 +378,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     }
 
                     val accentColor = NotificationHelper.resolveNotificationAccentColor(context)
+                    val publicNotification = NotificationHelper.buildPublicNotification(localizedContext, accentColor)
                     val builder = NotificationCompat.Builder(context, NotificationHelper.CHANNEL_ID)
                         .setSmallIcon(R.drawable.ic_launcher_foreground)
                         .setContentTitle(notificationTitle)
@@ -337,6 +386,8 @@ class ReminderReceiver : BroadcastReceiver() {
                         .setStyle(NotificationCompat.BigTextStyle().bigText(notificationBody))
                         .setPriority(NotificationCompat.PRIORITY_HIGH)
                         .setCategory(NotificationCompat.CATEGORY_ALARM)
+                        .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                        .setPublicVersion(publicNotification)
                         .setDefaults(if (soundEnabled) NotificationCompat.DEFAULT_ALL else NotificationCompat.DEFAULT_VIBRATE)
                         .setSilent(!soundEnabled)
                         .setAutoCancel(true)
@@ -351,9 +402,13 @@ class ReminderReceiver : BroadcastReceiver() {
                     val notificationManager = NotificationManagerCompat.from(context)
                     try {
                         notificationManager.notify(notificationId, builder.build())
-                        Log.d("ReminderReceiver", "Displayed slot-group notification $notificationId for date=$date slot=${slot.name}")
+                        if (BuildConfig.DEBUG) {
+                            Log.d("ReminderReceiver", "Displayed slot-group notification for slot=${slot.name}")
+                        }
                     } catch (e: SecurityException) {
-                        Log.e("ReminderReceiver", "SecurityException posting slot-group notification", e)
+                        if (BuildConfig.DEBUG) {
+                            Log.e("ReminderReceiver", "SecurityException posting slot-group notification", e)
+                        }
                     }
                 }
 
@@ -366,15 +421,18 @@ class ReminderReceiver : BroadcastReceiver() {
 
     private fun handleMarkSlotGroupTakenAction(context: Context, intent: Intent) {
         val patientId = if (intent.hasExtra(ReminderConstants.EXTRA_PATIENT_ID)) {
-            intent.getLongExtra(ReminderConstants.EXTRA_PATIENT_ID, -1L).takeIf { it >= 0L }
+            val rawId = intent.getLongExtra(ReminderConstants.EXTRA_PATIENT_ID, -1L)
+            if (rawId < 0L) return
+            rawId
         } else {
             null
         }
-        val date = intent.getStringExtra(ReminderConstants.EXTRA_DATE) ?: return
+        val date = intent.getStringExtra(ReminderConstants.EXTRA_DATE)
+            ?.takeIf { isValidIsoDate(it) } ?: return
         val slotName = intent.getStringExtra(ReminderConstants.EXTRA_SLOT) ?: return
         val slot = runCatching { DoseSlot.valueOf(slotName) }.getOrNull() ?: return
-        val defaultNotificationId = "slot_group_${patientId ?: "null"}_${date}_${slot.name}".hashCode()
-        val notificationId = intent.getIntExtra(ReminderConstants.EXTRA_NOTIFICATION_ID, defaultNotificationId)
+        // Recompute notification ID from validated slot-group key rather than trusting intent extra
+        val notificationId = "slot_group_${patientId ?: "null"}_${date}_${slot.name}".hashCode()
 
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         notificationManager.cancel(notificationId)
@@ -385,6 +443,14 @@ class ReminderReceiver : BroadcastReceiver() {
             try {
                 try {
                     val db = MediciDatabase.getDatabase(context)
+                    if (patientId != null && db.patientDao().isPatientArchived(patientId) == true) {
+                        db.slotReminderStateDao().deleteByPatientDateSlot(patientId, date, slot)
+                        scheduler.cancelSlotGroupAlarm(context, patientId, date, slot)
+                        if (BuildConfig.DEBUG) {
+                            Log.d("ReminderReceiver", "Skipping slot-group mark-taken: patient is archived")
+                        }
+                        return@launch
+                    }
                     val reminderDao = db.reminderDao()
                     val prescriptionDao = db.prescriptionDao()
                     val pendingIds = reminderDao.getPendingReminderIdsInSlot(patientId, date, slot)
@@ -395,7 +461,10 @@ class ReminderReceiver : BroadcastReceiver() {
                         if (!inFlightReminderIds.add(reminderId)) continue
                         try {
                             val existing = reminderDao.getReminderById(reminderId)
-                            if (existing == null || existing.status == ReminderStatus.TAKEN) {
+                            if (existing == null || existing.status != ReminderStatus.PENDING) {
+                                continue
+                            }
+                            if (existing.patientId != null && db.patientDao().isPatientArchived(existing.patientId) == true) {
                                 continue
                             }
                             reminderDao.updateReminderStatus(reminderId, ReminderStatus.TAKEN, nowIso)
@@ -435,9 +504,13 @@ class ReminderReceiver : BroadcastReceiver() {
                             )
                         }
                     }
-                    Log.d("ReminderReceiver", "Marked ${pendingIds.size} reminders as TAKEN in slot=${slot.name} date=$date")
+                    if (BuildConfig.DEBUG) {
+                        Log.d("ReminderReceiver", "Marked ${pendingIds.size} reminders as TAKEN in slot=${slot.name}")
+                    }
                 } catch (e: Exception) {
-                    Log.e("ReminderReceiver", "Error updating slot-group reminder statuses in database", e)
+                    if (BuildConfig.DEBUG) {
+                        Log.e("ReminderReceiver", "Error updating slot-group reminder statuses in database", e)
+                    }
                 }
 
                 scheduler.scheduleSlotGroupAlarmSuspend(context, patientId, date, slot)

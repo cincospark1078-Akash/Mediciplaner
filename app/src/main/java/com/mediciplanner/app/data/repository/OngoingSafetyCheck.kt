@@ -2,6 +2,7 @@ package com.mediciplanner.app.data.repository
 
 import android.os.SystemClock
 import android.util.Log
+import com.mediciplanner.app.BuildConfig
 import com.mediciplanner.app.core.util.OngoingStockCalculator
 import com.mediciplanner.app.notification.ReminderScheduler
 import java.time.LocalDate
@@ -104,8 +105,10 @@ object OngoingSafetyCheck {
                         }
                         newReminders
                     }.onFailure { e ->
-                        runCatching {
-                            Log.w(TAG, "Failed ongoing safety check for medicine ${medicine.id}", e)
+                        if (BuildConfig.DEBUG) {
+                            runCatching {
+                                Log.w(TAG, "Failed ongoing safety check for medicine", e)
+                            }
                         }
                     }.getOrDefault(emptyList())
                     totalInserted += inserted.size
@@ -117,7 +120,9 @@ object OngoingSafetyCheck {
                 lastCheckedDate = today
             } else {
                 result.exceptionOrNull()?.let { e ->
-                    runCatching { Log.e(TAG, "Ongoing safety check failed", e) }
+                    if (BuildConfig.DEBUG) {
+                        runCatching { Log.e(TAG, "Ongoing safety check failed", e) }
+                    }
                 }
             }
             totalInserted

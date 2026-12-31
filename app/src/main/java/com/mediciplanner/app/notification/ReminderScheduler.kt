@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.util.Log
+import com.mediciplanner.app.BuildConfig
 import com.mediciplanner.app.core.util.SlotActivationHelper
 import com.mediciplanner.app.core.util.StockEscalationLevel
 import com.mediciplanner.app.data.local.MediciDatabase
@@ -38,7 +39,9 @@ class ReminderScheduler(
 
         // Do not schedule alarms for timestamps that are more than 1 minute in the past
         if (triggerTimeMillis < now - 60_000L) {
-            Log.d("ReminderScheduler", "Skipping past reminder ${reminder.id} at ${reminder.scheduledAt}")
+            if (BuildConfig.DEBUG) {
+                Log.d("ReminderScheduler", "Skipping past reminder")
+            }
             return
         }
 
@@ -81,9 +84,13 @@ class ReminderScheduler(
                     pendingIntent
                 )
             }
-            Log.d("ReminderScheduler", "Scheduled reminder for ${reminder.id} at $triggerTime ($medicineName)")
+            if (BuildConfig.DEBUG) {
+                Log.d("ReminderScheduler", "Scheduled reminder alarm at $triggerTime")
+            }
         } catch (e: SecurityException) {
-            Log.w("ReminderScheduler", "SecurityException scheduling exact alarm, falling back to inexact alarm: ${e.message}")
+            if (BuildConfig.DEBUG) {
+                Log.w("ReminderScheduler", "SecurityException scheduling exact alarm, falling back to inexact alarm")
+            }
             try {
                 alarmManager.setAndAllowWhileIdle(
                     AlarmManager.RTC_WAKEUP,
@@ -91,7 +98,9 @@ class ReminderScheduler(
                     pendingIntent
                 )
             } catch (fallbackEx: Exception) {
-                Log.e("ReminderScheduler", "Failed to schedule reminder alarm fallback", fallbackEx)
+                if (BuildConfig.DEBUG) {
+                    Log.e("ReminderScheduler", "Failed to schedule reminder alarm fallback", fallbackEx)
+                }
             }
         }
     }
@@ -118,7 +127,9 @@ class ReminderScheduler(
         val now = System.currentTimeMillis()
 
         if (triggerTimeMillis < now - 60_000L) {
-            Log.d("ReminderScheduler", "Skipping past follow-up reminder ${followUp.id} at $scheduledAt")
+            if (BuildConfig.DEBUG) {
+                Log.d("ReminderScheduler", "Skipping past follow-up reminder")
+            }
             return
         }
 
@@ -148,7 +159,9 @@ class ReminderScheduler(
                         pendingIntent
                     )
                 } catch (secEx: SecurityException) {
-                    Log.w("ReminderScheduler", "SecurityException scheduling exact follow-up alarm: ${secEx.message}, falling back to inexact")
+                    if (BuildConfig.DEBUG) {
+                        Log.w("ReminderScheduler", "SecurityException scheduling exact follow-up alarm, falling back to inexact")
+                    }
                     alarmManager.setAndAllowWhileIdle(
                         AlarmManager.RTC_WAKEUP,
                         triggerTime,
@@ -162,9 +175,13 @@ class ReminderScheduler(
                     pendingIntent
                 )
             }
-            Log.d("ReminderScheduler", "Scheduled follow-up alarm for ${followUp.id} at $timeClean ($triggerTime)")
+            if (BuildConfig.DEBUG) {
+                Log.d("ReminderScheduler", "Scheduled follow-up alarm at $triggerTime")
+            }
         } catch (e: Exception) {
-            Log.w("ReminderScheduler", "Could not schedule follow-up alarm: ${e.message}")
+            if (BuildConfig.DEBUG) {
+                Log.w("ReminderScheduler", "Could not schedule follow-up alarm", e)
+            }
         }
     }
 
@@ -193,7 +210,9 @@ class ReminderScheduler(
         if (pendingIntent != null) {
             alarmManager.cancel(pendingIntent)
             pendingIntent.cancel()
-            Log.d("ReminderScheduler", "Cancelled reminder alarm for $reminderId")
+            if (BuildConfig.DEBUG) {
+                Log.d("ReminderScheduler", "Cancelled reminder alarm")
+            }
         }
     }
 
@@ -344,15 +363,19 @@ class ReminderScheduler(
                             pendingIntent
                         )
                     }
-                    Log.d(
-                        "ReminderScheduler",
-                        "Scheduled slot-group alarm for patient=$patientId date=$date slot=${slot.name} at $triggerTime (repeatCount=${newState.repeatCount})"
-                    )
+                    if (BuildConfig.DEBUG) {
+                        Log.d(
+                            "ReminderScheduler",
+                            "Scheduled slot-group alarm for slot=${slot.name} at $triggerTime (repeatCount=${newState.repeatCount})"
+                        )
+                    }
                 } catch (e: SecurityException) {
-                    Log.w(
-                        "ReminderScheduler",
-                        "SecurityException scheduling exact slot-group alarm, falling back to inexact alarm: ${e.message}"
-                    )
+                    if (BuildConfig.DEBUG) {
+                        Log.w(
+                            "ReminderScheduler",
+                            "SecurityException scheduling exact slot-group alarm, falling back to inexact alarm"
+                        )
+                    }
                     try {
                         alarmManager.setAndAllowWhileIdle(
                             AlarmManager.RTC_WAKEUP,
@@ -360,7 +383,9 @@ class ReminderScheduler(
                             pendingIntent
                         )
                     } catch (fallbackEx: Exception) {
-                        Log.e("ReminderScheduler", "Failed to schedule slot-group alarm fallback", fallbackEx)
+                        if (BuildConfig.DEBUG) {
+                            Log.e("ReminderScheduler", "Failed to schedule slot-group alarm fallback", fallbackEx)
+                        }
                     }
                 }
             }

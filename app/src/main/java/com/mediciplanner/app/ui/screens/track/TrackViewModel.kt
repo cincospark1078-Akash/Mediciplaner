@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.mediciplanner.app.BuildConfig
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.util.SlotActivationHelper
 import com.mediciplanner.app.core.util.UnitHelper
@@ -231,10 +232,12 @@ class TrackViewModel(
             val prescDate = parsePrescriptionDateToLocalDate(prescWithMeds.prescription.date)
                 ?: parsePrescriptionDateToLocalDate(prescWithMeds.prescription.createdAt)
             if (prescDate == null) {
-                android.util.Log.w(
-                    "TrackViewModel",
-                    "Skipping prescription ${prescWithMeds.prescription.id} with unparseable date='${prescWithMeds.prescription.date}'"
-                )
+                if (BuildConfig.DEBUG) {
+                    android.util.Log.w(
+                        "TrackViewModel",
+                        "Skipping prescription with unparseable date"
+                    )
+                }
                 continue
             }
 

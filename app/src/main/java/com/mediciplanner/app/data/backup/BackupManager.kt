@@ -3,11 +3,13 @@ package com.mediciplanner.app.data.backup
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.util.Log
+import com.mediciplanner.app.BuildConfig
 import com.mediciplanner.app.R
 import com.mediciplanner.app.data.local.MediciDatabase
 import com.mediciplanner.app.data.local.entity.DoseSlot
@@ -46,12 +48,26 @@ object BackupManager {
         "medici_planner_prefs.preferences_pb",
         "active_patient_prefs.preferences_pb"
     )
+    private const val MAX_ZIP_ENTRIES = 500
+    private const val MAX_TOTAL_UNCOMPRESSED_BYTES = 100L * 1024L * 1024L
+    private const val MAX_SINGLE_ENTRY_BYTES = 50L * 1024L * 1024L
+    private const val COPY_BUFFER_SIZE = 8192
+    private val SQLITE_MAGIC_HEADER = "SQLite format 3\u0000".toByteArray(Charsets.US_ASCII)
+    internal val REQUIRED_DB_TABLES = setOf(
+        "prescriptions",
+        "medicines",
+        "dose_schedules",
+        "reminders",
+        "follow_ups",
+        "patients"
+    )
 
     /**
      * Creates a zip backup containing the database and images directory,
      * saving it to the user's Downloads folder.
      */
     fun backupData(context: Context): Result<Uri> {
+        var tempZipFile: File? = null
         return try {
             // 1. Close the Room Database so SQLite flushes WAL/SHM to the main DB file
             MediciDatabase.closeDatabase()
@@ -72,9 +88,10 @@ object BackupManager {
             // 4. Create a temporary zip file in cache
             val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
             val fileName = "medici_backup_$timeStamp.zip"
-            val tempZipFile = File(context.cacheDir, "temp_backup_$timeStamp.zip")
+            val zipFile = File(context.cacheDir, "temp_backup_$timeStamp.zip")
+            tempZipFile = zipFile
 
-            FileOutputStream(tempZipFile).use { fos ->
+            FileOutputStream(zipFile).use { fos ->
                 ZipOutputStream(fos).use { zos ->
                     // Add database file if present
                     if (dbFile.exists()) {
@@ -124,15 +141,16 @@ object BackupManager {
             }
 
             // 5. Save zip file to Downloads folder using MediaStore on Android 10+
-            val savedUri = saveZipToDownloads(context, tempZipFile, fileName)
-
-            // Delete temporary cache file
-            tempZipFile.delete()
+            val savedUri = saveZipToDownloads(context, zipFile, fileName)
 
             Result.success(savedUri)
         } catch (e: Exception) {
-            Log.e(TAG, "Error creating backup zip", e)
+            if (BuildConfig.DEBUG) {
+                Log.e(TAG, "Error creating backup zip", e)
+            }
             Result.failure(e)
+        } finally {
+            tempZipFile?.delete()
         }
     }
 
@@ -188,27 +206,33 @@ object BackupManager {
      * 4. Replaces medicine_images folder
      */
     fun restoreData(context: Context, zipUri: Uri): Result<Unit> {
+        var tempExtractDir: File? = null
         return try {
             // 1. Close existing database
             MediciDatabase.closeDatabase()
 
-            val tempExtractDir = File(context.cacheDir, "temp_restore_${System.currentTimeMillis()}")
-            if (tempExtractDir.exists()) {
-                tempExtractDir.deleteRecursively()
+            val extractDir = File(context.cacheDir, "temp_restore_${System.currentTimeMillis()}")
+            tempExtractDir = extractDir
+            if (extractDir.exists()) {
+                extractDir.deleteRecursively()
             }
-            tempExtractDir.mkdirs()
+            extractDir.mkdirs()
 
-            // 2. Unzip files to temporary directory
+            // 2. Unzip files to temporary directory with entry & size bounds
             val inputStream = context.contentResolver.openInputStream(zipUri)
                 ?: throw IOException("Could not open input stream for selected backup file")
 
-            unzip(inputStream, tempExtractDir)
+            inputStream.use { stream ->
+                unzip(stream, extractDir)
+            }
 
-            // 3. Locate the database file inside the extracted files
-            val extractedDb = File(tempExtractDir, BACKUP_DB_ENTRY_NAME).takeIf { it.exists() }
-                ?: File(tempExtractDir, "medici_planner_db").takeIf { it.exists() }
-                ?: tempExtractDir.walkTopDown().firstOrNull { it.isFile && (it.extension == "db" || it.name.endsWith(".db")) }
+            // 3. Locate the expected database file at archive root only
+            val extractedDb = File(extractDir, BACKUP_DB_ENTRY_NAME).takeIf { it.isFile }
+                ?: File(extractDir, "medici_planner_db").takeIf { it.isFile }
                 ?: throw IllegalStateException("No database file (medici.db) found in the backup archive")
+
+            // 3b. Validate SQLite magic header and required tables before touching the live DB
+            validateSqliteDatabase(extractedDb)
 
             // 4. Replace target database file
             val targetDb = context.getDatabasePath(MediciDatabase.DATABASE_NAME)
@@ -229,7 +253,7 @@ object BackupManager {
             extractedDb.copyTo(targetDb, overwrite = true)
 
             // 5. Replace medicine images cleanly (remove stale files from previous state)
-            val extractedImagesDir = File(tempExtractDir, IMAGES_DIR_NAME)
+            val extractedImagesDir = File(extractDir, IMAGES_DIR_NAME)
             val targetImagesDir = File(context.filesDir, IMAGES_DIR_NAME)
             if (targetImagesDir.exists()) {
                 targetImagesDir.deleteRecursively()
@@ -246,7 +270,7 @@ object BackupManager {
             }
 
             // 6. Restore DataStore preferences if included in backup
-            val extractedDatastoreDir = File(tempExtractDir, DATASTORE_DIR_NAME)
+            val extractedDatastoreDir = File(extractDir, DATASTORE_DIR_NAME)
             if (extractedDatastoreDir.exists() && extractedDatastoreDir.isDirectory) {
                 val targetDatastoreDir = File(context.filesDir, DATASTORE_DIR_NAME)
                 if (!targetDatastoreDir.exists()) {
@@ -260,30 +284,71 @@ object BackupManager {
                 }
             }
 
-            // 7. Clean up temporary directory
-            tempExtractDir.deleteRecursively()
-
             // Reset one-time doseUnit repair flag so restored pre-sync backups get repaired on next launch
             MediciDatabase.resetBlankDoseUnitRepairFlag(context)
 
             Result.success(Unit)
         } catch (e: Exception) {
-            Log.e(TAG, "Error restoring backup", e)
+            if (BuildConfig.DEBUG) {
+                Log.e(TAG, "Error restoring backup", e)
+            }
             Result.failure(e)
+        } finally {
+            tempExtractDir?.deleteRecursively()
         }
     }
 
     /**
-     * Extracts a zip input stream safely with Zip Slip vulnerability check.
+     * Verifies the file starts with the SQLite 3 magic header and contains MediciPlanner's core tables.
+     */
+    internal fun validateSqliteDatabase(dbFile: File) {
+        if (!dbFile.isFile || dbFile.length() < SQLITE_MAGIC_HEADER.size) {
+            throw IllegalStateException("Backup database file is invalid or truncated")
+        }
+        val header = ByteArray(SQLITE_MAGIC_HEADER.size)
+        FileInputStream(dbFile).use { fis ->
+            val read = fis.read(header)
+            if (read != SQLITE_MAGIC_HEADER.size || !header.contentEquals(SQLITE_MAGIC_HEADER)) {
+                throw IllegalStateException("Backup database file has an invalid SQLite header")
+            }
+        }
+        val foundTables = mutableSetOf<String>()
+        SQLiteDatabase.openDatabase(dbFile.absolutePath, null, SQLiteDatabase.OPEN_READONLY).use { sqlite ->
+            sqlite.rawQuery(
+                "SELECT name FROM sqlite_master WHERE type = 'table'",
+                null
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    foundTables.add(cursor.getString(0))
+                }
+            }
+        }
+        val missingTables = REQUIRED_DB_TABLES - foundTables
+        if (missingTables.isNotEmpty()) {
+            throw IllegalStateException("Backup database is missing required tables: $missingTables")
+        }
+    }
+
+    /**
+     * Extracts a zip input stream safely with Zip Slip, entry-count, and uncompressed-size checks.
      */
     fun unzip(zipStream: InputStream, targetDir: File) {
+        val canonicalDestination = targetDir.canonicalPath
+        val buffer = ByteArray(COPY_BUFFER_SIZE)
+        var entryCount = 0
+        var totalBytesWritten = 0L
+
         ZipInputStream(zipStream).use { zis ->
             var entry = zis.nextEntry
             while (entry != null) {
+                entryCount++
+                if (entryCount > MAX_ZIP_ENTRIES) {
+                    throw SecurityException("Backup archive exceeds maximum entry limit ($MAX_ZIP_ENTRIES)")
+                }
+
                 val newFile = File(targetDir, entry.name)
 
                 // Prevent Zip Slip vulnerability
-                val canonicalDestination = targetDir.canonicalPath
                 val canonicalNewFile = newFile.canonicalPath
                 if (!canonicalNewFile.startsWith(canonicalDestination + File.separator) && canonicalNewFile != canonicalDestination) {
                     throw SecurityException("Zip entry is outside of target directory: ${entry.name}")
@@ -293,8 +358,21 @@ object BackupManager {
                     newFile.mkdirs()
                 } else {
                     newFile.parentFile?.mkdirs()
+                    var entryBytesWritten = 0L
                     FileOutputStream(newFile).use { fos ->
-                        zis.copyTo(fos)
+                        var bytesRead = zis.read(buffer)
+                        while (bytesRead != -1) {
+                            entryBytesWritten += bytesRead
+                            totalBytesWritten += bytesRead
+                            if (entryBytesWritten > MAX_SINGLE_ENTRY_BYTES) {
+                                throw SecurityException("Backup entry exceeds maximum allowed size")
+                            }
+                            if (totalBytesWritten > MAX_TOTAL_UNCOMPRESSED_BYTES) {
+                                throw SecurityException("Backup archive exceeds maximum uncompressed size")
+                            }
+                            fos.write(buffer, 0, bytesRead)
+                            bytesRead = zis.read(buffer)
+                        }
                     }
                 }
                 zis.closeEntry()
@@ -343,7 +421,9 @@ object BackupManager {
                 }
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Error rescheduling alarms after restore", e)
+            if (BuildConfig.DEBUG) {
+                Log.e(TAG, "Error rescheduling alarms after restore", e)
+            }
         }
     }
 

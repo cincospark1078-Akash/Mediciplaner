@@ -29,10 +29,13 @@ import androidx.lifecycle.viewModelScope
 import com.mediciplanner.app.core.theme.AppThemeMode
 import com.mediciplanner.app.core.theme.MediciTheme
 import com.mediciplanner.app.core.util.AppLanguage
+import com.mediciplanner.app.data.local.entity.DoseSlot
+import com.mediciplanner.app.data.local.entity.ReminderStatus
 import com.mediciplanner.app.data.preferences.ThemePreferences
 import com.mediciplanner.app.data.repository.OngoingReminderRecalculator
 import com.mediciplanner.app.notification.NotificationHelper
 import com.mediciplanner.app.notification.ReminderConstants
+import com.mediciplanner.app.notification.ReminderReceiver
 import com.mediciplanner.app.ui.navigation.AppNavigation
 import com.mediciplanner.app.ui.navigation.AppRoutes
 import kotlinx.coroutines.Dispatchers
@@ -43,7 +46,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
-import java.util.concurrent.ConcurrentHashMap
 import java.time.format.DateTimeFormatter
 
 class MainViewModel(
@@ -112,8 +114,6 @@ class MainActivity : ComponentActivity() {
         val app = application as MediciApplication
         MainViewModelFactory(app.themePreferences)
     }
-
-    private val inFlightNotificationReminderIds = ConcurrentHashMap.newKeySet<String>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -204,72 +204,113 @@ class MainActivity : ComponentActivity() {
      */
     internal fun handleNotificationTap(intent: Intent?): Boolean {
         if (intent == null) return false
+        if (intent.action != ReminderConstants.ACTION_NOTIFICATION_TAP) return false
 
         val reminderId = intent.getStringExtra(ReminderConstants.EXTRA_REMINDER_ID)
-        val type = intent.getStringExtra("notification_type") ?: "medicine"
-        val isTapAction = intent.action == ReminderConstants.ACTION_NOTIFICATION_TAP || !reminderId.isNullOrBlank()
+            ?.takeIf { it.isNotBlank() }
+        val type = intent.getStringExtra(ReminderConstants.EXTRA_NOTIFICATION_TYPE)
+            ?: ReminderConstants.TYPE_MEDICINE
+        val hasPatientExtra = intent.hasExtra(ReminderConstants.EXTRA_PATIENT_ID)
+        val rawPatientId = if (hasPatientExtra) intent.getLongExtra(ReminderConstants.EXTRA_PATIENT_ID, -1L) else null
+        val date = intent.getStringExtra(ReminderConstants.EXTRA_DATE)
+        val slotName = intent.getStringExtra(ReminderConstants.EXTRA_SLOT)
 
-        if (isTapAction && !reminderId.isNullOrBlank()) {
-            val notificationId = intent.getIntExtra(ReminderConstants.EXTRA_NOTIFICATION_ID, reminderId.hashCode())
+        // Consume all notification extras and action immediately so configuration changes/re-reads cannot replay the tap
+        consumeNotificationExtras(intent)
 
-            // Consume handled extras immediately so configuration changes/re-reads cannot replay the tap
-            intent.removeExtra(ReminderConstants.EXTRA_REMINDER_ID)
-            intent.removeExtra(ReminderConstants.EXTRA_NOTIFICATION_ID)
-            if (intent.action == ReminderConstants.ACTION_NOTIFICATION_TAP) {
-                intent.action = null
-            }
+        if (type !in ALLOWED_NOTIFICATION_TYPES) {
+            return false
+        }
 
-            // 1. Dismiss notification
-            val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+        if (type == ReminderConstants.TYPE_SLOT_GROUP) {
+            if (hasPatientExtra && (rawPatientId == null || rawPatientId < 0L)) return false
+            if (!ReminderReceiver.isValidIsoDate(date)) return false
+            val slot = slotName?.let { runCatching { DoseSlot.valueOf(it) }.getOrNull() } ?: return false
+            val notificationId = "slot_group_${rawPatientId ?: "null"}_${date}_${slot.name}".hashCode()
             notificationManager.cancel(notificationId)
-
-            // 2. If medicine reminder, immediately mark as TAKEN in Room Database and cancel alarm
-            if (type == "medicine") {
-                if (!inFlightNotificationReminderIds.add(reminderId)) return true
-                lifecycleScope.launch(Dispatchers.IO) {
-                    try {
-                        val app = application as MediciApplication
-                        val existing = app.reminderRepository.getReminderById(reminderId)
-                        app.reminderScheduler.cancelReminder(reminderId)
-                        if (existing == null || existing.status == com.mediciplanner.app.data.local.entity.ReminderStatus.TAKEN) {
-                            return@launch
-                        }
-
-                        val nowIso = LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
-                        app.reminderRepository.markAsTaken(reminderId, nowIso)
-                        val stockResult = app.prescriptionRepository.decrementStockForSchedule(existing.doseScheduleId)
-                        if (stockResult != null && stockResult.crossedLowStockThreshold) {
-                            app.reminderScheduler.notifyLowStockForPatient(
-                                medicineId = stockResult.medicine.id,
-                                medicineName = stockResult.medicine.name,
-                                patientId = existing.patientId,
-                                daysRemaining = stockResult.daysRemaining
-                            )
-                        }
-                        val knownMedicine = stockResult?.medicine
-                        if (knownMedicine == null || (!knownMedicine.isAsNeeded && knownMedicine.durationDays == null)) {
-                            val affectedMedicineId = knownMedicine?.id
-                                ?: app.prescriptionRepository.getDoseScheduleById(existing.doseScheduleId)?.medicineId
-                            if (affectedMedicineId != null) {
-                                OngoingReminderRecalculator.recalculateOngoingRemindersForMedicine(
-                                    medicineId = affectedMedicineId,
-                                    prescriptionRepository = app.prescriptionRepository,
-                                    reminderRepository = app.reminderRepository,
-                                    reminderScheduler = app.reminderScheduler
-                                )
-                            }
-                        }
-                        Log.d("MainActivity", "Notification body tap: Marked $reminderId as TAKEN in database")
-                    } catch (e: Exception) {
-                        Log.e("MainActivity", "Error marking reminder as taken on notification tap", e)
-                    } finally {
-                        inFlightNotificationReminderIds.remove(reminderId)
-                    }
-                }
-            }
             return true
         }
-        return false
+
+        if (reminderId == null) return false
+
+        // 1. Dismiss notification using deterministic ID derived from validated reminderId
+        val notificationId = reminderId.hashCode()
+        notificationManager.cancel(notificationId)
+
+        // 2. If medicine reminder, immediately mark as TAKEN in Room Database and cancel alarm
+        if (type == ReminderConstants.TYPE_MEDICINE) {
+            if (!ReminderReceiver.inFlightReminderIds.add(reminderId)) return true
+            lifecycleScope.launch(Dispatchers.IO) {
+                try {
+                    val app = application as MediciApplication
+                    val existing = app.reminderRepository.getReminderById(reminderId)
+                    app.reminderScheduler.cancelReminder(reminderId)
+                    if (existing == null || existing.status != ReminderStatus.PENDING) {
+                        return@launch
+                    }
+                    if (existing.patientId != null && app.database.patientDao().isPatientArchived(existing.patientId) == true) {
+                        return@launch
+                    }
+
+                    val nowIso = LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+                    app.reminderRepository.markAsTaken(reminderId, nowIso)
+                    val stockResult = app.prescriptionRepository.decrementStockForSchedule(existing.doseScheduleId)
+                    if (stockResult != null && stockResult.crossedLowStockThreshold) {
+                        app.reminderScheduler.notifyLowStockForPatient(
+                            medicineId = stockResult.medicine.id,
+                            medicineName = stockResult.medicine.name,
+                            patientId = existing.patientId,
+                            daysRemaining = stockResult.daysRemaining
+                        )
+                    }
+                    val knownMedicine = stockResult?.medicine
+                    if (knownMedicine == null || (!knownMedicine.isAsNeeded && knownMedicine.durationDays == null)) {
+                        val affectedMedicineId = knownMedicine?.id
+                            ?: app.prescriptionRepository.getDoseScheduleById(existing.doseScheduleId)?.medicineId
+                        if (affectedMedicineId != null) {
+                            OngoingReminderRecalculator.recalculateOngoingRemindersForMedicine(
+                                medicineId = affectedMedicineId,
+                                prescriptionRepository = app.prescriptionRepository,
+                                reminderRepository = app.reminderRepository,
+                                reminderScheduler = app.reminderScheduler
+                            )
+                        }
+                    }
+                    if (BuildConfig.DEBUG) {
+                        Log.d("MainActivity", "Notification body tap: marked reminder as TAKEN in database")
+                    }
+                } catch (e: Exception) {
+                    if (BuildConfig.DEBUG) {
+                        Log.e("MainActivity", "Error marking reminder as taken on notification tap", e)
+                    }
+                } finally {
+                    ReminderReceiver.inFlightReminderIds.remove(reminderId)
+                }
+            }
+        }
+        return true
+    }
+
+    private fun consumeNotificationExtras(intent: Intent) {
+        intent.removeExtra(ReminderConstants.EXTRA_REMINDER_ID)
+        intent.removeExtra(ReminderConstants.EXTRA_NOTIFICATION_ID)
+        intent.removeExtra(ReminderConstants.EXTRA_NOTIFICATION_TYPE)
+        intent.removeExtra(ReminderConstants.EXTRA_PATIENT_ID)
+        intent.removeExtra(ReminderConstants.EXTRA_DATE)
+        intent.removeExtra(ReminderConstants.EXTRA_SLOT)
+        if (intent.action == ReminderConstants.ACTION_NOTIFICATION_TAP) {
+            intent.action = null
+        }
+    }
+
+    companion object {
+        private val ALLOWED_NOTIFICATION_TYPES = setOf(
+            ReminderConstants.TYPE_MEDICINE,
+            ReminderConstants.TYPE_FOLLOWUP,
+            ReminderConstants.TYPE_SLOT_GROUP
+        )
     }
 
     private fun requestNotificationPermissionIfNeeded() {

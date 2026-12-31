@@ -14,6 +14,7 @@ import com.google.gson.Gson
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.google.gson.reflect.TypeToken
+import com.mediciplanner.app.BuildConfig
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.util.AppLanguage
 import com.mediciplanner.app.core.util.DoseAmountHelper
@@ -2822,10 +2823,12 @@ class PrescriptionCarouselViewModel(
                             reminderScheduler.cancelReminder(reminderId)
                         }
                     } else {
-                        Log.d(
-                            "PrescriptionCarouselVM",
-                            "reminderScheduler is null; skipping alarm cancellation for ${stalePendingReminderIds.size} stale reminders"
-                        )
+                        if (BuildConfig.DEBUG) {
+                            Log.d(
+                                "PrescriptionCarouselVM",
+                                "reminderScheduler is null; skipping alarm cancellation for ${stalePendingReminderIds.size} stale reminders"
+                            )
+                        }
                     }
                     reminderRepository?.deleteRemindersByIds(stalePendingReminderIds)
                 }
@@ -2855,24 +2858,28 @@ class PrescriptionCarouselViewModel(
                 onSuccessWithType?.invoke(completedSaveType)
                 onSuccess()
             } catch (e: IllegalArgumentException) {
-                runCatching {
-                    Log.e(
-                        "PrescriptionCarouselVM",
-                        "IllegalArgumentException while saving prescription: ${e.message}",
-                        e
-                    )
+                if (BuildConfig.DEBUG) {
+                    runCatching {
+                        Log.e(
+                            "PrescriptionCarouselVM",
+                            "IllegalArgumentException while saving prescription",
+                            e
+                        )
+                    }
                 }
                 val userError = translateValidationIllegalArgument(e)
                 _errorMessage.value = userError
                 _saveError.value = userError
                 _isSaving.value = false
             } catch (e: Exception) {
-                runCatching {
-                    Log.e(
-                        "PrescriptionCarouselVM",
-                        "Unexpected exception while saving prescription: ${e.message}",
-                        e
-                    )
+                if (BuildConfig.DEBUG) {
+                    runCatching {
+                        Log.e(
+                            "PrescriptionCarouselVM",
+                            "Unexpected exception while saving prescription",
+                            e
+                        )
+                    }
                 }
                 val detail = e.localizedMessage?.takeIf { it.isNotBlank() } ?: str(R.string.error_database_save)
                 _errorMessage.value = detail
@@ -3315,10 +3322,12 @@ class PrescriptionCarouselViewModel(
                             reminderScheduler.cancelReminder(reminderId)
                         }
                     } else {
-                        Log.d(
-                            "PrescriptionCarouselVM",
-                            "reminderScheduler is null; skipping alarm cancellation for deleted prescription $prescriptionId"
-                        )
+                        if (BuildConfig.DEBUG) {
+                            Log.d(
+                                "PrescriptionCarouselVM",
+                                "reminderScheduler is null; skipping alarm cancellation for deleted prescription"
+                            )
+                        }
                     }
                 }
                 if (_editingPrescriptionId.value == prescriptionId) {
@@ -3342,10 +3351,12 @@ class PrescriptionCarouselViewModel(
                             reminderScheduler.cancelReminder(reminderId)
                         }
                     } else {
-                        Log.d(
-                            "PrescriptionCarouselVM",
-                            "reminderScheduler is null; skipping alarm cancellation for deleted medicine ${medicine.id}"
-                        )
+                        if (BuildConfig.DEBUG) {
+                            Log.d(
+                                "PrescriptionCarouselVM",
+                                "reminderScheduler is null; skipping alarm cancellation for deleted medicine"
+                            )
+                        }
                     }
                 }
                 onDeleted()
