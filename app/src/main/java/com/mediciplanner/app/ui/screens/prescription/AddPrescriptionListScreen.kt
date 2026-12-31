@@ -511,14 +511,15 @@ fun AddPrescriptionListScreen(
         val targetMedicine = draftPrescription.medicines.getOrNull(activeIntervalIdx)
         if (targetMedicine != null) {
             val currentInterval = maxOf(1, targetMedicine.intervalDays)
-            val initialInput = if (currentInterval >= 3) currentInterval.toString() else ""
+            // The dialog works in "days skipped"; 1 skip is the preset chip, so start empty for 1 or 2 days.
+            val initialInput = if (currentInterval >= 3) (currentInterval - 1).toString() else ""
             CustomIntervalDialog(
                 index = activeIntervalIdx,
                 medicineType = targetMedicine.type,
                 initialInput = initialInput,
                 onDismiss = { customIntervalTargetIndex = null },
                 onConfirm = { parsed ->
-                    viewModel.updateIntervalDaysAt(activeIntervalIdx, parsed)
+                    viewModel.updateIntervalDaysAt(activeIntervalIdx, parsed + 1)
                     customIntervalTargetIndex = null
                 }
             )

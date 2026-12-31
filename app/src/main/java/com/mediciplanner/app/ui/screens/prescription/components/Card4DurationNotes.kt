@@ -321,7 +321,7 @@ fun Card4DurationNotes(
 
                     // 3: অন্যান্য বিরতি (Custom Interval Chip)
                     val customLabel = if (isCustomActive) {
-                        stringResource(R.string.interval_custom_every_n_days, toBengaliDigits(currentInterval.toString()))
+                        stringResource(R.string.interval_custom_every_n_days, toBengaliDigits((currentInterval - 1).toString()))
                     } else {
                         stringResource(R.string.interval_custom)
                     }
@@ -329,7 +329,7 @@ fun Card4DurationNotes(
                     FilterChip(
                         selected = isCustomActive,
                         onClick = {
-                            customIntervalInput = if (isCustomActive) currentInterval.toString() else ""
+                            customIntervalInput = if (isCustomActive) (currentInterval - 1).toString() else ""
                             showCustomIntervalDialog = true
                         },
                         label = {
@@ -1042,7 +1042,8 @@ fun Card4DurationNotes(
                     onClick = {
                         val parsed = localInput.toIntOrNull()
                         if (parsed != null && parsed >= 1) {
-                            onIntervalChanged(parsed)
+                            // The number typed is the days skipped between doses; storage is "every N days".
+                            onIntervalChanged(parsed + 1)
                             showCustomIntervalDialog = false
                         } else {
                             inputError = true

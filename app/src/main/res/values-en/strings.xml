@@ -224,19 +224,19 @@
     <string name="field_interval_administered">Usage regularity or interval *</string>
     <string name="interval_everyday">Every day</string>
     <string name="interval_daily">Every 1 day</string>
-    <string name="interval_alternate">Every 2 days</string>
+    <string name="interval_alternate">Every other day</string>
     <string name="interval_every_3_days">Every 3 days</string>
     <string name="interval_weekly">Weekly</string>
     <string name="interval_custom">Custom interval</string>
     <string name="interval_custom_dialog_title">Custom interval (days)</string>
-    <string name="interval_custom_dialog_helper_ingested">Enter how many days apart you will take it</string>
-    <string name="interval_custom_dialog_helper_administered">Enter how many days apart you will use it</string>
-    <string name="interval_custom_dialog_rule_hint">1 means every day, 2 means every 2 days, 3 means every 3 days.</string>
-    <string name="interval_custom_placeholder">e.g. 4, 14 or 30</string>
+    <string name="interval_custom_dialog_helper_ingested">How many days to skip between doses?</string>
+    <string name="interval_custom_dialog_helper_administered">How many days to skip between uses?</string>
+    <string name="interval_custom_dialog_rule_hint">1 means skip 1 day between doses (every other day), 2 means skip 2 days.</string>
+    <string name="interval_custom_placeholder">e.g. 2, 3 or 7</string>
     <string name="interval_custom_confirm">OK</string>
     <string name="interval_custom_cancel">Cancel</string>
-    <string name="interval_custom_every_n_days">Every %1$s days</string>
-    <string name="interval_helper_text">Enter the interval stated in the prescription (e.g. every day, every 2 days, or every 3 days)</string>
+    <string name="interval_custom_every_n_days">%1$s-day gap</string>
+    <string name="interval_helper_text">Enter the interval stated in the prescription (e.g. every day, every other day, or with a 2-day gap)</string>
     <string name="error_interval_greater_than_duration">The interval cannot be longer than the duration</string>
 
     <!-- Carousel Footer & Actions -->

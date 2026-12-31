@@ -1566,7 +1566,7 @@ fun MedicineFormCard(
                     val customIntervalLabel = if (isCustomIntervalActive) {
                         stringResource(
                             R.string.interval_custom_every_n_days,
-                            toBengaliDigits(currentInterval.toString())
+                            toBengaliDigits((currentInterval - 1).toString())
                         )
                     } else {
                         stringResource(R.string.interval_custom)
@@ -1626,7 +1626,7 @@ fun MedicineFormCard(
                                         onRequestCustomInterval()
                                     } else {
                                         customIntervalInitial = if (isCustomIntervalActive) {
-                                            currentInterval.toString()
+                                            (currentInterval - 1).toString()
                                         } else {
                                             ""
                                         }
@@ -2524,7 +2524,8 @@ fun MedicineFormCard(
             initialInput = customIntervalInitial,
             onDismiss = { showCustomIntervalDialog = false },
             onConfirm = { parsed ->
-                onIntervalChanged(parsed)
+                // The number typed is the days skipped between doses; storage is "every N days".
+                onIntervalChanged(parsed + 1)
                 showCustomIntervalDialog = false
             }
         )
