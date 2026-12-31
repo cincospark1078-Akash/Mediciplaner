@@ -330,14 +330,15 @@ class AddPrescriptionListScreenTest {
             }
         }
         composeTestRule.waitForIdle()
+        // The ViewModel gets the data before the screen has recomposed with it, so wait on the UI:
+        // drain the main looper and retry the scroll until the selected card can be reached.
         composeTestRule.waitUntil(timeoutMillis = 20_000) {
-            viewModel.draftPrescription.value.medicines.size == 2
+            Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            runCatching {
+                composeTestRule.onNodeWithTag("add_prescription_lazy_column")
+                    .performScrollToNode(hasTestTag("medicine_form_card_content_1"))
+            }.isSuccess
         }
-        composeTestRule.waitForIdle()
-        // LazyColumn composes only on-screen items, so scroll to the selected card before asserting.
-        composeTestRule.onNodeWithTag("add_prescription_lazy_column")
-            .performScrollToNode(hasTestTag("medicine_form_card_content_1"))
-
         composeTestRule.onNodeWithTag("add_prescription_lazy_column").performScrollToIndex(0)
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("add_prescription_edit_badge").assertIsDisplayed()
