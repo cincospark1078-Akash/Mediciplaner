@@ -61,6 +61,8 @@ jobs:
           allprojects {
             tasks.withType(Test).configureEach {
               maxParallelForks = 2
+              // Fresh JVM per test class: Compose/DataStore singletons otherwise leak between UI tests.
+              forkEvery = 1
               maxHeapSize = "3g"
               testLogging {
                 events "passed", "failed", "skipped"

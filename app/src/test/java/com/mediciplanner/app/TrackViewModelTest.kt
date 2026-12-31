@@ -986,6 +986,10 @@ class TrackViewModelTest {
                 list.any { it.id == rem2Id && it.status == ReminderStatus.TAKEN }
             }
         }
+        // Stock is written after the status, so wait for it instead of reading immediately.
+        withTimeout(5_000) {
+            while (prescriptionDao.getMedicineById(med.id)?.stockCount != 9) kotlinx.coroutines.delay(10)
+        }
         // Only rem2 should decrement stock (10 -> 9), rem1 was already TAKEN in DB
         assertEquals(9, prescriptionDao.getMedicineById(med.id)?.stockCount)
         assertEquals("${todayIso}T19:00:00", reminderDao.getReminderById(rem1Id)?.takenAt)
