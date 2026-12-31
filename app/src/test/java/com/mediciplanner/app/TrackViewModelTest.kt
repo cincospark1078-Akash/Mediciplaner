@@ -884,7 +884,10 @@ class TrackViewModelTest {
                 list.any { it.id == expectedRemId && it.status == ReminderStatus.TAKEN }
             }.first { it.id == expectedRemId }
         }
-        assertEquals(9, prescriptionDao.getMedicineById(med.id)?.stockCount)
+        // Stock is written after the status, so wait for it instead of reading immediately.
+        withTimeout(5_000) {
+            while (prescriptionDao.getMedicineById(med.id)?.stockCount != 9) kotlinx.coroutines.delay(10)
+        }
 
         // Simulate a stale UI item (reminderId = null, status = PENDING) after DB is already TAKEN
         vm.markAsTaken(stalePendingDose)

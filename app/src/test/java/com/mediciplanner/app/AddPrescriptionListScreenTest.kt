@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
@@ -328,21 +330,13 @@ class AddPrescriptionListScreenTest {
             }
         }
         composeTestRule.waitForIdle()
-        try {
-            composeTestRule.waitUntil(timeoutMillis = 20_000) {
-                composeTestRule.onAllNodesWithTag("medicine_form_card_content_1").fetchSemanticsNodes().isNotEmpty()
-            }
-        } catch (t: Throwable) {
-            fun n(tag: String) = composeTestRule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().size
-            throw AssertionError(
-                "DIAG meds=${viewModel.draftPrescription.value.medicines.size} " +
-                    "selected=${viewModel.selectedMedicineIndex.value} " +
-                    "editingMed=${viewModel.editingMedicineId.value != null} " +
-                    "list=${n("add_prescription_lazy_column")} card0=${n("medicine_form_card_0")} " +
-                    "card1=${n("medicine_form_card_1")} content0=${n("medicine_form_card_content_0")}",
-                t
-            )
+        composeTestRule.waitUntil(timeoutMillis = 20_000) {
+            viewModel.draftPrescription.value.medicines.size == 2
         }
+        composeTestRule.waitForIdle()
+        // LazyColumn composes only on-screen items, so scroll to the selected card before asserting.
+        composeTestRule.onNodeWithTag("add_prescription_lazy_column")
+            .performScrollToNode(hasTestTag("medicine_form_card_content_1"))
 
         composeTestRule.onNodeWithTag("add_prescription_edit_badge").assertIsDisplayed()
         composeTestRule.onNodeWithTag("doctor_name_input").assertTextContains("ডা. হাসান")
