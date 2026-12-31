@@ -44,6 +44,7 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 
 data class HomeToastMessage(
     val id: Long = System.nanoTime(),
@@ -240,6 +241,8 @@ class HomeViewModel(
 
     private val _toastMessage = MutableStateFlow<HomeToastMessage?>(null)
     val toastMessage: StateFlow<HomeToastMessage?> = _toastMessage.asStateFlow()
+
+    private val inFlightReminderIds = ConcurrentHashMap.newKeySet<String>()
 
     fun clearToastMessage() {
         _toastMessage.value = null
@@ -552,125 +555,131 @@ class HomeViewModel(
         )
 
     fun markAsTaken(reminderId: String) {
+        if (!inFlightReminderIds.add(reminderId)) return
+
         viewModelScope.launch(Dispatchers.IO) {
-            val nowDateTime = LocalDateTime.now()
-            val nowIso = nowDateTime.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
-            val currentScheduleInfos = uiState.value.todayScheduleInfoList
-            val targetInfo = currentScheduleInfos.find { it.reminder?.id == reminderId }
-            val existing = reminderRepository.getReminderById(reminderId)
+            try {
+                val nowDateTime = LocalDateTime.now()
+                val nowIso = nowDateTime.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+                val currentScheduleInfos = uiState.value.todayScheduleInfoList
+                val targetInfo = currentScheduleInfos.find { it.reminder?.id == reminderId }
+                val existing = reminderRepository.getReminderById(reminderId)
 
-            val isMissedInDb = existing?.status == ReminderStatus.MISSED ||
-                targetInfo?.reminder?.status == ReminderStatus.MISSED
-            val isPastSlotWindow = if (targetInfo != null) {
-                slotTimeState(
-                    now = nowDateTime.toLocalTime(),
-                    slot = targetInfo.schedule.slot,
-                    customStartTime = SlotActivationHelper.parseScheduledTime(targetInfo.schedule.time)
-                ) == SlotTimeState.PAST
-            } else {
-                false
-            }
-            val wasMissed = isMissedInDb || isPastSlotWindow
-
-            val slot = targetInfo?.schedule?.slot
-            val remainingInSlot = if (slot != null) {
-                currentScheduleInfos.count { info ->
-                    info.schedule.slot == slot &&
-                        info.reminder?.id != reminderId &&
-                        info.reminder?.status != ReminderStatus.TAKEN
+                val isMissedInDb = existing?.status == ReminderStatus.MISSED ||
+                    targetInfo?.reminder?.status == ReminderStatus.MISSED
+                val isPastSlotWindow = if (targetInfo != null) {
+                    slotTimeState(
+                        now = nowDateTime.toLocalTime(),
+                        slot = targetInfo.schedule.slot,
+                        customStartTime = SlotActivationHelper.parseScheduledTime(targetInfo.schedule.time)
+                    ) == SlotTimeState.PAST
+                } else {
+                    false
                 }
-            } else {
-                1
-            }
-            val isSlotNowComplete = slot != null && remainingInSlot == 0
+                val wasMissed = isMissedInDb || isPastSlotWindow
 
-            val wasAlreadyTaken = existing?.status == ReminderStatus.TAKEN ||
-                targetInfo?.reminder?.status == ReminderStatus.TAKEN
+                val slot = targetInfo?.schedule?.slot
+                val remainingInSlot = if (slot != null) {
+                    currentScheduleInfos.count { info ->
+                        info.schedule.slot == slot &&
+                            info.reminder?.id != reminderId &&
+                            info.reminder?.status != ReminderStatus.TAKEN
+                    }
+                } else {
+                    1
+                }
+                val isSlotNowComplete = slot != null && remainingInSlot == 0
 
-            if (existing != null) {
-                reminderRepository.markAsTaken(reminderId, nowIso)
-            } else if (targetInfo != null) {
-                val actionDatePrefix = nowDateTime.toLocalDate().format(DateTimeFormatter.ISO_LOCAL_DATE)
-                val scheduledAt = "${actionDatePrefix}T${targetInfo.schedule.time}:00"
-                reminderRepository.insertReminder(
-                    ReminderEntity(
-                        id = reminderId,
-                        doseScheduleId = targetInfo.schedule.id,
-                        scheduledAt = scheduledAt,
-                        status = ReminderStatus.TAKEN,
-                        takenAt = nowIso,
-                        patientId = targetInfo.patientId
-                    )
-                )
-            }
+                val wasAlreadyTaken = existing?.status == ReminderStatus.TAKEN ||
+                    targetInfo?.reminder?.status == ReminderStatus.TAKEN
 
-            var stockOut = false
-            var insufficientStockMedicineName: String? = null
-            if (!wasAlreadyTaken) {
-                val stockResult = if (targetInfo != null) {
-                    prescriptionRepository.decrementStockWithResult(
-                        medicineId = targetInfo.medicine.id,
-                        doseAmount = UnitHelper.toStockQuantity(
-                            targetInfo.schedule.doseAmount,
-                            targetInfo.schedule.doseUnit
+                if (existing != null) {
+                    reminderRepository.markAsTaken(reminderId, nowIso)
+                } else if (targetInfo != null) {
+                    val actionDatePrefix = nowDateTime.toLocalDate().format(DateTimeFormatter.ISO_LOCAL_DATE)
+                    val scheduledAt = "${actionDatePrefix}T${targetInfo.schedule.time}:00"
+                    reminderRepository.insertReminder(
+                        ReminderEntity(
+                            id = reminderId,
+                            doseScheduleId = targetInfo.schedule.id,
+                            scheduledAt = scheduledAt,
+                            status = ReminderStatus.TAKEN,
+                            takenAt = nowIso,
+                            patientId = targetInfo.patientId
                         )
                     )
-                } else {
-                    existing?.doseScheduleId?.let { scheduleId ->
-                        prescriptionRepository.decrementStockForSchedule(scheduleId)
-                    }
                 }
-                if (stockResult != null && stockResult.crossedLowStockThreshold) {
-                    reminderScheduler?.notifyLowStockForPatient(
-                        medicineId = stockResult.medicine.id,
-                        medicineName = stockResult.medicine.name,
-                        patientId = existing?.patientId ?: targetInfo?.patientId,
-                        daysRemaining = stockResult.daysRemaining
-                    )
-                }
-                stockOut = stockResult?.isOutOfStock == true
-                if (stockResult?.wasInsufficientStock == true) {
-                    insufficientStockMedicineName = stockResult.medicine.name
-                }
-                val knownMedicine = targetInfo?.medicine ?: stockResult?.medicine
-                if (knownMedicine == null || (!knownMedicine.isAsNeeded && knownMedicine.durationDays == null)) {
-                    val affectedMedicineId = knownMedicine?.id
-                        ?: existing?.doseScheduleId?.let { scheduleId ->
-                            prescriptionRepository.getDoseScheduleById(scheduleId)?.medicineId
+
+                var stockOut = false
+                var insufficientStockMedicineName: String? = null
+                if (!wasAlreadyTaken) {
+                    val stockResult = if (targetInfo != null) {
+                        prescriptionRepository.decrementStockWithResult(
+                            medicineId = targetInfo.medicine.id,
+                            doseAmount = UnitHelper.toStockQuantity(
+                                targetInfo.schedule.doseAmount,
+                                targetInfo.schedule.doseUnit
+                            )
+                        )
+                    } else {
+                        existing?.doseScheduleId?.let { scheduleId ->
+                            prescriptionRepository.decrementStockForSchedule(scheduleId)
                         }
-                    if (affectedMedicineId != null) {
-                        OngoingReminderRecalculator.recalculateOngoingRemindersForMedicine(
-                            medicineId = affectedMedicineId,
-                            prescriptionRepository = prescriptionRepository,
-                            reminderRepository = reminderRepository,
-                            reminderScheduler = reminderScheduler
+                    }
+                    if (stockResult != null && stockResult.crossedLowStockThreshold) {
+                        reminderScheduler?.notifyLowStockForPatient(
+                            medicineId = stockResult.medicine.id,
+                            medicineName = stockResult.medicine.name,
+                            patientId = existing?.patientId ?: targetInfo?.patientId,
+                            daysRemaining = stockResult.daysRemaining
                         )
                     }
+                    stockOut = stockResult?.isOutOfStock == true
+                    if (stockResult?.wasInsufficientStock == true) {
+                        insufficientStockMedicineName = stockResult.medicine.name
+                    }
+                    val knownMedicine = targetInfo?.medicine ?: stockResult?.medicine
+                    if (knownMedicine == null || (!knownMedicine.isAsNeeded && knownMedicine.durationDays == null)) {
+                        val affectedMedicineId = knownMedicine?.id
+                            ?: existing?.doseScheduleId?.let { scheduleId ->
+                                prescriptionRepository.getDoseScheduleById(scheduleId)?.medicineId
+                            }
+                        if (affectedMedicineId != null) {
+                            OngoingReminderRecalculator.recalculateOngoingRemindersForMedicine(
+                                medicineId = affectedMedicineId,
+                                prescriptionRepository = prescriptionRepository,
+                                reminderRepository = reminderRepository,
+                                reminderScheduler = reminderScheduler
+                            )
+                        }
+                    }
                 }
-            }
 
-            // Cancel exact alarm when marked as taken
-            reminderScheduler?.cancelReminder(reminderId)
+                // Cancel exact alarm when marked as taken
+                reminderScheduler?.cancelReminder(reminderId)
 
-            val msgRes = when {
-                stockOut -> R.string.msg_stock_finished_refill
-                isSlotNowComplete -> getSlotCompletedMessageResId(slot!!)
-                wasMissed -> R.string.msg_home_missed_taken
-                else -> R.string.msg_home_dose_taken
-            }
-            _toastMessage.value = HomeToastMessage(
-                messageResId = msgRes,
-                secondaryMessageResId = if (insufficientStockMedicineName != null) {
-                    R.string.msg_insufficient_stock_on_take
-                } else {
-                    null
-                },
-                secondaryFormatArgs = if (insufficientStockMedicineName != null) {
-                    listOf(insufficientStockMedicineName)
-                } else {
-                    emptyList()
+                val msgRes = when {
+                    stockOut -> R.string.msg_stock_finished_refill
+                    isSlotNowComplete -> getSlotCompletedMessageResId(slot!!)
+                    wasMissed -> R.string.msg_home_missed_taken
+                    else -> R.string.msg_home_dose_taken
                 }
-            )
+                _toastMessage.value = HomeToastMessage(
+                    messageResId = msgRes,
+                    secondaryMessageResId = if (insufficientStockMedicineName != null) {
+                        R.string.msg_insufficient_stock_on_take
+                    } else {
+                        null
+                    },
+                    secondaryFormatArgs = if (insufficientStockMedicineName != null) {
+                        listOf(insufficientStockMedicineName)
+                    } else {
+                        emptyList()
+                    }
+                )
+            } finally {
+                inFlightReminderIds.remove(reminderId)
+            }
         }
     }
 
@@ -684,31 +693,42 @@ class HomeViewModel(
     }
 
     fun markAsMissed(reminderId: String, reason: MissReason? = null) {
+        if (!inFlightReminderIds.add(reminderId)) return
+
         viewModelScope.launch(Dispatchers.IO) {
-            val existing = reminderRepository.getReminderById(reminderId)
-            val targetInfo = uiState.value.todayScheduleInfoList.find { it.reminder?.id == reminderId }
-            if (existing != null) {
-                if (reason != null) {
-                    reminderRepository.markAsMissed(reminderId, reason)
-                } else {
-                    reminderRepository.markAsMissed(reminderId)
+            try {
+                val existing = reminderRepository.getReminderById(reminderId)
+                val targetInfo = uiState.value.todayScheduleInfoList.find { it.reminder?.id == reminderId }
+                if (existing?.status == ReminderStatus.TAKEN ||
+                    targetInfo?.reminder?.status == ReminderStatus.TAKEN
+                ) {
+                    return@launch
                 }
-            } else if (targetInfo != null) {
-                val actionDatePrefix = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
-                val scheduledAt = "${actionDatePrefix}T${targetInfo.schedule.time}:00"
-                reminderRepository.insertReminder(
-                    ReminderEntity(
-                        id = reminderId,
-                        doseScheduleId = targetInfo.schedule.id,
-                        scheduledAt = scheduledAt,
-                        status = ReminderStatus.MISSED,
-                        takenAt = null,
-                        patientId = targetInfo.patientId,
-                        missReason = reason
+                if (existing != null) {
+                    if (reason != null) {
+                        reminderRepository.markAsMissed(reminderId, reason)
+                    } else {
+                        reminderRepository.markAsMissed(reminderId)
+                    }
+                } else if (targetInfo != null) {
+                    val actionDatePrefix = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
+                    val scheduledAt = "${actionDatePrefix}T${targetInfo.schedule.time}:00"
+                    reminderRepository.insertReminder(
+                        ReminderEntity(
+                            id = reminderId,
+                            doseScheduleId = targetInfo.schedule.id,
+                            scheduledAt = scheduledAt,
+                            status = ReminderStatus.MISSED,
+                            takenAt = null,
+                            patientId = targetInfo.patientId,
+                            missReason = reason
+                        )
                     )
-                )
+                }
+                reminderScheduler?.cancelReminder(reminderId)
+            } finally {
+                inFlightReminderIds.remove(reminderId)
             }
-            reminderScheduler?.cancelReminder(reminderId)
         }
     }
 

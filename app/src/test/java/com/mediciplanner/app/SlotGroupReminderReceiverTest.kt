@@ -24,12 +24,14 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
@@ -424,5 +426,158 @@ class SlotGroupReminderReceiverTest {
             val ids = db.reminderDao().getPendingReminderIdsInSlot(42L, date, DoseSlot.MORNING)
             assertEquals(listOf("rem-match"), ids)
         }
+    }
+
+    @Test
+    fun markTakenAction_calledTwiceAndOnAlreadyTaken_preservesTakenAtAndDecrementsOnce() = runTest {
+        val date = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
+        val initialTakenAt = "${date}T08:05:00"
+        withContext(Dispatchers.IO) {
+            val db = MediciDatabase.getDatabase(context)
+            db.prescriptionDao().insertPrescription(
+                PrescriptionEntity(id = "pres-dup", date = date, createdAt = "${date}T00:00:00")
+            )
+            db.prescriptionDao().insertMedicine(
+                MedicineEntity(
+                    id = "med-dup",
+                    prescriptionId = "pres-dup",
+                    name = "নাপা",
+                    type = MedicineType.TABLET,
+                    strength = 500.0,
+                    strengthUnit = "mg",
+                    durationDays = 5,
+                    foodRule = FoodRule.AFTER,
+                    stockCount = 10,
+                    initialStock = 10,
+                    createdAt = "${date}T00:00:00"
+                )
+            )
+            db.prescriptionDao().insertDoseSchedule(
+                DoseScheduleEntity(
+                    id = "sched-dup",
+                    medicineId = "med-dup",
+                    slot = DoseSlot.MORNING,
+                    time = "08:00",
+                    doseAmount = 1.0,
+                    doseUnit = "টি"
+                )
+            )
+            db.reminderDao().insertReminders(
+                listOf(
+                    ReminderEntity(
+                        id = "rem-dup-pending",
+                        doseScheduleId = "sched-dup",
+                        scheduledAt = "${date}T08:00:00",
+                        status = ReminderStatus.PENDING,
+                        takenAt = null
+                    ),
+                    ReminderEntity(
+                        id = "rem-dup-taken",
+                        doseScheduleId = "sched-dup",
+                        scheduledAt = "${date}T08:00:00",
+                        status = ReminderStatus.TAKEN,
+                        takenAt = initialTakenAt
+                    )
+                )
+            )
+        }
+
+        val db = MediciDatabase.getDatabase(context)
+        val dupIntent = Intent(context, ReminderReceiver::class.java).apply {
+            action = ReminderConstants.ACTION_MARK_TAKEN
+            putExtra(ReminderConstants.EXTRA_REMINDER_ID, "rem-dup-pending")
+        }
+        ReminderReceiver().onReceive(context, dupIntent)
+        ReminderReceiver().onReceive(context, dupIntent)
+
+        awaitCondition {
+            val rem = withContext(Dispatchers.IO) { db.reminderDao().getReminderById("rem-dup-pending") }
+            rem?.status == ReminderStatus.TAKEN
+        }
+        val firstTakenAt = withContext(Dispatchers.IO) {
+            db.reminderDao().getReminderById("rem-dup-pending")?.takenAt
+        }
+        assertEquals(9, withContext(Dispatchers.IO) { db.prescriptionDao().getMedicineById("med-dup")?.stockCount })
+
+        // Re-sending ACTION_MARK_TAKEN for an already-TAKEN reminder preserves takenAt and stock
+        val alreadyTakenIntent = Intent(context, ReminderReceiver::class.java).apply {
+            action = ReminderConstants.ACTION_MARK_TAKEN
+            putExtra(ReminderConstants.EXTRA_REMINDER_ID, "rem-dup-taken")
+        }
+        ReminderReceiver().onReceive(context, alreadyTakenIntent)
+        withContext(Dispatchers.IO) { kotlinx.coroutines.delay(100) }
+
+        val remTaken = withContext(Dispatchers.IO) { db.reminderDao().getReminderById("rem-dup-taken") }
+        assertEquals(ReminderStatus.TAKEN, remTaken?.status)
+        assertEquals(initialTakenAt, remTaken?.takenAt)
+        assertEquals(9, withContext(Dispatchers.IO) { db.prescriptionDao().getMedicineById("med-dup")?.stockCount })
+        assertEquals(firstTakenAt, withContext(Dispatchers.IO) { db.reminderDao().getReminderById("rem-dup-pending")?.takenAt })
+    }
+
+    @Test
+    fun mainActivity_handleNotificationTap_consumesExtrasAndSkipsAlreadyTaken() = runTest {
+        val date = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
+        val originalTakenAt = "${date}T09:10:00"
+        val db = MediciDatabase.getDatabase(context)
+        withContext(Dispatchers.IO) {
+            db.prescriptionDao().insertPrescription(
+                PrescriptionEntity(id = "pres-act", date = date, createdAt = "${date}T00:00:00")
+            )
+            db.prescriptionDao().insertMedicine(
+                MedicineEntity(
+                    id = "med-act",
+                    prescriptionId = "pres-act",
+                    name = "সেক্লো",
+                    type = MedicineType.CAPSULE,
+                    strength = 20.0,
+                    strengthUnit = "mg",
+                    durationDays = 5,
+                    foodRule = FoodRule.BEFORE,
+                    stockCount = 8,
+                    initialStock = 10,
+                    createdAt = "${date}T00:00:00"
+                )
+            )
+            db.prescriptionDao().insertDoseSchedule(
+                DoseScheduleEntity(
+                    id = "sched-act",
+                    medicineId = "med-act",
+                    slot = DoseSlot.MORNING,
+                    time = "09:00",
+                    doseAmount = 1.0,
+                    doseUnit = "টি"
+                )
+            )
+            db.reminderDao().insertReminder(
+                ReminderEntity(
+                    id = "rem-act-taken",
+                    doseScheduleId = "sched-act",
+                    scheduledAt = "${date}T09:00:00",
+                    status = ReminderStatus.TAKEN,
+                    takenAt = originalTakenAt
+                )
+            )
+        }
+
+        val activity = Robolectric.buildActivity(MainActivity::class.java).get()
+        val tapIntent = Intent(context, MainActivity::class.java).apply {
+            action = ReminderConstants.ACTION_NOTIFICATION_TAP
+            putExtra(ReminderConstants.EXTRA_REMINDER_ID, "rem-act-taken")
+            putExtra(ReminderConstants.EXTRA_NOTIFICATION_ID, 777)
+        }
+
+        assertTrue(activity.handleNotificationTap(tapIntent))
+        // Extras and action must be consumed immediately
+        assertFalse(tapIntent.hasExtra(ReminderConstants.EXTRA_REMINDER_ID))
+        assertFalse(tapIntent.hasExtra(ReminderConstants.EXTRA_NOTIFICATION_ID))
+        assertNull(tapIntent.action)
+        // Replaying the same intent is a no-op
+        assertFalse(activity.handleNotificationTap(tapIntent))
+
+        withContext(Dispatchers.IO) { kotlinx.coroutines.delay(100) }
+        val saved = withContext(Dispatchers.IO) { db.reminderDao().getReminderById("rem-act-taken") }
+        assertEquals(ReminderStatus.TAKEN, saved?.status)
+        assertEquals(originalTakenAt, saved?.takenAt)
+        assertEquals(8, withContext(Dispatchers.IO) { db.prescriptionDao().getMedicineById("med-act")?.stockCount })
     }
 }

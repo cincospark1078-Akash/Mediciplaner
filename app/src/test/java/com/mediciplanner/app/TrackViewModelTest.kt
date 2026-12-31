@@ -16,6 +16,7 @@ import com.mediciplanner.app.data.local.entity.ReminderEntity
 import com.mediciplanner.app.data.local.entity.ReminderStatus
 import com.mediciplanner.app.data.repository.PrescriptionRepository
 import com.mediciplanner.app.data.repository.ReminderRepository
+import com.mediciplanner.app.data.util.ReminderIdGenerator
 import com.mediciplanner.app.ui.screens.track.TrackViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -664,13 +665,64 @@ class TrackViewModelTest {
         assertFalse(prnOnlyState.hasAnyScheduledMedicine)
         assertEquals(0, prnOnlyState.totalDosesForDate)
 
-        // Add a scheduled medicine starting today, then select an empty past date -> still true
+        // Non-PRN medicine without doseSchedules -> hasAnyScheduledMedicine must stay false
         val schedPresc = PrescriptionEntity(
             id = "pres-sched-today",
             date = fixedToday.toString(),
             doctorName = "ডা. রহমান",
             createdAt = "${fixedToday}T08:00:00"
         )
+        val schedMedNoSchedules = MedicineEntity(
+            id = "med-sched-no-schedules",
+            prescriptionId = schedPresc.id,
+            name = "সেফিক্সিম",
+            type = MedicineType.CAPSULE,
+            strength = 200.0,
+            strengthUnit = "mg",
+            durationDays = 5,
+            foodRule = FoodRule.AFTER,
+            isAsNeeded = false,
+            createdAt = "${fixedToday}T08:00:00"
+        )
+        prescriptionDao.insertPrescription(schedPresc)
+        prescriptionDao.insertMedicine(schedMedNoSchedules)
+
+        val noSchedulesState = vm.uiState.first { !it.isLoading && it.selectedDate == fixedToday }
+        assertFalse(noSchedulesState.hasAnyScheduledMedicine)
+
+        // Non-PRN medicine with doseSchedule but unparseable prescription date/createdAt -> still false
+        val unparseablePresc = PrescriptionEntity(
+            id = "pres-unparseable-sched",
+            date = "not-a-date",
+            doctorName = "ডা. পরীক্ষা",
+            createdAt = "also-invalid"
+        )
+        val unparseableMed = MedicineEntity(
+            id = "med-unparseable-sched",
+            prescriptionId = unparseablePresc.id,
+            name = "অবৈধ তারিখ ওষুধ",
+            type = MedicineType.TABLET,
+            strength = 500.0,
+            strengthUnit = "mg",
+            durationDays = 5,
+            foodRule = FoodRule.AFTER,
+            isAsNeeded = false,
+            createdAt = "also-invalid"
+        )
+        val unparseableSched = DoseScheduleEntity(
+            id = "sched-unparseable",
+            medicineId = unparseableMed.id,
+            slot = DoseSlot.MORNING,
+            time = "08:00",
+            doseAmount = 1.0,
+            doseUnit = "টি"
+        )
+        prescriptionRepository.saveFullPrescription(unparseablePresc, listOf(unparseableMed), listOf(unparseableSched))
+
+        val unparseableState = vm.uiState.first { !it.isLoading && it.selectedDate == fixedToday }
+        assertFalse(unparseableState.hasAnyScheduledMedicine)
+
+        // Add a scheduled medicine with a doseSchedule and parseable date, then select an empty past date -> true
         val schedMed = MedicineEntity(
             id = "med-sched-today",
             prescriptionId = schedPresc.id,
@@ -683,8 +735,16 @@ class TrackViewModelTest {
             isAsNeeded = false,
             createdAt = "${fixedToday}T08:00:00"
         )
-        prescriptionDao.insertPrescription(schedPresc)
+        val sched = DoseScheduleEntity(
+            id = "sched-today",
+            medicineId = schedMed.id,
+            slot = DoseSlot.MORNING,
+            time = "08:00",
+            doseAmount = 1.0,
+            doseUnit = "টি"
+        )
         prescriptionDao.insertMedicine(schedMed)
+        prescriptionDao.insertDoseSchedule(sched)
 
         vm.selectDate(pastEmptyDate)
         val pastEmptyState = vm.uiState.first {
@@ -767,6 +827,162 @@ class TrackViewModelTest {
         vm.selectDate(otherDate)
         val otherState = vm.uiState.first { !it.isLoading && it.selectedDate == otherDate }
         assertTrue(otherState.trackedDoses.isEmpty())
+    }
+
+    @Test
+    fun markAsTaken_doubleTapAndStalePendingItem_decrementsStockOnlyOnce() = kotlinx.coroutines.runBlocking {
+        val fixedToday = LocalDate.of(2026, 12, 10)
+        val todayIso = fixedToday.format(DateTimeFormatter.ISO_LOCAL_DATE)
+        val presc = PrescriptionEntity(
+            id = "pres-bug06-take",
+            date = todayIso,
+            doctorName = "ডা. হাসান",
+            createdAt = "${todayIso}T07:00:00"
+        )
+        val med = MedicineEntity(
+            id = "med-bug06-take",
+            prescriptionId = presc.id,
+            name = "প্যারাসিটামল",
+            type = MedicineType.TABLET,
+            strength = 500.0,
+            strengthUnit = "mg",
+            durationDays = 5,
+            foodRule = FoodRule.AFTER,
+            stockCount = 10,
+            initialStock = 10,
+            createdAt = "${todayIso}T07:00:00"
+        )
+        val sched = DoseScheduleEntity(
+            id = "sched-bug06-take",
+            medicineId = med.id,
+            slot = DoseSlot.MORNING,
+            time = "08:00",
+            doseAmount = 1.0,
+            doseUnit = "টি"
+        )
+        prescriptionRepository.saveFullPrescription(presc, listOf(med), listOf(sched))
+
+        val vm = TrackViewModel(
+            prescriptionRepository = prescriptionRepository,
+            reminderRepository = reminderRepository,
+            nowProvider = { LocalDateTime.of(fixedToday, LocalTime.of(8, 15)) }
+        ).also { createdViewModels.add(it) }
+
+        val state = withTimeout(5_000) {
+            vm.uiState.first { !it.isLoading && it.trackedDoses.size == 1 }
+        }
+        val stalePendingDose = state.trackedDoses.first()
+        assertEquals(ReminderStatus.PENDING, stalePendingDose.status)
+
+        // Rapid double-tap on the same stale PENDING item
+        vm.markAsTaken(stalePendingDose)
+        vm.markAsTaken(stalePendingDose)
+
+        val expectedRemId = ReminderIdGenerator.generate(sched.id, todayIso)
+        val firstSaved = withTimeout(5_000) {
+            reminderDao.getAllReminders().first { list ->
+                list.any { it.id == expectedRemId && it.status == ReminderStatus.TAKEN }
+            }.first { it.id == expectedRemId }
+        }
+        assertEquals(9, prescriptionDao.getMedicineById(med.id)?.stockCount)
+
+        // Simulate a stale UI item (reminderId = null, status = PENDING) after DB is already TAKEN
+        vm.markAsTaken(stalePendingDose)
+        withTimeout(5_000) {
+            kotlinx.coroutines.delay(50)
+        }
+        assertEquals(9, prescriptionDao.getMedicineById(med.id)?.stockCount)
+        assertEquals(firstSaved.takenAt, reminderDao.getReminderById(expectedRemId)?.takenAt)
+    }
+
+    @Test
+    fun markAllMissedAsTaken_doubleTapAndAlreadyTakenInDb_decrementsStockOnlyOnce() = kotlinx.coroutines.runBlocking {
+        val fixedToday = LocalDate.of(2026, 12, 10)
+        val todayIso = fixedToday.format(DateTimeFormatter.ISO_LOCAL_DATE)
+        val presc = PrescriptionEntity(
+            id = "pres-bug06-all",
+            date = todayIso,
+            doctorName = "ডা. করিম",
+            createdAt = "${todayIso}T06:00:00"
+        )
+        val med = MedicineEntity(
+            id = "med-bug06-all",
+            prescriptionId = presc.id,
+            name = "ওমিপ্রাজল",
+            type = MedicineType.CAPSULE,
+            strength = 20.0,
+            strengthUnit = "mg",
+            durationDays = 5,
+            foodRule = FoodRule.BEFORE,
+            stockCount = 10,
+            initialStock = 10,
+            createdAt = "${todayIso}T06:00:00"
+        )
+        val sched1 = DoseScheduleEntity(
+            id = "sched-bug06-all-1",
+            medicineId = med.id,
+            slot = DoseSlot.MORNING,
+            time = "08:00",
+            doseAmount = 1.0,
+            doseUnit = "টি"
+        )
+        val sched2 = DoseScheduleEntity(
+            id = "sched-bug06-all-2",
+            medicineId = med.id,
+            slot = DoseSlot.NOON,
+            time = "13:00",
+            doseAmount = 1.0,
+            doseUnit = "টি"
+        )
+        prescriptionRepository.saveFullPrescription(presc, listOf(med), listOf(sched1, sched2))
+
+        val rem1Id = ReminderIdGenerator.generate(sched1.id, todayIso)
+        val rem2Id = ReminderIdGenerator.generate(sched2.id, todayIso)
+        reminderDao.insertReminder(
+            ReminderEntity(
+                id = rem1Id,
+                doseScheduleId = sched1.id,
+                scheduledAt = "${todayIso}T08:00:00",
+                status = ReminderStatus.MISSED,
+                takenAt = null
+            )
+        )
+        reminderDao.insertReminder(
+            ReminderEntity(
+                id = rem2Id,
+                doseScheduleId = sched2.id,
+                scheduledAt = "${todayIso}T13:00:00",
+                status = ReminderStatus.MISSED,
+                takenAt = null
+            )
+        )
+
+        val vm = TrackViewModel(
+            prescriptionRepository = prescriptionRepository,
+            reminderRepository = reminderRepository,
+            nowProvider = { LocalDateTime.of(fixedToday, LocalTime.of(20, 0)) }
+        ).also { createdViewModels.add(it) }
+
+        // Wait until UI state holds both MISSED items
+        withTimeout(5_000) {
+            vm.uiState.first { !it.isLoading && it.missedCount == 2 }
+        }
+
+        // Externally mark rem1 as TAKEN before markAllMissedAsTaken runs
+        reminderDao.updateReminderStatus(rem1Id, ReminderStatus.TAKEN, "${todayIso}T19:00:00")
+
+        // Rapid double-tap on markAllMissedAsTaken
+        vm.markAllMissedAsTaken()
+        vm.markAllMissedAsTaken()
+
+        withTimeout(5_000) {
+            reminderDao.getAllReminders().first { list ->
+                list.any { it.id == rem2Id && it.status == ReminderStatus.TAKEN }
+            }
+        }
+        // Only rem2 should decrement stock (10 -> 9), rem1 was already TAKEN in DB
+        assertEquals(9, prescriptionDao.getMedicineById(med.id)?.stockCount)
+        assertEquals("${todayIso}T19:00:00", reminderDao.getReminderById(rem1Id)?.takenAt)
     }
 }
 

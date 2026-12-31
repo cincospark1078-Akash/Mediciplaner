@@ -192,4 +192,65 @@ class MedicineCardMissReasonTest {
             db.close()
         }
     }
+
+    @Test
+    fun homeViewModel_markAsMissed_doesNotOverwriteAlreadyTakenReminder() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, MediciDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val todayIso = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
+            val prescriptionDao = db.prescriptionDao()
+            val reminderDao = db.reminderDao()
+            val med = sampleMedicine(id = "med-miss-taken-guard")
+                .copy(prescriptionId = "pres-taken-guard", stockCount = 9, initialStock = 10, createdAt = "${todayIso}T08:00:00")
+            val sched = sampleSchedule(medicineId = med.id).copy(id = "sched-miss-taken-guard")
+            val reminderId = ReminderIdGenerator.generate(sched.id, todayIso)
+            val takenTimestamp = "${todayIso}T08:05:00"
+
+            runBlocking(Dispatchers.IO) {
+                prescriptionDao.insertPrescription(
+                    PrescriptionEntity(
+                        id = "pres-taken-guard",
+                        date = todayIso,
+                        createdAt = "${todayIso}T00:00:00"
+                    )
+                )
+                prescriptionDao.insertMedicine(med)
+                prescriptionDao.insertDoseSchedule(sched)
+                reminderDao.insertReminder(
+                    ReminderEntity(
+                        id = reminderId,
+                        doseScheduleId = sched.id,
+                        scheduledAt = "${todayIso}T08:00:00",
+                        status = ReminderStatus.TAKEN,
+                        takenAt = takenTimestamp,
+                        missReason = null
+                    )
+                )
+            }
+
+            val homeViewModel = HomeViewModel(
+                prescriptionRepository = PrescriptionRepository(prescriptionDao),
+                reminderRepository = ReminderRepository(reminderDao),
+                themePreferences = ThemePreferences(context)
+            )
+
+            homeViewModel.markAsMissed(reminderId, com.mediciplanner.app.data.local.entity.MissReason.FORGOTTEN)
+            homeViewModel.markAsMissed(reminderId)
+            composeTestRule.mainClock.advanceTimeBy(300)
+            composeTestRule.waitForIdle()
+            runBlocking(Dispatchers.IO) { kotlinx.coroutines.delay(150) }
+
+            val saved = runBlocking(Dispatchers.IO) { reminderDao.getReminderById(reminderId) }
+            assertNotNull(saved)
+            assertEquals(ReminderStatus.TAKEN, saved?.status)
+            assertEquals(takenTimestamp, saved?.takenAt)
+            assertNull(saved?.missReason)
+            assertEquals(9, runBlocking(Dispatchers.IO) { prescriptionDao.getMedicineById(med.id)?.stockCount })
+        } finally {
+            db.close()
+        }
+    }
 }

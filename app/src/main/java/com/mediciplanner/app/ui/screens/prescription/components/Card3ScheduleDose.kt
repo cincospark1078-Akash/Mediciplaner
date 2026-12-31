@@ -323,7 +323,7 @@ private fun ScheduleSectionItem(
 ) {
     val slotTag = schedule.slot.name.lowercase()
     val slotTitle = stringResource(getDoseSlotResId(schedule.slot))
-    val isIncomplete = isDraftScheduleIncomplete(schedule)
+    val isIncomplete = isDraftScheduleIncomplete(schedule, medicineType)
     val isDark = MediciTheme.colors.isDark
     val warningAccent = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning)
     val errorColor = MaterialTheme.colorScheme.error

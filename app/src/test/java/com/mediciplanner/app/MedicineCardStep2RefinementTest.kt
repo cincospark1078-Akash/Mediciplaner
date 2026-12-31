@@ -127,7 +127,7 @@ class MedicineCardStep2RefinementTest {
         composeTestRule.onNodeWithTag("medicine_form_0_interval_helper")
             .performScrollTo()
             .assertIsDisplayed()
-            .assertTextEquals("প্রেসক্রিপশনে নির্দেশিত বিরতি উল্লেখ করুন (যেমন: প্রতিদিন, ২ দিন পরপর বা ৩ দিন পরপর)")
+            .assertTextEquals("প্রেসক্রিপশনে নির্দেশিত বিরতি বেছে নিন।")
     }
 
     @Test
@@ -215,7 +215,7 @@ class MedicineCardStep2RefinementTest {
         composeTestRule.onNodeWithTag("interval_helper_text")
             .performScrollTo()
             .assertIsDisplayed()
-            .assertTextEquals("প্রেসক্রিপশনে নির্দেশিত বিরতি উল্লেখ করুন (যেমন: প্রতিদিন, ২ দিন পরপর বা ৩ দিন পরপর)")
+            .assertTextEquals("প্রেসক্রিপশনে নির্দেশিত বিরতি বেছে নিন।")
     }
 
     @Test
@@ -364,7 +364,7 @@ class MedicineCardStep2RefinementTest {
             .assertTextEquals("প্রতি কত দিনে একবার সেবন করবেন, সেই সংখ্যা লিখুন")
         composeTestRule.onNodeWithTag("medicine_form_0_custom_interval_hint")
             .assertIsDisplayed()
-            .assertTextEquals("১ লিখলে ১ দিন পরপর (প্রতিদিন), ২ লিখলে ২ দিন পরপর, ৩ লিখলে ৩ দিন পরপর।")
+            .assertTextEquals("১ = প্রতিদিন, ২ = ২ দিন পরপর, ৩ = ৩ দিন পরপর।")
         composeTestRule.onNodeWithTag("medicine_form_0_custom_interval_input")
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("")))
             .assertTextEquals("যেমন: ৪, ১৪ বা ৩০", "")

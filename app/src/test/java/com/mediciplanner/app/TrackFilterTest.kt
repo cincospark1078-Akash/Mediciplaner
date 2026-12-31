@@ -834,11 +834,19 @@ class TrackFilterTest {
         assertEquals("", viewModel.nameQuery.value)
         composeTestRule.onNodeWithTag("track_advance_filter_reset_button").assertIsNotEnabled()
 
-        // Select FoodRule via multi-select, verify summary, then clear via sticky footer Reset and close via header X
+        // Select FoodRule via multi-select in the same session -> stale conflict notice must NOT reappear
         composeTestRule.onNodeWithTag("track_food_rule_filter_option_before").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("track_food_rule_filter_option_after").performScrollTo().performClick()
         composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("track_advance_filter_conflict_notice").assertDoesNotExist()
         composeTestRule.onNodeWithTag("track_multi_filter_food_rule_value").assertTextEquals("একাধিক (২)")
+        composeTestRule.onNodeWithTag("track_advance_filter_reset_button").assertIsEnabled().performClick()
+        composeTestRule.waitForIdle()
+        assertTrue(viewModel.selectedFoodRules.value.isEmpty())
+        composeTestRule.onNodeWithTag("track_advance_filter_conflict_notice").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("track_food_rule_filter_option_before").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("track_advance_filter_conflict_notice").assertDoesNotExist()
         composeTestRule.onNodeWithTag("track_advance_filter_reset_button").assertIsEnabled().performClick()
         composeTestRule.waitForIdle()
         assertTrue(viewModel.selectedFoodRules.value.isEmpty())
@@ -1394,7 +1402,10 @@ class TrackFilterTest {
             .performScrollTo()
             .assertIsDisplayed()
         composeTestRule.onAllNodesWithText(context.getString(R.string.track_upcoming_date_banner))
-            .assertCountEquals(1)
+            .assertCountEquals(0)
+        composeTestRule.onNodeWithText(context.getString(R.string.track_future_empty_state_desc))
+            .performScrollTo()
+            .assertIsDisplayed()
 
         // Apply filter -> filter-specific empty copy
         viewModel.toggleTypeFilter(MedicineType.TABLET)
@@ -1415,7 +1426,10 @@ class TrackFilterTest {
             .performScrollTo()
             .assertIsDisplayed()
         composeTestRule.onAllNodesWithText(context.getString(R.string.track_upcoming_date_banner))
-            .assertCountEquals(1)
+            .assertCountEquals(0)
+        composeTestRule.onNodeWithText(context.getString(R.string.track_future_empty_state_desc))
+            .performScrollTo()
+            .assertIsDisplayed()
     }
 
     @Test

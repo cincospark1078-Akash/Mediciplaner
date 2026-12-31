@@ -443,7 +443,7 @@ class MedicineCardFixesTest {
             .onNodeWithTag("medicine_card_refill_needed_${medShort.id}", useUnmergedTree = true)
             .performScrollTo()
             .assertIsDisplayed()
-            .assertTextEquals("মজুদ পূরণ প্রয়োজন")
+            .assertTextEquals("মজুত পূরণ প্রয়োজন")
             .fetchSemanticsNode()
 
         val textLayouts = mutableListOf<TextLayoutResult>()

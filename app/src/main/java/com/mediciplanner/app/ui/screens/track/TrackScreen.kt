@@ -560,8 +560,10 @@ fun TrackScreen(
                             subtitle = stringResource(
                                 when {
                                     isFilteredEmpty -> R.string.track_filtered_empty_desc
-                                    isFutureDate -> R.string.track_upcoming_date_banner
-                                    else -> R.string.empty_track_desc
+                                    !uiState.hasAnyScheduledMedicine -> R.string.empty_track_desc
+                                    isFutureDate -> R.string.track_future_empty_state_desc
+                                    uiState.isPastDate -> R.string.track_past_empty_state_desc
+                                    else -> R.string.track_today_empty_state_desc
                                 }
                             ),
                             illustrationStyle = EmptyStateIllustrationStyle.PLANT_WELLNESS,
@@ -1408,7 +1410,20 @@ private fun AdvanceFilterSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val allLabel = stringResource(R.string.filter_slot_all)
-    val hadFiltersOnOpen = remember { hasAnyActiveFilters }
+    var hadFiltersOnOpen by remember { mutableStateOf(hasAnyActiveFilters) }
+    val handleClearAllFilters: () -> Unit = {
+        hadFiltersOnOpen = false
+        onClearAllFilters()
+    }
+    val handleDismiss: () -> Unit = {
+        hadFiltersOnOpen = false
+        onDismiss()
+    }
+    LaunchedEffect(hasAnyActiveFilters) {
+        if (!hasAnyActiveFilters) {
+            hadFiltersOnOpen = false
+        }
+    }
 
     val slotSummaryText = when (selectedSlots.size) {
         0 -> allLabel
@@ -1460,7 +1475,7 @@ private fun AdvanceFilterSheet(
     )
 
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = handleDismiss,
         sheetState = sheetState,
         containerColor = MediciTheme.colors.card,
         scrimColor = modalBackdropScrimColor(
@@ -1499,7 +1514,7 @@ private fun AdvanceFilterSheet(
                 )
 
                 IconButton(
-                    onClick = onDismiss,
+                    onClick = handleDismiss,
                     modifier = Modifier.testTag("track_advance_filter_close_button")
                 ) {
                     Icon(
@@ -1545,7 +1560,7 @@ private fun AdvanceFilterSheet(
                             modifier = Modifier.weight(1f)
                         )
                         TextButton(
-                            onClick = onClearAllFilters,
+                            onClick = handleClearAllFilters,
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                             modifier = Modifier
                                 .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
@@ -1731,7 +1746,7 @@ private fun AdvanceFilterSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 OutlinedButton(
-                    onClick = onClearAllFilters,
+                    onClick = handleClearAllFilters,
                     enabled = hasAnyActiveFilters,
                     shape = RoundedCornerShape(16.dp),
                     border = BorderStroke(
@@ -1755,7 +1770,7 @@ private fun AdvanceFilterSheet(
                 }
 
                 Button(
-                    onClick = onDismiss,
+                    onClick = handleDismiss,
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MediciTheme.colors.actionButtonFill,
@@ -2399,17 +2414,13 @@ private fun DateStrip(
 
 /**
  * 2. Missed Dose Summary Card:
- * - State A (Has Missed Doses):
- *   - Background: Soft Amber (#F59E0B with 0.15f alpha)
- *   - Border: Soft Amber (#F59E0B)
- *   - Icon: Warning/Alert icon tinted Amber
- *   - Text: "আজ [সংখ্যা]টি ডোজ মিস হয়েছে"
- *   - Tapping opens ModalBottomSheet
- * - State B (All Good):
- *   - Background: Mint Green (#22C55E with 0.15f alpha)
- *   - Border: Mint Green (#22C55E)
- *   - Icon: CheckCircle tinted Mint Green
- *   - Text: "আজ কোনো ডোজ মিস হয়নি, সময়মতো সব খাওয়া হয়েছে!"
+ * - No scheduled medicines: Neutral info banner (`track_no_medicines_banner`); clickable when
+ *   `onAddPrescription != null` (visible CTA lives in EmptyStateView to avoid duplicate copy).
+ * - Scheduled medicines exist, 0 doses on selected date: Date-aware neutral status banner.
+ * - Future date with scheduled doses: Neutral upcoming-date banner (`track_upcoming_date_banner`).
+ * - Has missed doses (today/past): Amber warning banner; tapping opens ModalBottomSheet.
+ * - All doses taken (today/past): Mint green success banner.
+ * - Pending doses remaining (today/past): Neutral remaining-count banner.
  */
 @Composable
 private fun MissedDoseSummaryCard(
@@ -2474,7 +2485,6 @@ private fun MissedDoseSummaryCard(
     }
     val summarySubtitle = when {
         hasMissed -> stringResource(R.string.track_missed_tap_action)
-        isNoMedicines && onAddPrescription != null -> stringResource(R.string.track_no_medicines_tap_action)
         else -> null
     }
     val summaryIcon = when {

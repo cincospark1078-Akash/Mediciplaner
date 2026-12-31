@@ -507,4 +507,87 @@ class MedicineCardStep3RefinementTest {
             .assertIsDisplayed()
             .assertTextEquals("অসম্পূর্ণ")
     }
+
+    @Test
+    fun card3ScheduleDose_collapsedSlotHidesIncompleteWhenTypeSelectedEvenIfDraftDoseUnitBlank() {
+        var medicineState by mutableStateOf(
+            DraftMedicine(
+                name = "Napa",
+                type = MedicineType.TABLET,
+                schedules = listOf(
+                    DraftSchedule(
+                        slot = DoseSlot.MORNING,
+                        time = "08:00",
+                        doseAmount = "1",
+                        doseUnit = "",
+                        isExpanded = false,
+                        foodRule = FoodRule.AFTER
+                    )
+                ),
+                durationDays = "5"
+            )
+        )
+
+        composeTestRule.setContent {
+            MediciTheme {
+                Card3ScheduleDose(
+                    draftMedicine = medicineState,
+                    onToggleSlot = {},
+                    onToggleExpanded = {},
+                    onTimeChanged = { _, _ -> },
+                    onAmountChanged = { _, _ -> },
+                    onUnitChanged = { _, _ -> },
+                    onSlotFoodRuleChanged = { _, _ -> }
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        // Valid time, doseAmount, foodRule with non-null MedicineType.TABLET and blank doseUnit -> no "অসম্পূর্ণ"
+        composeTestRule.onNodeWithTag("schedule_incomplete_morning").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("schedule_summary_morning", useUnmergedTree = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextContains("১ টি", substring = true)
+
+        // When MedicineType is null and doseUnit is blank -> "অসম্পূর্ণ" MUST appear
+        medicineState = medicineState.copy(type = null)
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("schedule_incomplete_morning", useUnmergedTree = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextEquals("অসম্পূর্ণ")
+
+        // Restoring MedicineType clears badge; missing foodRule brings it back
+        medicineState = medicineState.copy(
+            type = MedicineType.TABLET,
+            schedules = listOf(medicineState.schedules[0].copy(foodRule = null))
+        )
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("schedule_incomplete_morning", useUnmergedTree = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextEquals("অসম্পূর্ণ")
+
+        // Invalid doseAmount ("0") with valid type and foodRule -> "অসম্পূর্ণ" MUST appear
+        medicineState = medicineState.copy(
+            schedules = listOf(medicineState.schedules[0].copy(doseAmount = "0", foodRule = FoodRule.AFTER))
+        )
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("schedule_incomplete_morning", useUnmergedTree = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextEquals("অসম্পূর্ণ")
+
+        // Blank time with valid type, doseAmount, and foodRule -> "অসম্পূর্ণ" MUST appear
+        medicineState = medicineState.copy(
+            schedules = listOf(medicineState.schedules[0].copy(time = "", doseAmount = "1", foodRule = FoodRule.AFTER))
+        )
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("schedule_incomplete_morning", useUnmergedTree = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextEquals("অসম্পূর্ণ")
+    }
 }
+

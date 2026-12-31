@@ -26,8 +26,13 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import java.util.concurrent.ConcurrentHashMap
 
 class ReminderReceiver : BroadcastReceiver() {
+
+    companion object {
+        private val inFlightReminderIds = ConcurrentHashMap.newKeySet<String>()
+    }
 
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action
@@ -188,46 +193,50 @@ class ReminderReceiver : BroadcastReceiver() {
         val scheduler = ReminderScheduler(context)
         scheduler.cancelReminder(reminderId)
 
-        // 3. Update Room Database status to TAKEN and takenAt = currentTime
+        // 3. Update Room Database status to TAKEN and takenAt = currentTime (idempotent)
+        if (!inFlightReminderIds.add(reminderId)) return
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val db = MediciDatabase.getDatabase(context)
                 val existing = db.reminderDao().getReminderById(reminderId)
+                if (existing == null || existing.status == ReminderStatus.TAKEN) {
+                    Log.d("ReminderReceiver", "Skipped mark-taken for $reminderId (missing or already TAKEN)")
+                    return@launch
+                }
                 val nowIso = LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
                 db.reminderDao().updateReminderStatus(reminderId, ReminderStatus.TAKEN, nowIso)
-                if (existing != null && existing.status != ReminderStatus.TAKEN) {
-                    val stockResult = db.prescriptionDao().decrementStockForSchedule(existing.doseScheduleId)
-                    if (stockResult != null && stockResult.crossedLowStockThreshold) {
-                        val patientName = PatientNotificationLabel.resolve(context, existing.patientId)
-                        val accentColor = NotificationHelper.resolveNotificationAccentColor(context)
-                        NotificationHelper.showLowStockNotification(
-                            context = AppLanguage.localizedContext(context),
-                            medicineId = stockResult.medicine.id,
-                            medicineName = stockResult.medicine.name,
-                            patientName = patientName,
-                            daysRemaining = stockResult.daysRemaining,
-                            accentColor = accentColor
+                val stockResult = db.prescriptionDao().decrementStockForSchedule(existing.doseScheduleId)
+                if (stockResult != null && stockResult.crossedLowStockThreshold) {
+                    val patientName = PatientNotificationLabel.resolve(context, existing.patientId)
+                    val accentColor = NotificationHelper.resolveNotificationAccentColor(context)
+                    NotificationHelper.showLowStockNotification(
+                        context = AppLanguage.localizedContext(context),
+                        medicineId = stockResult.medicine.id,
+                        medicineName = stockResult.medicine.name,
+                        patientName = patientName,
+                        daysRemaining = stockResult.daysRemaining,
+                        accentColor = accentColor
+                    )
+                }
+                val knownMedicine = stockResult?.medicine
+                if (knownMedicine == null || (!knownMedicine.isAsNeeded && knownMedicine.durationDays == null)) {
+                    val affectedMedicineId = knownMedicine?.id
+                        ?: db.prescriptionDao().getDoseScheduleById(existing.doseScheduleId)?.medicineId
+                    if (affectedMedicineId != null) {
+                        OngoingReminderRecalculator.recalculateOngoingRemindersForMedicine(
+                            medicineId = affectedMedicineId,
+                            prescriptionRepository = PrescriptionRepository(db.prescriptionDao()),
+                            reminderRepository = ReminderRepository(db.reminderDao()),
+                            reminderScheduler = scheduler
                         )
-                    }
-                    val knownMedicine = stockResult?.medicine
-                    if (knownMedicine == null || (!knownMedicine.isAsNeeded && knownMedicine.durationDays == null)) {
-                        val affectedMedicineId = knownMedicine?.id
-                            ?: db.prescriptionDao().getDoseScheduleById(existing.doseScheduleId)?.medicineId
-                        if (affectedMedicineId != null) {
-                            OngoingReminderRecalculator.recalculateOngoingRemindersForMedicine(
-                                medicineId = affectedMedicineId,
-                                prescriptionRepository = PrescriptionRepository(db.prescriptionDao()),
-                                reminderRepository = ReminderRepository(db.reminderDao()),
-                                reminderScheduler = scheduler
-                            )
-                        }
                     }
                 }
                 Log.d("ReminderReceiver", "Marked reminder $reminderId as TAKEN in database")
             } catch (e: Exception) {
                 Log.e("ReminderReceiver", "Error updating reminder status in database", e)
             } finally {
+                inFlightReminderIds.remove(reminderId)
                 pendingResult?.finish()
             }
         }
@@ -383,9 +392,13 @@ class ReminderReceiver : BroadcastReceiver() {
                     val patientName = PatientNotificationLabel.resolve(context, patientId)
                     val affectedMedicineIds = mutableSetOf<String>()
                     for (reminderId in pendingIds) {
-                        val existing = reminderDao.getReminderById(reminderId)
-                        reminderDao.updateReminderStatus(reminderId, ReminderStatus.TAKEN, nowIso)
-                        if (existing != null && existing.status != ReminderStatus.TAKEN) {
+                        if (!inFlightReminderIds.add(reminderId)) continue
+                        try {
+                            val existing = reminderDao.getReminderById(reminderId)
+                            if (existing == null || existing.status == ReminderStatus.TAKEN) {
+                                continue
+                            }
+                            reminderDao.updateReminderStatus(reminderId, ReminderStatus.TAKEN, nowIso)
                             val stockResult = prescriptionDao.decrementStockForSchedule(existing.doseScheduleId)
                             if (stockResult != null && stockResult.crossedLowStockThreshold) {
                                 val accentColor = NotificationHelper.resolveNotificationAccentColor(context)
@@ -406,6 +419,8 @@ class ReminderReceiver : BroadcastReceiver() {
                                     affectedMedicineIds.add(medId)
                                 }
                             }
+                        } finally {
+                            inFlightReminderIds.remove(reminderId)
                         }
                     }
                     if (affectedMedicineIds.isNotEmpty()) {

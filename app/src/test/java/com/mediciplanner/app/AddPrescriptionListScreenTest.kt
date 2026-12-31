@@ -141,7 +141,7 @@ class AddPrescriptionListScreenTest {
         composeTestRule.onNodeWithTag("add_prescription_close_button").assertIsDisplayed()
         composeTestRule.onNodeWithTag("add_prescription_title")
             .assertIsDisplayed()
-            .assertTextEquals("প্রেস্ক্রিপশন তৈরি করুন")
+            .assertTextEquals("প্রেসক্রিপশন তৈরি করুন")
         composeTestRule.onNodeWithTag("add_prescription_edit_badge").assertDoesNotExist()
         composeTestRule.onNodeWithTag("not_scannable_card").assertIsDisplayed()
         composeTestRule.onNodeWithTag("create_manually_button").assertIsDisplayed()
@@ -694,7 +694,7 @@ class AddPrescriptionListScreenTest {
 
         assertTrue(dismissed)
         assertEquals(
-            "প্রেস্ক্রিপশন সেভ হয়েছে। 'প্রেস্ক্রিপশন' ট্যাবে দেখুন।",
+            "প্রেসক্রিপশন সেভ হয়েছে। 'প্রেসক্রিপশন' ট্যাবে দেখুন।",
             ShadowToast.getTextOfLatestToast()
         )
 
@@ -820,7 +820,7 @@ class AddPrescriptionListScreenTest {
 
         assertTrue(dismissed)
         assertEquals(
-            "প্রেস্ক্রিপশন আপডেট হয়েছে। 'প্রেস্ক্রিপশন' ট্যাবে দেখুন।",
+            "প্রেসক্রিপশন আপডেট হয়েছে। 'প্রেসক্রিপশন' ট্যাবে দেখুন।",
             ShadowToast.getTextOfLatestToast()
         )
 
@@ -1298,7 +1298,7 @@ class AddPrescriptionListScreenTest {
             .assertTextEquals("প্রতি কত দিনে একবার গ্রহণ করবেন, সেই সংখ্যা লিখুন")
         composeTestRule.onNodeWithTag("medicine_form_0_custom_interval_hint")
             .assertIsDisplayed()
-            .assertTextEquals("১ লিখলে ১ দিন পরপর (প্রতিদিন), ২ লিখলে ২ দিন পরপর, ৩ লিখলে ৩ দিন পরপর।")
+            .assertTextEquals("১ = প্রতিদিন, ২ = ২ দিন পরপর, ৩ = ৩ দিন পরপর।")
         composeTestRule.onNodeWithTag("medicine_form_0_custom_interval_input")
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("")))
         composeTestRule.onNodeWithTag("medicine_form_0_custom_interval_confirm").assertIsNotEnabled()

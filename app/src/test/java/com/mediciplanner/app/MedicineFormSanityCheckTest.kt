@@ -217,7 +217,7 @@ class MedicineFormSanityCheckTest {
         composeTestRule.onNodeWithTag("medicine_form_0_stock_dose_mismatch_warning")
             .performScrollTo()
             .assertIsDisplayed()
-            .assertTextEquals("আপনার মজুদ (স্টক) এক ডোজের চেয়ে কম, আবার চেক করুন।")
+            .assertTextEquals("আপনার মজুত (স্টক) এক ডোজের চেয়ে কম, আবার চেক করুন।")
 
         // stock = 5 == dose -> warning disappears
         stateHolder.value = stateHolder.value.copy(stockCount = 5)

@@ -538,6 +538,11 @@ class TrackSlotAlignmentUiTest {
         composeTestRule.onNodeWithText(context.getString(R.string.track_today_no_scheduled_doses))
             .performScrollTo()
             .assertIsDisplayed()
+        composeTestRule.onNodeWithText(context.getString(R.string.track_today_empty_state_desc))
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText(context.getString(R.string.empty_track_desc))
+            .assertDoesNotExist()
         composeTestRule.onNodeWithText(context.getString(R.string.track_no_missed_doses))
             .assertDoesNotExist()
         composeTestRule.onNodeWithText(context.getString(R.string.track_all_good_message))
@@ -557,10 +562,15 @@ class TrackSlotAlignmentUiTest {
         composeTestRule.onNodeWithText(context.getString(R.string.track_past_no_scheduled_doses))
             .performScrollTo()
             .assertIsDisplayed()
+        composeTestRule.onNodeWithText(context.getString(R.string.track_past_empty_state_desc))
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText(context.getString(R.string.empty_track_desc))
+            .assertDoesNotExist()
         composeTestRule.onNodeWithText(context.getString(R.string.track_past_no_missed_doses))
             .assertDoesNotExist()
 
-        // Future empty date: top banner shows track_future_no_scheduled_doses, and track_upcoming_date_banner appears only once (in EmptyStateView)
+        // Future empty date: top banner shows track_future_no_scheduled_doses, EmptyStateView uses consistent future empty description
         vm.selectDate(futureEmptyDate)
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
             try {
@@ -575,7 +585,10 @@ class TrackSlotAlignmentUiTest {
             .performScrollTo()
             .assertIsDisplayed()
         composeTestRule.onAllNodesWithText(context.getString(R.string.track_upcoming_date_banner))
-            .assertCountEquals(1)
+            .assertCountEquals(0)
+        composeTestRule.onNodeWithText(context.getString(R.string.track_future_empty_state_desc))
+            .performScrollTo()
+            .assertIsDisplayed()
     }
 
     @Test
@@ -938,6 +951,11 @@ class TrackSlotAlignmentUiTest {
         composeTestRule.onNodeWithText(context.getString(R.string.track_past_no_scheduled_doses))
             .performScrollTo()
             .assertIsDisplayed()
+        composeTestRule.onNodeWithText(context.getString(R.string.track_past_empty_state_desc))
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText(context.getString(R.string.empty_track_desc))
+            .assertDoesNotExist()
 
         // Tap future empty date in DateStrip
         composeTestRule.onNodeWithTag("date_strip_row")
@@ -951,7 +969,10 @@ class TrackSlotAlignmentUiTest {
             .performScrollTo()
             .assertIsDisplayed()
         composeTestRule.onAllNodesWithText(context.getString(R.string.track_upcoming_date_banner))
-            .assertCountEquals(1)
+            .assertCountEquals(0)
+        composeTestRule.onNodeWithText(context.getString(R.string.track_future_empty_state_desc))
+            .performScrollTo()
+            .assertIsDisplayed()
 
         // Tap today in DateStrip -> active dose card returns
         composeTestRule.onNodeWithTag("date_strip_row")

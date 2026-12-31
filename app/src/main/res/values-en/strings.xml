@@ -84,7 +84,6 @@
     <string name="field_location_placeholder">Hospital or clinic name</string>
     <string name="error_date_required">Select a date</string>
     <string name="error_at_least_one_medicine">At least one medicine is required</string>
-    <string name="action_scan_prescription">Scan prescription</string>
     <string name="ocr_scanning_in_progress">Scanning image...</string>
     <string name="ocr_scanned_text_title">Scanned text</string>
     <string name="ocr_view_full_text">View full text</string>
@@ -96,7 +95,7 @@
     <string name="action_add_prescription_unified">Add prescription</string>
     <string name="ocr_scan_with_camera">Scan with camera</string>
     <string name="ocr_upload_from_gallery">Upload from files</string>
-    <string name="ocr_upload_drive_helper">To upload from Google Drive, the Google Drive app must be installed and signed in on this device. If you cannot see the file, save it to Downloads and select it from there.</string>
+    <string name="ocr_upload_drive_helper">Sign in to Google Drive to upload from it; if unavailable, save to Downloads first.</string>
     <string name="ocr_review_title">Review the medicines</string>
     <string name="ocr_review_subtitle">Correct the scanned medicine names, doses and food rules if needed</string>
     <string name="ocr_review_original_image">Original prescription image (tap to view)</string>
@@ -108,7 +107,7 @@
     <string name="ocr_review_add_all">Add all</string>
     <string name="ocr_review_cancel">Cancel</string>
     <string name="ocr_review_empty_title">No medicines detected</string>
-    <string name="ocr_review_empty_desc">Tap the \u0027Add new medicine\u0027 button below to add a medicine manually</string>
+    <string name="ocr_review_empty_desc">Tap the \'Add new medicine\' button below to add a medicine manually</string>
     <string name="ocr_review_empty_error">Enter at least one medicine name</string>
     <string name="ocr_review_select_rule_chip">Select rule</string>
     <string name="ocr_review_food_rule_missing_error">Please select the food rule for every medicine.</string>
@@ -129,7 +128,7 @@
     <string name="add_prescription_close_desc">Close</string>
     <string name="add_prescription_base_info_header">General information</string>
     <string name="add_prescription_medicines_header">Medicine list</string>
-    <string name="add_prescription_empty_medicines_hint">Tap the \u0027Add new medicine\u0027 button below to add a medicine</string>
+    <string name="add_prescription_empty_medicines_hint">Tap the \'Add new medicine\' button below to add a medicine</string>
     <string name="add_prescription_add_medicine">Add new medicine</string>
     <string name="add_prescription_save">Save</string>
     <string name="upload_prescription_step_title">Upload prescription</string>
@@ -158,8 +157,6 @@
     <string name="field_medicine_type">Medicine type *</string>
     <string name="field_medicine_type_placeholder">Select medicine type</string>
     <string name="field_strength">Strength / potency (optional)</string>
-    <string name="field_strength_placeholder">e.g. 500</string>
-    <string name="field_strength_unit">Strength unit</string>
     <string name="error_name_required">Enter the medicine name and strength</string>
     <string name="error_type_required">Select the medicine type</string>
 
@@ -170,8 +167,6 @@
     <string name="field_time_picker">Time</string>
     <string name="field_dose_amount_ingested">Amount to take *</string>
     <string name="field_dose_amount_administered">Amount to use *</string>
-    <string name="field_dose_amount_placeholder">e.g. 1</string>
-    <string name="field_dose_unit">Dose unit *</string>
     <string name="dose_unit_select_desc">Select dose unit</string>
     <string name="field_food_rule">Food rule</string>
     <string name="rule_consumption">Intake rule</string>
@@ -231,12 +226,12 @@
     <string name="interval_custom_dialog_title">Custom interval (days)</string>
     <string name="interval_custom_dialog_helper_ingested">Enter how many days apart you will take it</string>
     <string name="interval_custom_dialog_helper_administered">Enter how many days apart you will use it</string>
-    <string name="interval_custom_dialog_rule_hint">1 means every day, 2 means every 2 days, 3 means every 3 days.</string>
+    <string name="interval_custom_dialog_rule_hint">1 = every day, 2 = every 2 days, 3 = every 3 days.</string>
     <string name="interval_custom_placeholder">e.g. 4, 14 or 30</string>
     <string name="interval_custom_confirm">OK</string>
     <string name="interval_custom_cancel">Cancel</string>
     <string name="interval_custom_every_n_days">Every %1$s days</string>
-    <string name="interval_helper_text">Enter the interval stated in the prescription (e.g. every day, every 2 days, or every 3 days)</string>
+    <string name="interval_helper_text">Choose the interval stated in the prescription.</string>
     <string name="error_interval_greater_than_duration">The interval cannot be longer than the duration</string>
 
     <!-- Carousel Footer & Actions -->
@@ -247,7 +242,6 @@
     <string name="action_review_save">Review and save</string>
     <string name="action_saving">Saving...</string>
     <string name="save_success_message">Prescription saved successfully</string>
-    <string name="prescription_saved_success">Your prescription has been saved successfully</string>
     <string name="error_save_generic">There was a problem saving the prescription</string>
     <string name="medicines_added_count">%1$d medicines added</string>
     <string name="close_carousel">Close</string>
@@ -324,7 +318,6 @@
     <string name="status_missed">Missed</string>
     <string name="action_more_options">More options</string>
     <string name="action_completed">Completed</string>
-    <string name="field_strength_hint">Example: 500</string>
     <string name="error_strength_required">Enter the strength</string>
     <string name="error_strength_unit_required">Select a unit</string>
     <string name="field_medicine_image">Medicine photo (optional)</string>
@@ -335,7 +328,6 @@
     <string name="action_remove_photo">Remove photo</string>
     <string name="action_replace_photo">Change photo</string>
     <string name="dose_hint_example">e.g. 1, 0.5, 1/2</string>
-    <string name="field_dose_amount_hint">How much will you take?</string>
     <string name="error_dose_amount_required">Enter the dose amount</string>
     <string name="error_dose_amount_invalid">Enter a valid dose amount (e.g. 1, 0.5, 1/2)</string>
     <string name="error_dose_unit_required">Select a dose unit</string>
@@ -348,7 +340,6 @@
     <string name="swatch_container_bn">Container</string>
     <string name="swatch_surface_bn">Surface</string>
     <string name="swatch_text_bn">Text</string>
-    <string name="strength_helper_text">Write the strength shown on the bottle or packaging</string>
     <string name="medicine_detail_duration">%1$s days</string>
     <string name="medicine_detail_time_slot">• %1$s (%2$s) - %3$s %4$s</string>
     <string name="medicine_stock_badge">Stock: %1$s pcs</string>
@@ -363,8 +354,6 @@
     <string name="day_thu">Thu</string>
     <string name="day_fri">Fri</string>
     <string name="day_sat">Sat</string>
-    <string name="track_schedule_title">Schedule</string>
-    <string name="track_missed_doses_title">Missed dose alert</string>
     <string name="track_no_missed_doses">No missed doses today. Stay well!</string>
     <string name="track_missed_doses_count">%1$s doses missed</string>
     <string name="track_missed_doses_summary">%1$s doses missed today</string>
@@ -375,16 +364,14 @@
     <string name="track_past_no_missed_doses">No missed doses on this day</string>
     <string name="track_upcoming_date_banner">This date has not arrived yet — it is not time for these doses.</string>
     <string name="track_no_medicines_banner">No medicines have been added to the list yet</string>
-    <string name="track_no_medicines_tap_action">Tap to add a prescription</string>
     <string name="track_today_no_scheduled_doses">No doses scheduled for today</string>
     <string name="track_past_no_scheduled_doses">No doses were scheduled on this day</string>
     <string name="track_future_no_scheduled_doses">No doses are scheduled for this date yet</string>
+    <string name="track_future_empty_state_desc">No medicine schedules are active on this date. Return to today to view current doses.</string>
+    <string name="track_today_empty_state_desc">No medicine schedules are active today. Select another date to view your scheduled doses.</string>
+    <string name="track_past_empty_state_desc">No medicine schedules were active on this day. Return to today to view current doses.</string>
     <string name="track_missed_tap_action">Tap to see details</string>
-    <string name="track_date_strip_today">Today</string>
-    <string name="track_all_completed">All of today\'s medicines are taken</string>
     <string name="track_status_upcoming">Upcoming</string>
-    <string name="track_recorded_doses_title">Tracked medicines</string>
-    <string name="status_pending_label">Pending</string>
     <string name="status_missed_label">Missed</string>
     <string name="status_taken_label">Taken</string>
     <string name="status_taken_time">Taken · %1$s</string>
@@ -448,7 +435,6 @@
     <string name="followup_type_test">Test</string>
     <string name="followup_add_action">New follow-up</string>
     <string name="followup_reminder_on">Reminder on</string>
-    <string name="followup_reminder_time_hint">A notification will be sent at the set time</string>
     <string name="followup_dialog_title">New follow-up</string>
     <string name="followup_edit_dialog_title">Edit follow-up</string>
     <string name="followup_input_title">Title / doctor\'s name *</string>
@@ -680,13 +666,10 @@
     <string name="track_search_action_desc">Search</string>
     <string name="track_filters_button_label">Filter</string>
     <string name="track_advance_filter_title">Advanced filter</string>
-    <string name="track_advance_filter_subtitle">Sort by schedule, type and food rule</string>
     <string name="track_advance_filter_apply">Apply</string>
     <string name="track_advance_filter_close_desc">Close</string>
     <string name="track_advance_filter_conflict_notice">Showing results combined with the previous filters</string>
     <string name="track_advance_filter_quick_clear">Clear</string>
-    <string name="track_advance_filter_quick_section">Quick filters</string>
-    <string name="track_advance_filter_multi_section">Multiple selection</string>
     <string name="track_advance_filter_multiple_count">Multiple (%1$s)</string>
     <string name="track_filtered_empty_title">No doses match the selected filters</string>
     <string name="track_remove_filter_desc">Remove %1$s filter</string>
@@ -842,7 +825,6 @@
     <string name="additional_info_collapse_desc">Hide additional information</string>
 
     <!-- Dose sanity & helper strings -->
-    <string name="strength_field_helper_text">Enter the medicine strength (e.g. 500 mg)</string>
     <string name="dose_amount_helper_text">How many or how much to take at once (e.g. 1 / 5 mL)</string>
     <string name="dose_hint_tablet_capsule">e.g. 1, 0.5, 1/2</string>
     <string name="dose_hint_syrup">e.g. 5, 10</string>
