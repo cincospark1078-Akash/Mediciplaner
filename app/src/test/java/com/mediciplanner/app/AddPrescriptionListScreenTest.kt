@@ -328,8 +328,20 @@ class AddPrescriptionListScreenTest {
             }
         }
         composeTestRule.waitForIdle()
-        composeTestRule.waitUntil(timeoutMillis = 20_000) {
-            composeTestRule.onAllNodesWithTag("medicine_form_card_content_1").fetchSemanticsNodes().isNotEmpty()
+        try {
+            composeTestRule.waitUntil(timeoutMillis = 20_000) {
+                composeTestRule.onAllNodesWithTag("medicine_form_card_content_1").fetchSemanticsNodes().isNotEmpty()
+            }
+        } catch (t: Throwable) {
+            fun n(tag: String) = composeTestRule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().size
+            throw AssertionError(
+                "DIAG meds=${viewModel.draftPrescription.value.medicines.size} " +
+                    "selected=${viewModel.selectedMedicineIndex.value} " +
+                    "editingMed=${viewModel.editingMedicineId.value != null} " +
+                    "list=${n("add_prescription_lazy_column")} card0=${n("medicine_form_card_0")} " +
+                    "card1=${n("medicine_form_card_1")} content0=${n("medicine_form_card_content_0")}",
+                t
+            )
         }
 
         composeTestRule.onNodeWithTag("add_prescription_edit_badge").assertIsDisplayed()

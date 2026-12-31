@@ -408,8 +408,20 @@ class AsNeededMedicineUiTest {
             }
         }
 
-        composeTestRule.waitUntil(timeoutMillis = 20_000) {
-            composeTestRule.hasTag("prescription_card_$presId")
+        try {
+            composeTestRule.waitUntil(timeoutMillis = 20_000) {
+                composeTestRule.hasTag("prescription_card_$presId")
+            }
+        } catch (t: Throwable) {
+            val rows = runBlocking {
+                app.prescriptionRepository.prescriptionsWithMedicinesForPatient(patientId).first().size
+            }
+            val active = runBlocking { app.activePatientRepository.activePatientId.first() }
+            throw AssertionError(
+                "DIAG rows=$rows patient=$patientId active=$active " +
+                    "screen=${composeTestRule.hasTag("prescription_list_screen")}",
+                t
+            )
         }
         composeTestRule.onNodeWithTag("prescription_card_$presId").performClick()
 
