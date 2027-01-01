@@ -494,10 +494,12 @@ class SlotGroupReminderReceiverTest {
             val rem = withContext(Dispatchers.IO) { db.reminderDao().getReminderById("rem-dup-pending") }
             rem?.status == ReminderStatus.TAKEN
         }
+        // Stock is written after the status, so wait for it before asserting.
+        awaitCondition { withContext(Dispatchers.IO) { db.prescriptionDao().getMedicineById("med-dup")?.stockCount } == 9 }
+        assertEquals(9, withContext(Dispatchers.IO) { db.prescriptionDao().getMedicineById("med-dup")?.stockCount })
         val firstTakenAt = withContext(Dispatchers.IO) {
             db.reminderDao().getReminderById("rem-dup-pending")?.takenAt
         }
-        assertEquals(9, withContext(Dispatchers.IO) { db.prescriptionDao().getMedicineById("med-dup")?.stockCount })
 
         // Re-sending ACTION_MARK_TAKEN for an already-TAKEN reminder preserves takenAt and stock
         val alreadyTakenIntent = Intent(context, ReminderReceiver::class.java).apply {
@@ -510,6 +512,8 @@ class SlotGroupReminderReceiverTest {
         val remTaken = withContext(Dispatchers.IO) { db.reminderDao().getReminderById("rem-dup-taken") }
         assertEquals(ReminderStatus.TAKEN, remTaken?.status)
         assertEquals(initialTakenAt, remTaken?.takenAt)
+        // Stock is written after the status, so wait for it before asserting.
+        awaitCondition { withContext(Dispatchers.IO) { db.prescriptionDao().getMedicineById("med-dup")?.stockCount } == 9 }
         assertEquals(9, withContext(Dispatchers.IO) { db.prescriptionDao().getMedicineById("med-dup")?.stockCount })
         assertEquals(firstTakenAt, withContext(Dispatchers.IO) { db.reminderDao().getReminderById("rem-dup-pending")?.takenAt })
     }
@@ -578,6 +582,8 @@ class SlotGroupReminderReceiverTest {
         val saved = withContext(Dispatchers.IO) { db.reminderDao().getReminderById("rem-act-taken") }
         assertEquals(ReminderStatus.TAKEN, saved?.status)
         assertEquals(originalTakenAt, saved?.takenAt)
+        // Stock is written after the status, so wait for it before asserting.
+        awaitCondition { withContext(Dispatchers.IO) { db.prescriptionDao().getMedicineById("med-act")?.stockCount } == 8 }
         assertEquals(8, withContext(Dispatchers.IO) { db.prescriptionDao().getMedicineById("med-act")?.stockCount })
     }
 

@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
@@ -328,16 +330,26 @@ class AddPrescriptionListScreenTest {
             }
         }
         composeTestRule.waitForIdle()
+        // The ViewModel gets the data before the screen has recomposed with it, so wait on the UI:
+        // drain the main looper and retry the scroll until the selected card can be reached.
         composeTestRule.waitUntil(timeoutMillis = 20_000) {
-            composeTestRule.onAllNodesWithTag("medicine_form_card_content_1").fetchSemanticsNodes().isNotEmpty()
+            Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+            runCatching {
+                composeTestRule.onNodeWithTag("add_prescription_lazy_column")
+                    .performScrollToNode(hasTestTag("medicine_form_card_content_1"))
+            }.isSuccess
         }
-
+        composeTestRule.onNodeWithTag("add_prescription_lazy_column").performScrollToIndex(0)
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("add_prescription_edit_badge").assertIsDisplayed()
         composeTestRule.onNodeWithTag("doctor_name_input").assertTextContains("ডা. হাসান")
         composeTestRule.onNodeWithTag("location_input").assertTextContains("স্কয়ার হাসপাতাল")
         composeTestRule.onNodeWithTag("prescription_date_input").assertTextContains("২১ নভেম্বর, ২০২৬")
 
         // Existing medicines shown in expandable cards, and selected medicine (index 1) is auto-expanded
+        composeTestRule.onNodeWithTag("add_prescription_lazy_column")
+            .performScrollToNode(hasTestTag("medicine_form_card_0"))
         composeTestRule.onNodeWithTag("medicine_form_card_0").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("medicine_form_card_subtitle_0", useUnmergedTree = true)
             .assertTextEquals("Maxpro")

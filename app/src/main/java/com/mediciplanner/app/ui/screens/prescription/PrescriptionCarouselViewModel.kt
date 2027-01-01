@@ -2862,7 +2862,7 @@ class PrescriptionCarouselViewModel(
                     runCatching {
                         Log.e(
                             "PrescriptionCarouselVM",
-                            "IllegalArgumentException while saving prescription",
+                            "IllegalArgumentException while saving prescription: ${e.message}",
                             e
                         )
                     }
@@ -2876,7 +2876,7 @@ class PrescriptionCarouselViewModel(
                     runCatching {
                         Log.e(
                             "PrescriptionCarouselVM",
-                            "Unexpected exception while saving prescription",
+                            "Unexpected exception while saving prescription: ${e.message}",
                             e
                         )
                     }

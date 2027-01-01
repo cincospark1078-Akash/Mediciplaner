@@ -1,5 +1,7 @@
 package com.mediciplanner.app
 
+import org.robolectric.Shadows
+import android.os.Looper
 import android.content.Context
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
@@ -408,8 +410,27 @@ class AsNeededMedicineUiTest {
             }
         }
 
-        composeTestRule.waitUntil(timeoutMillis = 20_000) {
-            composeTestRule.hasTag("prescription_card_$presId")
+        try {
+            // Room and DataStore emit from background threads; drain the paused Robolectric main
+            // looper on every poll so the lifecycle-aware collector can receive them.
+            composeTestRule.waitUntil(timeoutMillis = 20_000) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+                composeTestRule.hasTag("prescription_card_$presId")
+            }
+        } catch (t: Throwable) {
+            val rows = runBlocking {
+                app.prescriptionRepository.prescriptionsWithMedicinesForPatient(patientId).first().size
+            }
+            val active = runBlocking { app.activePatientRepository.activePatientId.first() }
+            throw AssertionError(
+                "DIAG rows=$rows patient=$patientId active=$active " +
+                    "screen=${composeTestRule.hasTag("prescription_list_screen")} " +
+                    "list=${composeTestRule.hasTag("prescriptions_list")} " +
+                    "empty=${composeTestRule.hasTag("prescription_empty_state")} " +
+                    "fab=${composeTestRule.hasTag("add_prescription_fab")}",
+                t
+            )
         }
         composeTestRule.onNodeWithTag("prescription_card_$presId").performClick()
 

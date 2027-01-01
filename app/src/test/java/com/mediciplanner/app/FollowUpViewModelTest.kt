@@ -160,7 +160,7 @@ class FollowUpViewModelTest {
     }
 
     @Test
-    fun testSaveBothDoctorVisitAndTestSmartDrafts() = runTest {
+    fun testSaveBothDoctorVisitAndTestSmartDrafts() = kotlinx.coroutines.runBlocking {
         // 1. Save Doctor Visit
         viewModel.onTypeChanged(FollowUpType.DOCTOR_VISIT)
         viewModel.updateDoctorName("ডা. ফারহানা হক")
@@ -179,6 +179,12 @@ class FollowUpViewModelTest {
         assertEquals("2026-11-18", docItem.date)
         assertTrue(docItem.reminderEnabled)
 
+        // The row is visible before the save coroutine has finished resetting the draft. Wait for
+        // the callback so that reset cannot wipe the second draft typed below.
+        kotlinx.coroutines.withTimeout(10_000) {
+            while (!doctorSaved) kotlinx.coroutines.delay(10)
+        }
+
         // 2. Save Test
         viewModel.onTypeChanged(FollowUpType.TEST)
         viewModel.updateTestName("HbA1c Blood Test")
@@ -190,7 +196,9 @@ class FollowUpViewModelTest {
         var testSaved = false
         viewModel.saveCurrentDraft(onSaved = { testSaved = true })
 
-        val bothState = viewModel.uiState.first { it.followUps.size >= 2 }
+        val bothState = kotlinx.coroutines.withTimeout(10_000) {
+            viewModel.uiState.first { it.followUps.size >= 2 }
+        }
         assertEquals(2, bothState.followUps.size)
 
         val testItem = bothState.followUps.first { it.title == "HbA1c Blood Test" }
