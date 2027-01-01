@@ -1066,7 +1066,10 @@ class MediciDataLayerTest {
 
         // Further decrement when stockCount == 0 returns null and remains 0
         val fourth = prescriptionRepository.decrementStockForSchedule(schedTwoPcsId)
-        assertNull(fourth)
+        // Zero stock on a tracked medicine now reports the shortfall instead of returning null.
+        assertTrue(fourth!!.wasInsufficientStock)
+        assertEquals(0, fourth.decrementedBy)
+        assertEquals(0, fourth.medicine.stockCount)
         assertEquals(0, prescriptionDao.getMedicineById(medId)?.stockCount)
     }
 

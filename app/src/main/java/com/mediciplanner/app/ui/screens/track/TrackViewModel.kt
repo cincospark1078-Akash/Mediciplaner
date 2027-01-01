@@ -454,8 +454,6 @@ class TrackViewModel(
                 val deterministicId = ReminderIdGenerator.generate(doseItem.schedule.id, dateIso)
                 val lookupId = doseItem.reminderId ?: deterministicId
                 val existing = reminderRepository.getReminderById(lookupId)
-                val wasAlreadyTaken = doseItem.status == ReminderStatus.TAKEN ||
-                    existing?.status == ReminderStatus.TAKEN
                 if (existing?.status == ReminderStatus.TAKEN) {
                     reminderScheduler?.cancelReminder(existing.id)
                     return@launch
