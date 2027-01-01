@@ -590,42 +590,23 @@ class HomeViewModel(
                 }
                 val isSlotNowComplete = slot != null && remainingInSlot == 0
 
-                val wasAlreadyTaken = existing?.status == ReminderStatus.TAKEN ||
-                    targetInfo?.reminder?.status == ReminderStatus.TAKEN
-
-                if (existing != null) {
-                    reminderRepository.markAsTaken(reminderId, nowIso)
-                } else if (targetInfo != null) {
+                val newReminder = if (existing == null && targetInfo != null) {
                     val actionDatePrefix = nowDateTime.toLocalDate().format(DateTimeFormatter.ISO_LOCAL_DATE)
-                    val scheduledAt = "${actionDatePrefix}T${targetInfo.schedule.time}:00"
-                    reminderRepository.insertReminder(
-                        ReminderEntity(
-                            id = reminderId,
-                            doseScheduleId = targetInfo.schedule.id,
-                            scheduledAt = scheduledAt,
-                            status = ReminderStatus.TAKEN,
-                            takenAt = nowIso,
-                            patientId = targetInfo.patientId
-                        )
+                    ReminderEntity(
+                        id = reminderId,
+                        doseScheduleId = targetInfo.schedule.id,
+                        scheduledAt = "${actionDatePrefix}T${targetInfo.schedule.time}:00",
+                        patientId = targetInfo.patientId
                     )
+                } else {
+                    null
                 }
+                val take = prescriptionRepository.takeDose(reminderId, nowIso, newReminder)
 
                 var stockOut = false
                 var insufficientStockMedicineName: String? = null
-                if (!wasAlreadyTaken) {
-                    val stockResult = if (targetInfo != null) {
-                        prescriptionRepository.decrementStockWithResult(
-                            medicineId = targetInfo.medicine.id,
-                            doseAmount = UnitHelper.toStockQuantity(
-                                targetInfo.schedule.doseAmount,
-                                targetInfo.schedule.doseUnit
-                            )
-                        )
-                    } else {
-                        existing?.doseScheduleId?.let { scheduleId ->
-                            prescriptionRepository.decrementStockForSchedule(scheduleId)
-                        }
-                    }
+                if (take.newlyTaken) {
+                    val stockResult = take.stock
                     if (stockResult != null && stockResult.crossedLowStockThreshold) {
                         reminderScheduler?.notifyLowStockForPatient(
                             medicineId = stockResult.medicine.id,

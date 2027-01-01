@@ -187,6 +187,15 @@ class PrescriptionRepository(
         return prescriptionDao.decrementStockForSchedule(doseScheduleId)
     }
 
+    suspend fun takeDose(
+        reminderId: String,
+        takenAt: String,
+        newReminder: com.mediciplanner.app.data.local.entity.ReminderEntity? = null,
+        onlyPending: Boolean = false
+    ) = prescriptionDao.takeDose(reminderId, takenAt, newReminder, onlyPending)
+
+    suspend fun undoTakenDose(reminderId: String): Boolean = prescriptionDao.undoTakenDose(reminderId)
+
     suspend fun restoreStockCapped(medicineId: String, doseAmount: Double): Int? {
         return prescriptionDao.restoreStockCapped(medicineId, doseAmount)
     }
