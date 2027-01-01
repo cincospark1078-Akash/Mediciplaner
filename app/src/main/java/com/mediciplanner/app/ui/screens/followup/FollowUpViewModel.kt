@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.CreationExtras
+import com.mediciplanner.app.BuildConfig
 import com.mediciplanner.app.data.local.entity.FollowUpEntity
 import com.mediciplanner.app.data.local.entity.FollowUpType
 import com.mediciplanner.app.data.preferences.ThemePreferences
@@ -504,7 +505,11 @@ class FollowUpViewModel(
             clearDraft()
             onSaved()
             runCatching { onSavedWithEditFlag?.invoke(isEdit) }
-                .onFailure { e -> android.util.Log.w("FollowUpViewModel", "Failed to run post-save callback", e) }
+                .onFailure { e ->
+                    if (BuildConfig.DEBUG) {
+                        android.util.Log.w("FollowUpViewModel", "Failed to run post-save callback", e)
+                    }
+                }
         }
     }
 
@@ -608,7 +613,9 @@ class FollowUpViewModel(
         try {
             reminderScheduler?.scheduleFollowUpReminder(followUp)
         } catch (e: Exception) {
-            android.util.Log.e("FollowUpViewModel", "Failed to schedule reminder", e)
+            if (BuildConfig.DEBUG) {
+                android.util.Log.e("FollowUpViewModel", "Failed to schedule reminder", e)
+            }
         }
     }
 }

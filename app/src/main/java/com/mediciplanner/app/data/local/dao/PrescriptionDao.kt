@@ -186,6 +186,19 @@ interface PrescriptionDao {
         insertDoseSchedules(schedules)
     }
 
+    @Transaction
+    suspend fun insertNewPrescriptionVersion(
+        parentId: String,
+        prescription: PrescriptionEntity,
+        medicines: List<MedicineEntity>,
+        schedules: List<DoseScheduleEntity>
+    ) {
+        markAllVersionsAsOld(parentId)
+        insertPrescription(prescription)
+        insertMedicines(medicines)
+        insertDoseSchedules(schedules)
+    }
+
     @Query("SELECT m.name FROM medicines m INNER JOIN dose_schedules s ON m.id = s.medicineId WHERE s.id = :scheduleId LIMIT 1")
     suspend fun getMedicineNameByScheduleId(scheduleId: String): String?
 

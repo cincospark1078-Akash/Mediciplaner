@@ -1484,8 +1484,7 @@ class PrescriptionCarouselViewModel(
                 _parsedMedicines.value = mergedParsed
                 if (combinedText.isBlank()) {
                     if (lastError != null) {
-                        _errorMessage.value = lastError?.localizedMessage?.takeIf { it.isNotBlank() }
-                            ?: str(R.string.ocr_scan_error)
+                        _errorMessage.value = str(R.string.ocr_scan_error)
                     } else {
                         _toastMessage.value = str(R.string.ocr_no_text_found)
                     }
@@ -2862,7 +2861,7 @@ class PrescriptionCarouselViewModel(
                     runCatching {
                         Log.e(
                             "PrescriptionCarouselVM",
-                            "IllegalArgumentException while saving prescription: ${e.message}",
+                            "IllegalArgumentException while saving prescription",
                             e
                         )
                     }
@@ -2876,12 +2875,12 @@ class PrescriptionCarouselViewModel(
                     runCatching {
                         Log.e(
                             "PrescriptionCarouselVM",
-                            "Unexpected exception while saving prescription: ${e.message}",
+                            "Unexpected exception while saving prescription",
                             e
                         )
                     }
                 }
-                val detail = e.localizedMessage?.takeIf { it.isNotBlank() } ?: str(R.string.error_database_save)
+                val detail = str(R.string.error_database_save)
                 _errorMessage.value = detail
                 _saveError.value = detail
                 _isSaving.value = false
@@ -3335,7 +3334,7 @@ class PrescriptionCarouselViewModel(
                 }
                 onDeleted()
             } catch (e: Exception) {
-                _errorMessage.value = e.localizedMessage
+                _errorMessage.value = str(R.string.error_generic)
             }
         }
     }
@@ -3361,7 +3360,7 @@ class PrescriptionCarouselViewModel(
                 }
                 onDeleted()
             } catch (e: Exception) {
-                _errorMessage.value = e.localizedMessage
+                _errorMessage.value = str(R.string.error_generic)
             }
         }
     }

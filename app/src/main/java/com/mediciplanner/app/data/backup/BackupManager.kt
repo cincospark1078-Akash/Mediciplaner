@@ -52,6 +52,7 @@ object BackupManager {
     private const val MAX_TOTAL_UNCOMPRESSED_BYTES = 100L * 1024L * 1024L
     private const val MAX_SINGLE_ENTRY_BYTES = 50L * 1024L * 1024L
     private const val COPY_BUFFER_SIZE = 8192
+    internal const val SUPPORTED_DB_VERSION = 24
     private val SQLITE_MAGIC_HEADER = "SQLite format 3\u0000".toByteArray(Charsets.US_ASCII)
     internal val REQUIRED_DB_TABLES = setOf(
         "prescriptions",
@@ -81,6 +82,10 @@ object BackupManager {
                 }
             }
 
+            if (!dbFile.exists() || !dbFile.isFile) {
+                return Result.failure(IllegalStateException("Database file not found for backup"))
+            }
+
             // 3. Identify images and datastore folders
             val imagesDir = File(context.filesDir, IMAGES_DIR_NAME)
             val datastoreDir = File(context.filesDir, DATASTORE_DIR_NAME)
@@ -93,15 +98,13 @@ object BackupManager {
 
             FileOutputStream(zipFile).use { fos ->
                 ZipOutputStream(fos).use { zos ->
-                    // Add database file if present
-                    if (dbFile.exists()) {
-                        val dbEntry = ZipEntry(BACKUP_DB_ENTRY_NAME)
-                        zos.putNextEntry(dbEntry)
-                        FileInputStream(dbFile).use { fis ->
-                            fis.copyTo(zos)
-                        }
-                        zos.closeEntry()
+                    // Add database file
+                    val dbEntry = ZipEntry(BACKUP_DB_ENTRY_NAME)
+                    zos.putNextEntry(dbEntry)
+                    FileInputStream(dbFile).use { fis ->
+                        fis.copyTo(zos)
                     }
+                    zos.closeEntry()
 
                     // Add images if directory exists
                     if (imagesDir.exists() && imagesDir.isDirectory) {
@@ -207,11 +210,13 @@ object BackupManager {
      */
     fun restoreData(context: Context, zipUri: Uri): Result<Unit> {
         var tempExtractDir: File? = null
+        var rollbackDir: File? = null
         return try {
             // 1. Close existing database
             MediciDatabase.closeDatabase()
 
-            val extractDir = File(context.cacheDir, "temp_restore_${System.currentTimeMillis()}")
+            val stamp = System.currentTimeMillis()
+            val extractDir = File(context.cacheDir, "temp_restore_$stamp")
             tempExtractDir = extractDir
             if (extractDir.exists()) {
                 extractDir.deleteRecursively()
@@ -231,57 +236,84 @@ object BackupManager {
                 ?: File(extractDir, "medici_planner_db").takeIf { it.isFile }
                 ?: throw IllegalStateException("No database file (medici.db) found in the backup archive")
 
-            // 3b. Validate SQLite magic header and required tables before touching the live DB
+            // 3b. Validate SQLite magic header, integrity, schema version, and required tables before touching live data
             validateSqliteDatabase(extractedDb)
 
-            // 4. Replace target database file
             val targetDb = context.getDatabasePath(MediciDatabase.DATABASE_NAME)
-            targetDb.parentFile?.mkdirs()
-
-            // Clean up old sqlite auxiliary files
-            File(targetDb.path + "-wal").delete()
-            File(targetDb.path + "-shm").delete()
-            File(targetDb.path + "-journal").delete()
-
             val oldDb = context.getDatabasePath("medici_planner_db")
-            if (oldDb.exists()) {
-                oldDb.delete()
-                File(oldDb.path + "-wal").delete()
-                File(oldDb.path + "-shm").delete()
-            }
-
-            extractedDb.copyTo(targetDb, overwrite = true)
-
-            // 5. Replace medicine images cleanly (remove stale files from previous state)
-            val extractedImagesDir = File(extractDir, IMAGES_DIR_NAME)
             val targetImagesDir = File(context.filesDir, IMAGES_DIR_NAME)
-            if (targetImagesDir.exists()) {
-                targetImagesDir.deleteRecursively()
-            }
-            targetImagesDir.mkdirs()
-
-            if (extractedImagesDir.exists() && extractedImagesDir.isDirectory) {
-                extractedImagesDir.listFiles()?.forEach { image ->
-                    if (image.isFile) {
-                        val destFile = File(targetImagesDir, image.name)
-                        image.copyTo(destFile, overwrite = true)
-                    }
-                }
-            }
-
-            // 6. Restore DataStore preferences if included in backup
+            val targetDatastoreDir = File(context.filesDir, DATASTORE_DIR_NAME)
+            val extractedImagesDir = File(extractDir, IMAGES_DIR_NAME)
             val extractedDatastoreDir = File(extractDir, DATASTORE_DIR_NAME)
-            if (extractedDatastoreDir.exists() && extractedDatastoreDir.isDirectory) {
-                val targetDatastoreDir = File(context.filesDir, DATASTORE_DIR_NAME)
-                if (!targetDatastoreDir.exists()) {
-                    targetDatastoreDir.mkdirs()
+
+            // 3c. Copy-aside current live DB, images, and backed-up prefs so failures roll back cleanly
+            val backupDir = File(context.cacheDir, "temp_restore_rollback_$stamp")
+            rollbackDir = backupDir
+            if (backupDir.exists()) {
+                backupDir.deleteRecursively()
+            }
+            backupDir.mkdirs()
+            createRollbackSnapshot(
+                rollbackDir = backupDir,
+                targetDb = targetDb,
+                oldDb = oldDb,
+                targetImagesDir = targetImagesDir,
+                targetDatastoreDir = targetDatastoreDir
+            )
+
+            try {
+                // 4. Replace target database file
+                targetDb.parentFile?.mkdirs()
+
+                // Clean up old sqlite auxiliary files
+                File(targetDb.path + "-wal").delete()
+                File(targetDb.path + "-shm").delete()
+                File(targetDb.path + "-journal").delete()
+
+                if (oldDb.exists()) {
+                    oldDb.delete()
+                    File(oldDb.path + "-wal").delete()
+                    File(oldDb.path + "-shm").delete()
                 }
-                extractedDatastoreDir.listFiles()?.forEach { prefsFile ->
-                    if (prefsFile.isFile && prefsFile.name in BACKUP_DATASTORE_FILES) {
-                        val destFile = File(targetDatastoreDir, prefsFile.name)
-                        prefsFile.copyTo(destFile, overwrite = true)
+
+                extractedDb.copyTo(targetDb, overwrite = true)
+
+                // 5. Replace medicine images cleanly (remove stale files from previous state)
+                if (targetImagesDir.exists()) {
+                    targetImagesDir.deleteRecursively()
+                }
+                targetImagesDir.mkdirs()
+
+                if (extractedImagesDir.exists() && extractedImagesDir.isDirectory) {
+                    extractedImagesDir.listFiles()?.forEach { image ->
+                        if (image.isFile) {
+                            val destFile = File(targetImagesDir, image.name)
+                            image.copyTo(destFile, overwrite = true)
+                        }
                     }
                 }
+
+                // 6. Restore DataStore preferences if included in backup
+                if (extractedDatastoreDir.exists() && extractedDatastoreDir.isDirectory) {
+                    if (!targetDatastoreDir.exists()) {
+                        targetDatastoreDir.mkdirs()
+                    }
+                    extractedDatastoreDir.listFiles()?.forEach { prefsFile ->
+                        if (prefsFile.isFile && prefsFile.name in BACKUP_DATASTORE_FILES) {
+                            val destFile = File(targetDatastoreDir, prefsFile.name)
+                            prefsFile.copyTo(destFile, overwrite = true)
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                restoreFromRollbackSnapshot(
+                    rollbackDir = backupDir,
+                    targetDb = targetDb,
+                    oldDb = oldDb,
+                    targetImagesDir = targetImagesDir,
+                    targetDatastoreDir = targetDatastoreDir
+                )
+                throw e
             }
 
             // Reset one-time doseUnit repair flag so restored pre-sync backups get repaired on next launch
@@ -295,6 +327,98 @@ object BackupManager {
             Result.failure(e)
         } finally {
             tempExtractDir?.deleteRecursively()
+            rollbackDir?.deleteRecursively()
+        }
+    }
+
+    private fun createRollbackSnapshot(
+        rollbackDir: File,
+        targetDb: File,
+        oldDb: File,
+        targetImagesDir: File,
+        targetDatastoreDir: File
+    ) {
+        val dbBackupDir = File(rollbackDir, "db").apply { mkdirs() }
+        listOf(
+            targetDb,
+            File(targetDb.path + "-wal"),
+            File(targetDb.path + "-shm"),
+            File(targetDb.path + "-journal"),
+            oldDb,
+            File(oldDb.path + "-wal"),
+            File(oldDb.path + "-shm")
+        ).forEach { file ->
+            if (file.isFile) {
+                file.copyTo(File(dbBackupDir, file.name), overwrite = true)
+            }
+        }
+        if (targetImagesDir.exists() && targetImagesDir.isDirectory) {
+            val imagesBackupDir = File(rollbackDir, IMAGES_DIR_NAME).apply { mkdirs() }
+            targetImagesDir.listFiles()?.forEach { image ->
+                if (image.isFile) {
+                    image.copyTo(File(imagesBackupDir, image.name), overwrite = true)
+                }
+            }
+        }
+        if (targetDatastoreDir.exists() && targetDatastoreDir.isDirectory) {
+            val datastoreBackupDir = File(rollbackDir, DATASTORE_DIR_NAME).apply { mkdirs() }
+            targetDatastoreDir.listFiles()?.forEach { prefsFile ->
+                if (prefsFile.isFile && prefsFile.name in BACKUP_DATASTORE_FILES) {
+                    prefsFile.copyTo(File(datastoreBackupDir, prefsFile.name), overwrite = true)
+                }
+            }
+        }
+    }
+
+    private fun restoreFromRollbackSnapshot(
+        rollbackDir: File,
+        targetDb: File,
+        oldDb: File,
+        targetImagesDir: File,
+        targetDatastoreDir: File
+    ) {
+        runCatching {
+            val dbBackupDir = File(rollbackDir, "db")
+            targetDb.parentFile?.mkdirs()
+            listOf(
+                targetDb,
+                File(targetDb.path + "-wal"),
+                File(targetDb.path + "-shm"),
+                File(targetDb.path + "-journal"),
+                oldDb,
+                File(oldDb.path + "-wal"),
+                File(oldDb.path + "-shm")
+            ).forEach { file ->
+                val saved = File(dbBackupDir, file.name)
+                if (saved.isFile) {
+                    saved.copyTo(file, overwrite = true)
+                } else if (file.exists()) {
+                    file.delete()
+                }
+            }
+
+            val imagesBackupDir = File(rollbackDir, IMAGES_DIR_NAME)
+            if (targetImagesDir.exists()) {
+                targetImagesDir.deleteRecursively()
+            }
+            if (imagesBackupDir.exists() && imagesBackupDir.isDirectory) {
+                targetImagesDir.mkdirs()
+                imagesBackupDir.listFiles()?.forEach { image ->
+                    if (image.isFile) {
+                        image.copyTo(File(targetImagesDir, image.name), overwrite = true)
+                    }
+                }
+            }
+
+            val datastoreBackupDir = File(rollbackDir, DATASTORE_DIR_NAME)
+            if (datastoreBackupDir.exists() && datastoreBackupDir.isDirectory) {
+                targetDatastoreDir.mkdirs()
+                datastoreBackupDir.listFiles()?.forEach { prefsFile ->
+                    if (prefsFile.isFile && prefsFile.name in BACKUP_DATASTORE_FILES) {
+                        prefsFile.copyTo(File(targetDatastoreDir, prefsFile.name), overwrite = true)
+                    }
+                }
+            }
         }
     }
 
@@ -313,7 +437,23 @@ object BackupManager {
             }
         }
         val foundTables = mutableSetOf<String>()
+        val currentDbVersion = resolveSupportedDbVersion()
         SQLiteDatabase.openDatabase(dbFile.absolutePath, null, SQLiteDatabase.OPEN_READONLY).use { sqlite ->
+            sqlite.rawQuery("PRAGMA integrity_check", null).use { cursor ->
+                if (!cursor.moveToFirst() || !cursor.getString(0).equals("ok", ignoreCase = true)) {
+                    throw IllegalStateException("Backup database failed integrity check")
+                }
+            }
+            sqlite.rawQuery("PRAGMA user_version", null).use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val backupVersion = cursor.getInt(0)
+                    if (backupVersion > currentDbVersion) {
+                        throw IllegalStateException(
+                            "Backup database version ($backupVersion) is newer than supported ($currentDbVersion)"
+                        )
+                    }
+                }
+            }
             sqlite.rawQuery(
                 "SELECT name FROM sqlite_master WHERE type = 'table'",
                 null
@@ -327,6 +467,20 @@ object BackupManager {
         if (missingTables.isNotEmpty()) {
             throw IllegalStateException("Backup database is missing required tables: $missingTables")
         }
+    }
+
+    internal fun resolveSupportedDbVersion(): Int {
+        val migrationMax = runCatching {
+            MediciDatabase.Companion::class.java.declaredMethods
+                .filter { it.name.startsWith("getMIGRATION_") }
+                .mapNotNull { method ->
+                    runCatching {
+                        (method.invoke(MediciDatabase.Companion) as? androidx.room.migration.Migration)?.endVersion
+                    }.getOrNull()
+                }
+                .maxOrNull() ?: 0
+        }.getOrDefault(0)
+        return maxOf(SUPPORTED_DB_VERSION, migrationMax)
     }
 
     /**
@@ -385,8 +539,8 @@ object BackupManager {
      * Re-schedules pending medicine, follow-up, and slot-group alarms from the restored database,
      * skipping any archived patients.
      */
-    suspend fun rescheduleAlarmsAfterRestore(context: Context) {
-        try {
+    suspend fun rescheduleAlarmsAfterRestore(context: Context): Result<Unit> {
+        return try {
             val db = MediciDatabase.getDatabase(context)
             val archivedPatientIds = db.patientDao().getArchivedPatientIds().toSet()
             val pendingReminders = db.reminderDao().getAllPendingReminders()
@@ -420,10 +574,12 @@ object BackupManager {
                     }
                 }
             }
+            Result.success(Unit)
         } catch (e: Exception) {
             if (BuildConfig.DEBUG) {
                 Log.e(TAG, "Error rescheduling alarms after restore", e)
             }
+            Result.failure(e)
         }
     }
 

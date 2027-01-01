@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import com.mediciplanner.app.BuildConfig
 import com.mediciplanner.app.R
 import com.mediciplanner.app.core.util.AppLanguage
 import com.mediciplanner.app.data.local.MediciDatabase
@@ -20,7 +21,9 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action
         if (action == Intent.ACTION_BOOT_COMPLETED || action == "android.intent.action.QUICKBOOT_POWERON") {
-            Log.d("BootReceiver", "Boot completed received. Re-scheduling pending reminders.")
+            if (BuildConfig.DEBUG) {
+                Log.d("BootReceiver", "Boot completed received. Re-scheduling pending reminders.")
+            }
 
             val localizedContext = AppLanguage.localizedContext(context)
             NotificationHelper.createNotificationChannel(localizedContext)
@@ -46,7 +49,9 @@ class BootReceiver : BroadcastReceiver() {
                     for (followUp in activeFollowUps) {
                         scheduler.scheduleFollowUpReminder(followUp)
                     }
-                    Log.d("BootReceiver", "Re-scheduled ${pendingReminders.size} pending reminders and ${activeFollowUps.size} follow-ups after reboot.")
+                    if (BuildConfig.DEBUG) {
+                        Log.d("BootReceiver", "Re-scheduled ${pendingReminders.size} pending reminders and ${activeFollowUps.size} follow-ups after reboot.")
+                    }
 
                     if (ReminderSchedulingConfig.USE_SLOT_GROUP_SCHEDULING) {
                         val today = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
@@ -64,10 +69,14 @@ class BootReceiver : BroadcastReceiver() {
                                 scheduler.scheduleSlotGroupAlarmSuspend(context, patientId = pid, date = today, slot = slot)
                             }
                         }
-                        Log.d("BootReceiver", "Slot-group alarms refreshed for $today across ${targetPatientIds.size} patient scope(s)")
+                        if (BuildConfig.DEBUG) {
+                            Log.d("BootReceiver", "Slot-group alarms refreshed for $today across ${targetPatientIds.size} patient scope(s)")
+                        }
                     }
                 } catch (e: Exception) {
-                    Log.e("BootReceiver", "Error re-scheduling reminders after reboot", e)
+                    if (BuildConfig.DEBUG) {
+                        Log.e("BootReceiver", "Error re-scheduling reminders after reboot", e)
+                    }
                 } finally {
                     pendingResult?.finish()
                 }

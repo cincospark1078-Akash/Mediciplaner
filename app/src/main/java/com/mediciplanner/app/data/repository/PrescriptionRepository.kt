@@ -87,14 +87,13 @@ class PrescriptionRepository(
         medicines: List<MedicineEntity>,
         schedules: List<DoseScheduleEntity>
     ) {
+        // Validate before touching existing version rows so failures leave history intact.
+        validateFullPrescription(medicines, schedules)
+
         val oldPrescription = prescriptionDao.getPrescriptionById(oldPrescriptionId)
         val parentId = oldPrescription?.parentId ?: oldPrescriptionId
         val nextVersion = (oldPrescription?.versionNumber ?: 1) + 1
 
-        // 1. Mark existing versions as not latest
-        prescriptionDao.markAllVersionsAsOld(parentId)
-
-        // 2. Prepare new entity with shared parentId, incremented versionNumber, and isLatest = true
         val nowIso = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.US)
             .format(java.util.Date())
         val versionedEntity = newPrescription.copy(
@@ -105,8 +104,9 @@ class PrescriptionRepository(
             createdAt = newPrescription.createdAt.ifBlank { nowIso }
         )
 
-        // 3. Persist new prescription and its medicines
-        saveFullPrescription(
+        // Mark existing versions as old and persist the new version atomically.
+        prescriptionDao.insertNewPrescriptionVersion(
+            parentId = parentId,
             prescription = versionedEntity,
             medicines = medicines,
             schedules = schedules
@@ -210,8 +210,7 @@ class PrescriptionRepository(
      * @throws IllegalArgumentException if any validation rule is violated.
      */
     @Throws(IllegalArgumentException::class)
-    suspend fun saveFullPrescription(
-        prescription: PrescriptionEntity,
+    private fun validateFullPrescription(
         medicines: List<MedicineEntity>,
         schedules: List<DoseScheduleEntity>
     ) {
@@ -247,6 +246,15 @@ class PrescriptionRepository(
                 )
             }
         }
+    }
+
+    @Throws(IllegalArgumentException::class)
+    suspend fun saveFullPrescription(
+        prescription: PrescriptionEntity,
+        medicines: List<MedicineEntity>,
+        schedules: List<DoseScheduleEntity>
+    ) {
+        validateFullPrescription(medicines, schedules)
 
         // Persist transactionally
         prescriptionDao.insertFullPrescription(
