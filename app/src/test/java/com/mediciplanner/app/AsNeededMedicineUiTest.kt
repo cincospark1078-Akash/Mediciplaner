@@ -166,7 +166,7 @@ class AsNeededMedicineUiTest {
         composeTestRule.onNodeWithTag("medicine_form_0_as_needed_info")
             .performScrollTo()
             .assertIsDisplayed()
-            .assertTextEquals(context.getString(R.string.as_needed_info))
+            .assertTextEquals(context.getString(R.string.as_needed_info_ingested))
         composeTestRule.onNodeWithTag("medicine_form_0_ongoing_toggle").assertDoesNotExist()
         composeTestRule.onNodeWithTag("medicine_form_0_header_schedule_dose").assertDoesNotExist()
         composeTestRule.onNodeWithTag("medicine_form_0_slots_row").assertDoesNotExist()
@@ -274,7 +274,10 @@ class AsNeededMedicineUiTest {
         composeTestRule.onNodeWithTag("medicine_form_0_as_needed_toggle").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_as_needed_helper").assertDoesNotExist()
-        composeTestRule.onNodeWithTag("medicine_form_0_as_needed_info").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("medicine_form_0_as_needed_info")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextEquals(context.getString(R.string.as_needed_info_administered))
     }
 
     // (গ) showErrors = true অবস্থায় প্রয়োজনে ওষুধে slot/মেয়াদ ত্রুটি দেখায় না, নিয়মিত ওষুধে দেখায়

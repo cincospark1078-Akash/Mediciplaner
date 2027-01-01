@@ -142,6 +142,7 @@ import com.mediciplanner.app.ui.screens.prescription.MedicineErrorField
 import com.mediciplanner.app.ui.screens.prescription.computeTotalMedicineQuantity
 import com.mediciplanner.app.ui.screens.prescription.computeTotalMedicineSummary
 import com.mediciplanner.app.ui.screens.prescription.getAsNeededHelperResId
+import com.mediciplanner.app.ui.screens.prescription.getAsNeededInfoResId
 import com.mediciplanner.app.ui.screens.prescription.getCustomIntervalDialogHelperResId
 import com.mediciplanner.app.ui.screens.prescription.getDoseAmountHelperResId
 import com.mediciplanner.app.ui.screens.prescription.getDoseAmountLabelResId
@@ -155,6 +156,9 @@ import com.mediciplanner.app.ui.screens.prescription.getMedicineTypeResId
 import com.mediciplanner.app.ui.screens.prescription.getSelectableDoseUnitsForType
 import com.mediciplanner.app.ui.screens.prescription.getStockLabelResId
 import com.mediciplanner.app.ui.screens.prescription.getStockPlaceholderResId
+import com.mediciplanner.app.ui.screens.prescription.getStockUnitSuffixResId
+import com.mediciplanner.app.ui.screens.prescription.isPieceStockType
+import com.mediciplanner.app.ui.screens.prescription.matchesStockUnit
 import com.mediciplanner.app.ui.screens.prescription.resolveDisplayDoseUnit
 import com.mediciplanner.app.ui.screens.prescription.resolveScheduleDoseUnit
 import java.io.File
@@ -529,6 +533,11 @@ fun MedicineFormCard(
                                 expanded = typeDropdownExpanded,
                                 onDismissRequest = { typeDropdownExpanded = false },
                                 scrollState = typeMenuScrollState,
+                                shape = RoundedCornerShape(16.dp),
+                                containerColor = MediciTheme.colors.surface,
+                                tonalElevation = 2.dp,
+                                shadowElevation = 4.dp,
+                                border = BorderStroke(1.dp, MediciTheme.colors.outlineVariant),
                                 modifier = Modifier
                                     .heightIn(max = 280.dp)
                                     .verticalScrollbar(typeMenuScrollState)
@@ -770,7 +779,7 @@ fun MedicineFormCard(
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Text(
-                                    text = stringResource(R.string.as_needed_info),
+                                    text = stringResource(getAsNeededInfoResId(medicine.type)),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MediciTheme.colors.textPrimary,
                                     maxLines = 3,
@@ -1399,6 +1408,11 @@ fun MedicineFormCard(
                                             expanded = commonFoodRuleDropdownExpanded,
                                             onDismissRequest = { commonFoodRuleDropdownExpanded = false },
                                             scrollState = commonFoodRuleMenuScrollState,
+                                            shape = RoundedCornerShape(16.dp),
+                                            containerColor = MediciTheme.colors.surface,
+                                            tonalElevation = 2.dp,
+                                            shadowElevation = 4.dp,
+                                            border = BorderStroke(1.dp, MediciTheme.colors.outlineVariant),
                                             modifier = Modifier
                                                 .heightIn(max = 280.dp)
                                                 .verticalScrollbar(commonFoodRuleMenuScrollState)
@@ -1576,8 +1590,8 @@ fun MedicineFormCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("medicine_form_${index}_interval_row"),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         // 1. প্রতিদিন
                         val is1Selected = currentInterval == 1
@@ -1658,7 +1672,9 @@ fun MedicineFormCard(
                                 shape = fieldShape,
                                 colors = medicineFilterChipColors(),
                                 border = medicineFilterChipBorder(isCustomIntervalActive),
-                                modifier = Modifier.testTag("medicine_form_${index}_interval_chip_custom")
+                                modifier = Modifier
+                                    .padding(top = if (isCustomIntervalActive) 4.dp else 0.dp)
+                                    .testTag("medicine_form_${index}_interval_chip_custom")
                             )
 
                             if (isCustomIntervalActive) {
@@ -1675,12 +1691,11 @@ fun MedicineFormCard(
                                     modifier = Modifier
                                         .align(Alignment.TopStart)
                                         .padding(start = 12.dp)
-                                        .offset(y = 1.dp)
                                         .background(
                                             color = MediciTheme.colors.card,
                                             shape = RoundedCornerShape(4.dp)
                                         )
-                                        .padding(horizontal = 4.dp)
+                                        .padding(horizontal = 4.dp, vertical = 1.dp)
                                         .testTag("medicine_form_${index}_interval_chip_custom_floating_label")
                                 )
                             }
@@ -2155,7 +2170,7 @@ fun MedicineFormCard(
 
                             if (medicine.stockCount > 0 && totalQuantityPair != null) {
                                 val (totalQuantity, primaryUnit) = totalQuantityPair
-                                if (primaryUnit == "pcs" || primaryUnit == "টি") {
+                                if (matchesStockUnit(medicine.type, primaryUnit)) {
                                     val shortfallBd = BigDecimal.valueOf(totalQuantity)
                                         .subtract(BigDecimal.valueOf(medicine.stockCount.toLong()))
                                     if (shortfallBd > BigDecimal.ZERO) {
@@ -2171,7 +2186,15 @@ fun MedicineFormCard(
                                             val bengaliShortfall = toBengaliDigits(formattedShortfall)
                                             Spacer(modifier = Modifier.height(6.dp))
                                             Text(
-                                                text = stringResource(R.string.stock_shortfall, bengaliShortfall),
+                                                text = if (isPieceStockType(medicine.type)) {
+                                                    stringResource(R.string.stock_shortfall, bengaliShortfall)
+                                                } else {
+                                                    stringResource(
+                                                        R.string.stock_shortfall_with_unit,
+                                                        bengaliShortfall,
+                                                        stringResource(getStockUnitSuffixResId(medicine.type))
+                                                    )
+                                                },
                                                 style = MaterialTheme.typography.labelMedium,
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
@@ -2578,6 +2601,7 @@ fun MedicineFormCardHeader(
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -2588,7 +2612,9 @@ fun MedicineFormCardHeader(
                     color = MediciTheme.colors.textPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.testTag("${tagPrefix}_title_$index")
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .testTag("${tagPrefix}_title_$index")
                 )
                 if (!isExpanded && medicine.isAsNeeded) {
                     Box(
@@ -2622,6 +2648,8 @@ fun MedicineFormCardHeader(
                     text = medicine.name,
                     style = MaterialTheme.typography.bodySmall,
                     color = MediciTheme.colors.textSecondary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.testTag("${tagPrefix}_subtitle_$index")
                 )
             }

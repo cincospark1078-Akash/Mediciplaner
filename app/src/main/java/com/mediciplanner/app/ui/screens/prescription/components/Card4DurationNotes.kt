@@ -83,8 +83,12 @@ import com.mediciplanner.app.ui.screens.prescription.DraftMedicine
 import com.mediciplanner.app.ui.screens.prescription.DraftPrescription
 import com.mediciplanner.app.ui.screens.prescription.computeTotalMedicineQuantity
 import com.mediciplanner.app.ui.screens.prescription.computeTotalMedicineSummary
+import com.mediciplanner.app.ui.screens.prescription.getAsNeededInfoResId
 import com.mediciplanner.app.ui.screens.prescription.getStockLabelResId
 import com.mediciplanner.app.ui.screens.prescription.getStockPlaceholderResId
+import com.mediciplanner.app.ui.screens.prescription.getStockUnitSuffixResId
+import com.mediciplanner.app.ui.screens.prescription.isPieceStockType
+import com.mediciplanner.app.ui.screens.prescription.matchesStockUnit
 import java.math.BigDecimal
 import java.math.RoundingMode
 import kotlin.math.ceil
@@ -235,7 +239,7 @@ fun Card4DurationNotes(
                             modifier = Modifier.size(20.dp)
                         )
                         Text(
-                            text = stringResource(R.string.as_needed_info),
+                            text = stringResource(getAsNeededInfoResId(draftMedicine.type)),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MediciTheme.colors.textPrimary,
                             maxLines = 3,
@@ -811,7 +815,7 @@ fun Card4DurationNotes(
 
                     if (draftMedicine.stockCount > 0 && totalQuantityPair != null) {
                         val (totalQuantity, primaryUnit) = totalQuantityPair
-                        if (primaryUnit == "pcs" || primaryUnit == "টি") {
+                        if (matchesStockUnit(draftMedicine.type, primaryUnit)) {
                             val shortfallBd = BigDecimal.valueOf(totalQuantity)
                                 .subtract(BigDecimal.valueOf(draftMedicine.stockCount.toLong()))
                             if (shortfallBd > BigDecimal.ZERO) {
@@ -826,7 +830,15 @@ fun Card4DurationNotes(
                                     }
                                     val bengaliShortfall = toBengaliDigits(formattedShortfall)
                                     Text(
-                                        text = stringResource(R.string.stock_shortfall, bengaliShortfall),
+                                        text = if (isPieceStockType(draftMedicine.type)) {
+                                            stringResource(R.string.stock_shortfall, bengaliShortfall)
+                                        } else {
+                                            stringResource(
+                                                R.string.stock_shortfall_with_unit,
+                                                bengaliShortfall,
+                                                stringResource(getStockUnitSuffixResId(draftMedicine.type))
+                                            )
+                                        },
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.SemiBold,
                                         color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),

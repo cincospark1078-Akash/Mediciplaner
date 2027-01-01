@@ -1,10 +1,13 @@
 package com.mediciplanner.app
 
 import android.content.Context
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -1033,6 +1036,74 @@ class TrackSlotAlignmentUiTest {
         assertTrue(
             "Expected scrolled position for $pastEdge to persist across tab restore (before=${boundsBeforeLeave.left}, after=${boundsAfterReturn.left})",
             abs(boundsAfterReturn.left - boundsBeforeLeave.left) <= tolerancePx
+        )
+    }
+
+    @Test
+    fun dateStrip_recentersSelectedDateWhenViewportWidthChanges() = runBlocking<Unit> {
+        val fixedToday = LocalDate.of(2026, 12, 10)
+        val pastEdge = fixedToday.minusDays(7)
+        val vm = TrackViewModel(
+            prescriptionRepository = prescriptionRepository,
+            reminderRepository = reminderRepository,
+            nowProvider = { LocalDateTime.of(fixedToday, LocalTime.of(9, 0)) }
+        ).also { createdViewModels.add(it) }
+
+        val viewportWidthState = mutableStateOf(260.dp)
+        composeTestRule.setContent {
+            val viewportWidth by viewportWidthState
+            MediciTheme {
+                Box(modifier = Modifier.width(viewportWidth)) {
+                    TrackScreen(trackViewModelOverride = vm)
+                }
+            }
+        }
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.nodeExists("date_item_$fixedToday")
+        }
+        composeTestRule.waitForIdle()
+
+        val tolerancePx = with(composeTestRule.density) { 4.dp.toPx() }
+        val narrowRowBounds = composeTestRule.onNodeWithTag("date_strip_row")
+            .fetchSemanticsNode().boundsInRoot
+        val narrowTodayBounds = composeTestRule.onNodeWithTag("date_item_$fixedToday")
+            .fetchSemanticsNode().boundsInRoot
+        val narrowRowCenterX = (narrowRowBounds.left + narrowRowBounds.right) / 2f
+        val narrowTodayCenterX = (narrowTodayBounds.left + narrowTodayBounds.right) / 2f
+        assertTrue(
+            "Expected today ($narrowTodayCenterX) centered within ${tolerancePx}px at 260.dp (rowCenter=$narrowRowCenterX)",
+            abs(narrowTodayCenterX - narrowRowCenterX) <= tolerancePx
+        )
+
+        // Scroll away without changing selection so re-centering must actively move scroll state.
+        composeTestRule.onNodeWithTag("date_strip_row")
+            .performScrollToNode(hasTestTag("date_item_$pastEdge"))
+        composeTestRule.waitForIdle()
+        assertEquals(fixedToday, vm.selectedDate.value)
+
+        // Simulate a viewport width change (resize/rotation/fold).
+        viewportWidthState.value = 400.dp
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            val currentRowBounds = composeTestRule.onNodeWithTag("date_strip_row")
+                .fetchSemanticsNode().boundsInRoot
+            currentRowBounds.width > narrowRowBounds.width + tolerancePx &&
+                composeTestRule.nodeExists("date_item_$fixedToday")
+        }
+        composeTestRule.waitForIdle()
+
+        val wideRowBounds = composeTestRule.onNodeWithTag("date_strip_row")
+            .fetchSemanticsNode().boundsInRoot
+        val wideTodayBounds = composeTestRule.onNodeWithTag("date_item_$fixedToday")
+            .fetchSemanticsNode().boundsInRoot
+        val wideRowCenterX = (wideRowBounds.left + wideRowBounds.right) / 2f
+        val wideTodayCenterX = (wideTodayBounds.left + wideTodayBounds.right) / 2f
+        assertTrue(
+            "Expected date_strip_row to widen (narrow=${narrowRowBounds.width}, wide=${wideRowBounds.width})",
+            wideRowBounds.width > narrowRowBounds.width + tolerancePx
+        )
+        assertTrue(
+            "Expected today ($wideTodayCenterX) re-centered within ${tolerancePx}px at 400.dp (rowCenter=$wideRowCenterX)",
+            abs(wideTodayCenterX - wideRowCenterX) <= tolerancePx
         )
     }
 

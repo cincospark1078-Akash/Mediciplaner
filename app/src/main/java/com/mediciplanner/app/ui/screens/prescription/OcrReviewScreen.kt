@@ -1229,6 +1229,11 @@ private fun OcrReviewMedicineCard(
                     expanded = foodDropdownExpanded,
                     onDismissRequest = { foodDropdownExpanded = false },
                     scrollState = foodMenuScrollState,
+                    shape = RoundedCornerShape(16.dp),
+                    containerColor = MediciTheme.colors.surface,
+                    tonalElevation = 2.dp,
+                    shadowElevation = 4.dp,
+                    border = BorderStroke(1.dp, MediciTheme.colors.outlineVariant),
                     modifier = Modifier
                         .heightIn(max = 280.dp)
                         .verticalScrollbar(foodMenuScrollState)

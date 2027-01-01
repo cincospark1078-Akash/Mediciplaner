@@ -23,7 +23,7 @@
 
     <!-- Theme Picker & Onboarding -->
     <string name="theme_picker_title">থিম নির্বাচন করুন</string>
-    <string name="theme_picker_subtitle">আপনার পছন্দ অনুযায়ী সুন্দর কালার থিম বেছে নিন</string>
+    <string name="theme_picker_subtitle">আপনার পছন্দ অনুযায়ী সুন্দর কালার থিম বেছে নিন</string>
     <string name="theme_male_title">আকাশি</string>
     <string name="theme_male_desc">শান্ত ও পরিচ্ছন্ন আকাশি নীল রঙের থিম</string>
     <string name="theme_female_title">ল্যাভেন্ডার</string>
@@ -213,6 +213,7 @@
     <string name="stock_decrement">কমান</string>
     <string name="stock_increment">বাড়ান</string>
     <string name="stock_shortfall">আরও %1$s টি দরকার</string>
+    <string name="stock_shortfall_with_unit">আরও %1$s %2$s দরকার</string>
     <string name="stock_refill_needed">মজুত পূরণ প্রয়োজন</string>
     <string name="field_interval_label">কত দিন পর পর খাবেন? *</string>
     <string name="field_interval_ingested">সেবনের নিয়মিততা বা বিরতি *</string>
@@ -343,6 +344,7 @@
     <string name="medicine_detail_duration">%1$s দিন</string>
     <string name="medicine_detail_time_slot">• %1$s (%2$s) - %3$s %4$s</string>
     <string name="medicine_stock_badge">স্টক: %1$s পিস</string>
+    <string name="medicine_stock_badge_with_unit">স্টক: %1$s %2$s</string>
     <string name="stock_depleted">স্টক শেষ</string>
     <string name="version_short">সংস্করণ</string>
 
@@ -455,7 +457,7 @@
     <string name="followup_test_center_label">টেস্ট সেন্টারের নাম (ঐচ্ছিক)</string>
     <string name="followup_test_center_placeholder">টেস্ট সেন্টারের নাম</string>
     <string name="followup_error_test_name_required">অনুগ্রহ করে টেস্টের নাম লিখুন</string>
-    <string name="followup_error_title">শিরোনাম দেওয়া আবশ্যক</string>
+    <string name="followup_error_title">শিরোনাম দেওয়া আবশ্যক</string>
     <string name="followup_error_title_required">অনুগ্রহ করে শিরোনাম লিখুন</string>
     <string name="followup_error_type">অনুগ্রহ করে ধরন সিলেক্ট করুন</string>
     <string name="followup_error_date">অনুগ্রহ করে তারিখ সিলেক্ট করুন</string>
@@ -479,9 +481,9 @@
     <string name="notification_stock_escalation_gentle_title">ওষুধের স্টক যোগ করুন</string>
     <string name="notification_stock_escalation_gentle_body">%1$s-এর স্টক তথ্য আপডেট নেই। রিমাইন্ডার চালু রাখতে স্টক যোগ করুন।</string>
     <string name="notification_stock_escalation_firm_title">স্টক আপডেট প্রয়োজন</string>
-    <string name="notification_stock_escalation_firm_body">%1$s সাময়িক ৭ দিনের ফলব্যাক রিমাইন্ডারে চলছে। অ্যালার্ম চালু আছে—স্টক আপডেট করুন।</string>
+    <string name="notification_stock_escalation_firm_body">%1$s সাময়িক ৭ দিনের ফলব্যাক রিমাইন্ডারে চলছে। অ্যালার্ম চালু আছে — স্টক আপডেট করুন।</string>
     <string name="notification_stock_escalation_urgent_title">জরুরি: %1$s-এর স্টক আপডেট করুন</string>
-    <string name="notification_stock_escalation_urgent_body">একাধিকবার স্টক আপডেট না হওয়ায় %1$s ফলব্যাক রিমাইন্ডারে চলছে। রিমাইন্ডার সচল আছে—এখনই স্টক যোগ করুন।</string>
+    <string name="notification_stock_escalation_urgent_body">একাধিকবার স্টক আপডেট না হওয়ায় %1$s ফলব্যাক রিমাইন্ডারে চলছে। রিমাইন্ডার সচল আছে — এখনই স্টক যোগ করুন।</string>
     <string name="stock_add_nudge_gentle">স্টক যোগ করুন</string>
     <string name="stock_add_nudge_firm">ফলব্যাক চলছে • স্টক আপডেট করুন</string>
     <string name="stock_add_nudge_urgent">জরুরি: স্টক আপডেট করুন</string>
@@ -801,11 +803,12 @@
     </string-array>
 
     <!-- As-needed (প্রয়োজনে) medicine strings -->
-    <string name="medicine_mode_regular">নিয়মিত</string>
     <string name="medicine_mode_as_needed">প্রয়োজনে</string>
     <string name="medicine_mode_as_needed_helper_ingested">নির্দিষ্ট সময় নেই, প্রয়োজন হলে সেবন করবেন</string>
     <string name="medicine_mode_as_needed_helper_administered">নির্দিষ্ট সময় নেই, প্রয়োজন হলে গ্রহণ করবেন</string>
     <string name="as_needed_info">প্রয়োজন হলে খাবেন। এর জন্য অ্যালার্ম বা ডোজের হিসাব থাকবে না।</string>
+    <string name="as_needed_info_ingested">প্রয়োজন হলে সেবন করবেন। এর জন্য অ্যালার্ম বা ডোজের হিসাব থাকবে না।</string>
+    <string name="as_needed_info_administered">প্রয়োজন হলে গ্রহণ করবেন। এর জন্য অ্যালার্ম বা ডোজের হিসাব থাকবে না।</string>
     <string name="as_needed_badge">প্রয়োজনে</string>
     <string name="home_as_needed_section_header">প্রয়োজনে</string>
     <string name="food_rule_required">খাবারের নিয়ম বাছুন</string>
@@ -813,10 +816,10 @@
     <string name="medicine_ongoing_toggle_helper">নির্দিষ্ট শেষ দিন নেই; নিয়মিত চলতে থাকবে</string>
     <string name="ongoing_info">এই ওষুধ চলবে, নির্দিষ্ট মেয়াদ নেই।</string>
     <string name="ongoing_supply_estimate_label">চলমান সরবরাহ</string>
-    <string name="ongoing_stock_estimate_days">আপনার মজুত অনুযায়ী আনুমানিক %1$s দিন পর্যন্ত চলবে</string>
-    <string name="ongoing_stock_fallback_notice">স্টক যোগ করুন, নাহলে মাত্র ৭ দিনের রিমাইন্ডার পাবেন</string>
-    <string name="ongoing_stock_below_one_day">মজুত ১ দিনেরও কম—সাময়িক ৭ দিনের ফলব্যাক রিমাইন্ডার চালু আছে।</string>
-    <string name="ongoing_stock_below_one_day_refill">মজুত ১ দিনেরও কম — রিফিল করুন; সাময়িক ৭ দিনের রিমাইন্ডার চালু আছে</string>
+    <string name="ongoing_stock_estimate_days">আপনার মজুত অনুযায়ী আনুমানিক %1$s দিন পর্যন্ত চলবে।</string>
+    <string name="ongoing_stock_fallback_notice">স্টক যোগ করুন, নাহলে মাত্র ৭ দিনের রিমাইন্ডার পাবেন।</string>
+    <string name="ongoing_stock_below_one_day">মজুত ১ দিনেরও কম — সাময়িক ৭ দিনের রিমাইন্ডার চালু আছে।</string>
+    <string name="ongoing_stock_below_one_day_refill">মজুত ১ দিনেরও কম — রিফিল করুন; সাময়িক ৭ দিনের রিমাইন্ডার চালু আছে।</string>
     <string name="section_header_additional_info">অতিরিক্ত তথ্য (ঐচ্ছিক)</string>
     <string name="additional_info_summary_note_and_photo">নোট ও ছবি যোগ করা আছে</string>
     <string name="additional_info_summary_note_only">নোট যোগ করা আছে</string>

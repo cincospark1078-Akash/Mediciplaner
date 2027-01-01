@@ -983,10 +983,16 @@ fun FollowUpAddEditSheet(
             if (isEditing && editingFollowUp != null) {
                 val deleteInteraction = remember { MutableInteractionSource() }
                 val isDeletePressed by deleteInteraction.collectIsPressedAsState()
-                val deleteScale by animateFloatAsState(
-                    targetValue = if (isDeletePressed) 0.96f else 1f,
-                    label = "delete_scale"
-                )
+                val allowMotion = MediciTheme.capabilities.allowDecorativeMotion
+                val pressScale = MediciTheme.glass.pressScale
+                val deleteScale = if (allowMotion) {
+                    animateFloatAsState(
+                        targetValue = if (isDeletePressed) pressScale else 1f,
+                        label = "delete_scale"
+                    ).value
+                } else {
+                    1f
+                }
                 val haptic = LocalHapticFeedback.current
                 LaunchedEffect(isDeletePressed) {
                     if (isDeletePressed) {

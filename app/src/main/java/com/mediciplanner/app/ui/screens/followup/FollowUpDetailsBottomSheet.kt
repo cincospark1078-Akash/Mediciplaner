@@ -198,9 +198,11 @@ fun FollowUpDetailsBottomSheet(
                     DropdownMenu(
                         expanded = showTopMenu,
                         onDismissRequest = { showTopMenu = false },
-                        modifier = Modifier
-                            .background(MediciTheme.colors.card)
-                            .testTag("followup_details_dropdown_menu")
+                        shape = RoundedCornerShape(16.dp),
+                        containerColor = MediciTheme.colors.card,
+                        shadowElevation = 4.dp,
+                        border = BorderStroke(1.dp, MediciTheme.colors.outlineVariant),
+                        modifier = Modifier.testTag("followup_details_dropdown_menu")
                     ) {
                         DropdownMenuItem(
                             text = {

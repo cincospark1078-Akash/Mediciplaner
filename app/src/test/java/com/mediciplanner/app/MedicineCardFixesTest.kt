@@ -350,7 +350,7 @@ class MedicineCardFixesTest {
             .assertTextEquals("কত দিন গ্রহণ করবেন?")
     }
 
-    // Fix 4: Stock < totalNeeded (duration * dose * slots per day) displays "মজুদ পূরণ প্রয়োজন"
+    // Fix 4: Stock < totalNeeded (duration * dose * slots per day) displays "মজুত পূরণ প্রয়োজন"
     @Test
     fun medicineCard_showsRefillNeededOnlyWhenTrackedStockLessThanTotalNeeded() {
         val medShort = MedicineEntity(

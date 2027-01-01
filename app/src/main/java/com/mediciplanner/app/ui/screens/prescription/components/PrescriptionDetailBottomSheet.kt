@@ -388,9 +388,11 @@ fun PrescriptionDetailBottomSheet(
                         DropdownMenu(
                             expanded = showTopMenu,
                             onDismissRequest = { showTopMenu = false },
-                            modifier = Modifier
-                                .background(MediciTheme.colors.card)
-                                .testTag("prescription_top_menu")
+                            shape = RoundedCornerShape(16.dp),
+                            containerColor = MediciTheme.colors.card,
+                            shadowElevation = 4.dp,
+                            border = BorderStroke(1.dp, MediciTheme.colors.outlineVariant),
+                            modifier = Modifier.testTag("prescription_top_menu")
                         ) {
                             DropdownMenuItem(
                                 text = {

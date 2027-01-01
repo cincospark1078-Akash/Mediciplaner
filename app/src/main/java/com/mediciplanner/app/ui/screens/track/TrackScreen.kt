@@ -387,23 +387,25 @@ fun TrackScreen(
             }
 
             // 3. MISSED DOSE SUMMARY CARD
-            MissedDoseSummaryCard(
-                missedCount = uiState.missedCount,
-                totalDoses = uiState.totalDosesForDate,
-                completedDoses = uiState.completedDosesForDate,
-                hasAnyScheduledMedicine = uiState.hasAnyScheduledMedicine,
-                isFutureDate = isFutureDate,
-                isPastDate = uiState.isPastDate,
-                onClick = {
-                    if (uiState.missedCount > 0 && !isFutureDate) {
-                        showMissedSheet = true
-                    }
-                },
-                onAddPrescription = onNavigateToPrescription,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = horizontalPadding)
-            )
+            if (!uiState.isLoading) {
+                MissedDoseSummaryCard(
+                    missedCount = uiState.missedCount,
+                    totalDoses = uiState.totalDosesForDate,
+                    completedDoses = uiState.completedDosesForDate,
+                    hasAnyScheduledMedicine = uiState.hasAnyScheduledMedicine,
+                    isFutureDate = isFutureDate,
+                    isPastDate = uiState.isPastDate,
+                    onClick = {
+                        if (uiState.missedCount > 0 && !isFutureDate) {
+                            showMissedSheet = true
+                        }
+                    },
+                    onAddPrescription = onNavigateToPrescription,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = horizontalPadding)
+                )
+            }
 
             // 4. TAKEN HISTORY LIST Header
             Row(
@@ -2219,16 +2221,19 @@ private fun DateStrip(
             if (dates.isEmpty()) "" else "${dates.first()}_${dates.last()}_${dates.size}"
         }
         var centeredDatesKey by rememberSaveable { mutableStateOf("") }
+        var lastCenteredViewportWidthPx by rememberSaveable { mutableIntStateOf(0) }
         var lastHandledCenterToken by rememberSaveable { mutableIntStateOf(centerRequestToken) }
         var isReadyToShow by remember { mutableStateOf(initialViewportWidthPx > 0) }
 
-        // Center target date once per date-strip range after real viewport width is known,
-        // so returning via bottom-nav saveState/restoreState preserves the user's scroll position.
+        // Center target date once per date-strip range or real viewport width change (resize/rotation),
+        // so returning via bottom-nav saveState/restoreState at the same width preserves scroll position.
         LaunchedEffect(datesKey, measuredViewportWidthPx) {
             val viewportPx = measuredViewportWidthPx.takeIf { it > 0 }
                 ?: listState.layoutInfo.viewportSize.width
             if (dates.isNotEmpty() && viewportPx > 0 && targetIndex >= 0) {
-                if (centeredDatesKey != datesKey) {
+                val rangeChanged = centeredDatesKey != datesKey
+                val viewportWidthChanged = lastCenteredViewportWidthPx != viewportPx
+                if (rangeChanged || viewportWidthChanged) {
                     val position = computeCenteredDateStripPosition(
                         itemCount = dates.size,
                         targetIndex = targetIndex,
@@ -2242,6 +2247,7 @@ private fun DateStrip(
                         scrollOffset = position.offsetPx
                     )
                     centeredDatesKey = datesKey
+                    lastCenteredViewportWidthPx = viewportPx
                 }
                 isReadyToShow = true
             }

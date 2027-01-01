@@ -260,7 +260,7 @@ class MedicineCardStep2RefinementTest {
         composeTestRule.onNodeWithTag("card4_ongoing_stock_guidance")
             .performScrollTo()
             .assertIsDisplayed()
-            .assertTextEquals("আপনার মজুত অনুযায়ী আনুমানিক ২০ দিন পর্যন্ত চলবে")
+            .assertTextEquals("আপনার মজুত অনুযায়ী আনুমানিক ২০ দিন পর্যন্ত চলবে।")
     }
 
     @Test

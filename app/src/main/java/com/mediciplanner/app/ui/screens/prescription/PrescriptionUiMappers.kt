@@ -159,6 +159,15 @@ fun getAsNeededHelperResId(type: MedicineType?): Int {
     )
 }
 
+@StringRes
+fun getAsNeededInfoResId(type: MedicineType?): Int {
+    return getIntakeVariantResId(
+        type = type,
+        ingestedResId = R.string.as_needed_info_ingested,
+        administeredResId = R.string.as_needed_info_administered
+    )
+}
+
 fun getSelectableDoseUnitsForType(
     type: MedicineType?,
     availableUnits: List<String> = UnitHelper.getDoseUnitsForType(type)
@@ -280,6 +289,22 @@ fun getStockUnitSuffixResId(type: MedicineType?): Int {
         MedicineType.SPRAY -> R.string.stock_unit_spray
         MedicineType.OINTMENT -> R.string.stock_unit_application
         null -> R.string.stock_unit_ti
+    }
+}
+
+fun isPieceStockType(type: MedicineType?): Boolean {
+    return type == null || type == MedicineType.TABLET || type == MedicineType.CAPSULE
+}
+
+fun matchesStockUnit(type: MedicineType?, doseUnit: String): Boolean {
+    val clean = doseUnit.trim()
+    return when (type) {
+        null, MedicineType.TABLET, MedicineType.CAPSULE -> clean.equals("pcs", ignoreCase = true) || clean == "টি"
+        MedicineType.SYRUP, MedicineType.INJECTION -> clean.equals("mL", ignoreCase = true)
+        MedicineType.DROPS -> clean.equals("drop", ignoreCase = true) || clean == "ফোঁটা"
+        MedicineType.INHALER -> clean.equals("puff", ignoreCase = true)
+        MedicineType.SPRAY -> clean.equals("spray", ignoreCase = true)
+        MedicineType.OINTMENT -> clean.equals("application", ignoreCase = true)
     }
 }
 

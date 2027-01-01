@@ -537,6 +537,66 @@ class StockVisibilityAndShortfallTest {
         assertEquals(9, prescriptionDao.getMedicineById(medId)?.stockCount)
     }
 
+    @Test
+    fun medicineCard_whenSyrupOrDrops_showsTypeAwareStockUnit() {
+        val (baseMed, baseSchedule) = sampleMedicineAndSchedule(
+            id = "med-syrup",
+            stockCount = 60,
+            initialStock = 100
+        )
+        val syrupMed = baseMed.copy(type = MedicineType.SYRUP, strengthUnit = "mg/5mL")
+        val syrupSchedule = baseSchedule.copy(doseAmount = 5.0, doseUnit = "mL")
+
+        val dropsMed = baseMed.copy(
+            id = "med-drops",
+            type = MedicineType.DROPS,
+            strengthUnit = "mg/mL",
+            stockCount = 50,
+            initialStock = 60
+        )
+        val dropsSchedule = baseSchedule.copy(
+            id = "sched-med-drops",
+            medicineId = "med-drops",
+            doseAmount = 2.0,
+            doseUnit = "drop"
+        )
+
+        composeTestRule.setContent {
+            MediciTheme {
+                androidx.compose.foundation.layout.Column {
+                    MedicineCard(
+                        medicine = syrupMed,
+                        schedule = syrupSchedule,
+                        isTaken = false,
+                        slotName = "MORNING",
+                        isSlotActive = true
+                    )
+                    MedicineCard(
+                        medicine = dropsMed,
+                        schedule = dropsSchedule,
+                        isTaken = false,
+                        slotName = "MORNING",
+                        isSlotActive = true
+                    )
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.waitUntil(timeoutMillis = 3_000) {
+            composeTestRule.onAllNodesWithTagCompat("medicine_card_stock_${syrupMed.id}").isNotEmpty() &&
+                composeTestRule.onAllNodesWithTagCompat("medicine_card_stock_${dropsMed.id}").isNotEmpty()
+        }
+
+        composeTestRule
+            .onNodeWithTag("medicine_card_stock_${syrupMed.id}", useUnmergedTree = true)
+            .assertIsDisplayed()
+            .assertTextEquals("স্টক: ৬০ mL")
+        composeTestRule
+            .onNodeWithTag("medicine_card_stock_${dropsMed.id}", useUnmergedTree = true)
+            .assertIsDisplayed()
+            .assertTextEquals("স্টক: ৫০ ফোঁটা")
+    }
+
     private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.onAllNodesWithTagCompat(tag: String) =
         onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes()
 }

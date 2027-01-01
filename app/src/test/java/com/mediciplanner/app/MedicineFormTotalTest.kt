@@ -262,12 +262,26 @@ class MedicineFormTotalTest {
             .assertIsDisplayed()
             .assertTextEquals("আরও ২.৫ টি দরকার")
 
-        // Non-pcs unit (mL / drop): stock < total -> hidden
+        // Matching non-pcs unit (SYRUP + mL): 35 mL - 10 mL -> "আরও ২৫ mL দরকার"
         stateHolder.value = initialMed.copy(
             type = MedicineType.SYRUP,
             schedules = listOf(DraftSchedule(slot = DoseSlot.MORNING, doseAmount = "5", doseUnit = "mL")),
             durationDays = "7", // 35 mL
             stockCount = 10
+        )
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("medicine_form_0_total_summary").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("medicine_form_0_stock_shortfall")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextEquals("আরও ২৫ mL দরকার")
+
+        // Mismatched non-pcs unit (DROPS stock is in drops, dose entered in mL): hidden
+        stateHolder.value = initialMed.copy(
+            type = MedicineType.DROPS,
+            schedules = listOf(DraftSchedule(slot = DoseSlot.MORNING, doseAmount = "1", doseUnit = "mL")),
+            durationDays = "7",
+            stockCount = 2
         )
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("medicine_form_0_total_summary").performScrollTo().assertIsDisplayed()
@@ -413,6 +427,6 @@ class MedicineFormTotalTest {
         composeTestRule.onNodeWithTag("medicine_form_0_ongoing_stock_guidance", useUnmergedTree = true)
             .performScrollTo()
             .assertIsDisplayed()
-            .assertTextEquals("আপনার মজুত অনুযায়ী আনুমানিক ১০ দিন পর্যন্ত চলবে")
+            .assertTextEquals("আপনার মজুত অনুযায়ী আনুমানিক ১০ দিন পর্যন্ত চলবে।")
     }
 }

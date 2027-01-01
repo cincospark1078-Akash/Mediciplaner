@@ -5,6 +5,7 @@ import com.mediciplanner.app.data.local.entity.FoodRule
 import com.mediciplanner.app.data.local.entity.MedicineType
 import com.mediciplanner.app.ui.screens.prescription.DraftSchedule
 import com.mediciplanner.app.ui.screens.prescription.getAsNeededHelperResId
+import com.mediciplanner.app.ui.screens.prescription.getAsNeededInfoResId
 import com.mediciplanner.app.ui.screens.prescription.getCustomIntervalDialogHelperResId
 import com.mediciplanner.app.ui.screens.prescription.getDoseAmountHelperResId
 import com.mediciplanner.app.ui.screens.prescription.getDoseAmountLabelResId
@@ -254,6 +255,23 @@ class PrescriptionUiMappersIntakeGroupingTest {
             )
         }
         assertEquals(R.string.medicine_mode_as_needed_helper_administered, getAsNeededHelperResId(null))
+    }
+
+    @Test
+    fun getAsNeededInfoResId_coversEveryMedicineTypeAndNull() {
+        MedicineType.entries.forEach { type ->
+            val expectedResId = if (type in ingestedTypes) {
+                R.string.as_needed_info_ingested
+            } else {
+                R.string.as_needed_info_administered
+            }
+            assertEquals(
+                "Unexpected as-needed info for $type",
+                expectedResId,
+                getAsNeededInfoResId(type)
+            )
+        }
+        assertEquals(R.string.as_needed_info_administered, getAsNeededInfoResId(null))
     }
 
     @Test

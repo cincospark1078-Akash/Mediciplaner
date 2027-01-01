@@ -151,7 +151,7 @@ class OngoingUiGuidanceStep6Test {
             .onNodeWithTag("medicine_card_ongoing_estimate_${medDaily.id}", useUnmergedTree = true)
             .performScrollTo()
             .assertIsDisplayed()
-            .assertTextEquals("আপনার মজুত অনুযায়ী আনুমানিক ১০ দিন পর্যন্ত চলবে")
+            .assertTextEquals("আপনার মজুত অনুযায়ী আনুমানিক ১০ দিন পর্যন্ত চলবে।")
         composeTestRule
             .onNodeWithTag("medicine_card_ongoing_fallback_notice_${medDaily.id}", useUnmergedTree = true)
             .assertDoesNotExist()
@@ -163,7 +163,7 @@ class OngoingUiGuidanceStep6Test {
             .onNodeWithTag("medicine_card_ongoing_estimate_${medAlternate.id}", useUnmergedTree = true)
             .performScrollTo()
             .assertIsDisplayed()
-            .assertTextEquals("আপনার মজুত অনুযায়ী আনুমানিক ১৪ দিন পর্যন্ত চলবে")
+            .assertTextEquals("আপনার মজুত অনুযায়ী আনুমানিক ১৪ দিন পর্যন্ত চলবে।")
 
         composeTestRule
             .onNodeWithTag("medicine_form_0_ongoing_info")
@@ -174,7 +174,7 @@ class OngoingUiGuidanceStep6Test {
             .onNodeWithTag("medicine_form_0_ongoing_stock_guidance", useUnmergedTree = true)
             .performScrollTo()
             .assertIsDisplayed()
-            .assertTextEquals("আপনার মজুত অনুযায়ী আনুমানিক ২০ দিন পর্যন্ত চলবে")
+            .assertTextEquals("আপনার মজুত অনুযায়ী আনুমানিক ২০ দিন পর্যন্ত চলবে।")
     }
 
     @Test
@@ -212,7 +212,7 @@ class OngoingUiGuidanceStep6Test {
             .onNodeWithTag("medicine_detail_ongoing_estimate", useUnmergedTree = true)
             .performScrollTo()
             .assertIsDisplayed()
-            .assertTextEquals("আপনার মজুত অনুযায়ী আনুমানিক ৩ দিন পর্যন্ত চলবে")
+            .assertTextEquals("আপনার মজুত অনুযায়ী আনুমানিক ৩ দিন পর্যন্ত চলবে।")
         composeTestRule
             .onNodeWithTag("medicine_detail_ongoing_low_stock", useUnmergedTree = true)
             .performScrollTo()
@@ -320,7 +320,7 @@ class OngoingUiGuidanceStep6Test {
             .onNodeWithTag("medicine_card_ongoing_fallback_notice_${medNoStock.id}", useUnmergedTree = true)
             .performScrollTo()
             .assertIsDisplayed()
-            .assertTextEquals("স্টক যোগ করুন, নাহলে মাত্র ৭ দিনের রিমাইন্ডার পাবেন")
+            .assertTextEquals("স্টক যোগ করুন, নাহলে মাত্র ৭ দিনের রিমাইন্ডার পাবেন।")
         composeTestRule
             .onNodeWithTag("medicine_card_ongoing_estimate_${medNoStock.id}", useUnmergedTree = true)
             .assertDoesNotExist()
@@ -334,13 +334,13 @@ class OngoingUiGuidanceStep6Test {
             .onNodeWithTag("medicine_card_ongoing_fallback_notice_${medUrgentEscalated.id}", useUnmergedTree = true)
             .performScrollTo()
             .assertIsDisplayed()
-            .assertTextEquals("স্টক যোগ করুন, নাহলে মাত্র ৭ দিনের রিমাইন্ডার পাবেন")
+            .assertTextEquals("স্টক যোগ করুন, নাহলে মাত্র ৭ দিনের রিমাইন্ডার পাবেন।")
 
         composeTestRule
             .onNodeWithTag("medicine_card_ongoing_fallback_notice_${medSubDay.id}", useUnmergedTree = true)
             .performScrollTo()
             .assertIsDisplayed()
-            .assertTextEquals("স্টক যোগ করুন, নাহলে মাত্র ৭ দিনের রিমাইন্ডার পাবেন")
+            .assertTextEquals("স্টক যোগ করুন, নাহলে মাত্র ৭ দিনের রিমাইন্ডার পাবেন।")
         composeTestRule
             .onNodeWithTag("medicine_card_ongoing_below_one_day_${medSubDay.id}", useUnmergedTree = true)
             .performScrollTo()
@@ -351,7 +351,7 @@ class OngoingUiGuidanceStep6Test {
             .onNodeWithTag("medicine_form_0_ongoing_stock_guidance", useUnmergedTree = true)
             .performScrollTo()
             .assertIsDisplayed()
-            .assertTextEquals("স্টক যোগ করুন, নাহলে মাত্র ৭ দিনের রিমাইন্ডার পাবেন")
+            .assertTextEquals("স্টক যোগ করুন, নাহলে মাত্র ৭ দিনের রিমাইন্ডার পাবেন।")
     }
 
     @Test
@@ -394,7 +394,7 @@ class OngoingUiGuidanceStep6Test {
             .onNodeWithTag("medicine_detail_ongoing_fallback_notice", useUnmergedTree = true)
             .performScrollTo()
             .assertIsDisplayed()
-            .assertTextEquals("স্টক যোগ করুন, নাহলে মাত্র ৭ দিনের রিমাইন্ডার পাবেন")
+            .assertTextEquals("স্টক যোগ করুন, নাহলে মাত্র ৭ দিনের রিমাইন্ডার পাবেন।")
     }
 
     @Test
@@ -527,12 +527,12 @@ class OngoingUiGuidanceStep6Test {
             .onNodeWithTag("medicine_card_ongoing_estimate_${syrupMed.id}", useUnmergedTree = true)
             .performScrollTo()
             .assertIsDisplayed()
-            .assertTextEquals("আপনার মজুত অনুযায়ী আনুমানিক ৪ দিন পর্যন্ত চলবে")
+            .assertTextEquals("আপনার মজুত অনুযায়ী আনুমানিক ৪ দিন পর্যন্ত চলবে।")
         composeTestRule
             .onNodeWithTag("medicine_detail_ongoing_estimate", useUnmergedTree = true)
             .performScrollTo()
             .assertIsDisplayed()
-            .assertTextEquals("আপনার মজুত অনুযায়ী আনুমানিক ৪ দিন পর্যন্ত চলবে")
+            .assertTextEquals("আপনার মজুত অনুযায়ী আনুমানিক ৪ দিন পর্যন্ত চলবে।")
         composeTestRule
             .onNodeWithTag("medicine_detail_ongoing_low_stock", useUnmergedTree = true)
             .performScrollTo()

@@ -213,6 +213,7 @@
     <string name="stock_decrement">Decrease</string>
     <string name="stock_increment">Increase</string>
     <string name="stock_shortfall">%1$s more needed</string>
+    <string name="stock_shortfall_with_unit">%1$s %2$s more needed</string>
     <string name="stock_refill_needed">Refill needed</string>
     <string name="field_interval_label">How often will you take it? *</string>
     <string name="field_interval_ingested">Intake regularity or interval *</string>
@@ -343,6 +344,7 @@
     <string name="medicine_detail_duration">%1$s days</string>
     <string name="medicine_detail_time_slot">• %1$s (%2$s) - %3$s %4$s</string>
     <string name="medicine_stock_badge">Stock: %1$s pcs</string>
+    <string name="medicine_stock_badge_with_unit">Stock: %1$s %2$s</string>
     <string name="stock_depleted">Out of stock</string>
     <string name="version_short">Version</string>
 
@@ -801,11 +803,12 @@
     </string-array>
 
     <!-- As-needed (প্রয়োজনে) medicine strings -->
-    <string name="medicine_mode_regular">Regular</string>
     <string name="medicine_mode_as_needed">As needed</string>
     <string name="medicine_mode_as_needed_helper_ingested">No fixed time; take it when needed</string>
     <string name="medicine_mode_as_needed_helper_administered">No fixed time; use it when needed</string>
     <string name="as_needed_info">Take it when needed. There will be no alarms or dose counting for it.</string>
+    <string name="as_needed_info_ingested">Take it when needed. There will be no alarms or dose counting for it.</string>
+    <string name="as_needed_info_administered">Use it when needed. There will be no alarms or dose counting for it.</string>
     <string name="as_needed_badge">As needed</string>
     <string name="home_as_needed_section_header">As needed</string>
     <string name="food_rule_required">Select the food rule</string>
@@ -813,10 +816,10 @@
     <string name="medicine_ongoing_toggle_helper">No fixed end date; it continues regularly</string>
     <string name="ongoing_info">This medicine is ongoing, with no fixed duration.</string>
     <string name="ongoing_supply_estimate_label">Ongoing supply</string>
-    <string name="ongoing_stock_estimate_days">Based on your stock, it will last about %1$s days</string>
-    <string name="ongoing_stock_fallback_notice">Add stock, otherwise you will only get 7 days of reminders</string>
-    <string name="ongoing_stock_below_one_day">Stock is less than 1 day — a temporary 7-day fallback reminder is on.</string>
-    <string name="ongoing_stock_below_one_day_refill">Stock is less than 1 day — refill; a temporary 7-day reminder is on</string>
+    <string name="ongoing_stock_estimate_days">Based on your stock, it will last about %1$s days.</string>
+    <string name="ongoing_stock_fallback_notice">Add stock, otherwise you will only get 7 days of reminders.</string>
+    <string name="ongoing_stock_below_one_day">Stock is less than 1 day — a temporary 7-day reminder is on.</string>
+    <string name="ongoing_stock_below_one_day_refill">Stock is less than 1 day — refill; a temporary 7-day reminder is on.</string>
     <string name="section_header_additional_info">Additional information (optional)</string>
     <string name="additional_info_summary_note_and_photo">Note and photo added</string>
     <string name="additional_info_summary_note_only">Note added</string>

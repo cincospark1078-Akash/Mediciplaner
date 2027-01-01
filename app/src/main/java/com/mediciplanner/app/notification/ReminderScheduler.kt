@@ -7,6 +7,7 @@ import android.content.Intent
 import android.os.Build
 import android.util.Log
 import com.mediciplanner.app.BuildConfig
+import com.mediciplanner.app.core.util.AppLanguage
 import com.mediciplanner.app.core.util.SlotActivationHelper
 import com.mediciplanner.app.core.util.StockEscalationLevel
 import com.mediciplanner.app.data.local.MediciDatabase
@@ -225,7 +226,7 @@ class ReminderScheduler(
         accentColor: Int? = null
     ) {
         NotificationHelper.showLowStockNotification(
-            context = context,
+            context = AppLanguage.localizedContext(context),
             medicineId = medicineId,
             medicineName = medicineName,
             patientName = patientName,

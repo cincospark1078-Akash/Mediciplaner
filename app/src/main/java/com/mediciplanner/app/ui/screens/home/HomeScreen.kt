@@ -470,7 +470,6 @@ fun HomeScreen(
                                                 showNewPrescriptionList = true
                                             },
                                             shape = RoundedCornerShape(20.dp),
-                                            scaleDown = 0.96f,
                                             colors = ButtonDefaults.buttonColors(
                                                 containerColor = MediciTheme.colors.actionButtonFill,
                                                 contentColor = MediciTheme.colors.onActionButtonFill

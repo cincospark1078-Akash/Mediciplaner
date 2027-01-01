@@ -20,6 +20,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -103,7 +104,9 @@ fun DoseInputRow(
                                 shape = RoundedCornerShape(12.dp),
                                 color = MediciTheme.tokens.primaryContainer,
                                 border = BorderStroke(1.dp, MediciTheme.tokens.accessiblePrimaryAccentOnContainer().copy(alpha = 0.35f)),
-                                modifier = Modifier.testTag("dose_unit_dropdown_$slotTag")
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("dose_unit_dropdown_$slotTag")
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -130,7 +133,12 @@ fun DoseInputRow(
 
                             DropdownMenu(
                                 expanded = unitMenuExpanded,
-                                onDismissRequest = { unitMenuExpanded = false }
+                                onDismissRequest = { unitMenuExpanded = false },
+                                shape = RoundedCornerShape(16.dp),
+                                containerColor = MediciTheme.tokens.surface,
+                                tonalElevation = 2.dp,
+                                shadowElevation = 4.dp,
+                                border = BorderStroke(1.dp, MediciTheme.tokens.outlineVariant)
                             ) {
                                 unitChoices.forEach { unit ->
                                     val isSelected = schedule.doseUnit == unit ||

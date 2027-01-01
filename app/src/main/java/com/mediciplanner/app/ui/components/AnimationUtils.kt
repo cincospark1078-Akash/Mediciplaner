@@ -67,31 +67,38 @@ fun Modifier.bouncyClickable(
     onClick: () -> Unit
 ): Modifier = bouncyClickable(
     enabled = true,
-    scaleDown = 0.96f,
+    scaleDown = Float.NaN,
     hapticType = HapticFeedbackType.TextHandleMove,
     onClick = onClick
 )
 
 /**
- * Configurable [bouncyClickable] modifier supporting disabled state, custom scale factor,
- * and optional haptic feedback.
+ * Configurable [bouncyClickable] modifier supporting disabled state, custom scale factor
+ * (defaults to [MediciTheme.glass.pressScale] when unspecified), and optional haptic feedback.
+ * Press-scale animation is skipped when [MediciTheme.capabilities.allowDecorativeMotion] is false.
  */
 fun Modifier.bouncyClickable(
     enabled: Boolean,
-    scaleDown: Float = 0.96f,
+    scaleDown: Float = Float.NaN,
     hapticType: HapticFeedbackType = HapticFeedbackType.TextHandleMove,
     onClick: () -> Unit
 ): Modifier = composed {
     var isPressed by remember { mutableStateOf(false) }
     val interactionSource = remember { MutableInteractionSource() }
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed && enabled) scaleDown else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
-        label = "bouncy_clickable_scale"
-    )
+    val allowMotion = MediciTheme.capabilities.allowDecorativeMotion
+    val resolvedScaleDown = if (scaleDown.isFinite()) scaleDown else MediciTheme.glass.pressScale
+    val scale = if (allowMotion) {
+        animateFloatAsState(
+            targetValue = if (isPressed && enabled) resolvedScaleDown else 1f,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessMedium
+            ),
+            label = "bouncy_clickable_scale"
+        ).value
+    } else {
+        1f
+    }
     val haptic = LocalHapticFeedback.current
     val currentOnClick by rememberUpdatedState(onClick)
     val indication = LocalIndication.current
@@ -160,7 +167,7 @@ fun BouncingButton(
     elevation: ButtonElevation? = ButtonDefaults.buttonElevation(),
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
     hapticType: HapticFeedbackType = HapticFeedbackType.TextHandleMove,
-    scaleDown: Float = 0.96f,
+    scaleDown: Float = MediciTheme.glass.pressScale,
     shadowElevation: Dp = if (elevation != null && enabled) 2.dp else 0.dp,
     content: @Composable RowScope.() -> Unit
 ) {
@@ -168,14 +175,19 @@ fun BouncingButton(
     val contentColor = if (enabled) colors.contentColor else colors.disabledContentColor
     var isPressed by remember { mutableStateOf(false) }
     val interactionSource = remember { MutableInteractionSource() }
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed && enabled) scaleDown else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
-        label = "bouncing_button_scale"
-    )
+    val allowMotion = MediciTheme.capabilities.allowDecorativeMotion
+    val scale = if (allowMotion) {
+        animateFloatAsState(
+            targetValue = if (isPressed && enabled) scaleDown else 1f,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessMedium
+            ),
+            label = "bouncing_button_scale"
+        ).value
+    } else {
+        1f
+    }
     val haptic = LocalHapticFeedback.current
     val currentOnClick by rememberUpdatedState(onClick)
     val indication = LocalIndication.current
@@ -281,7 +293,7 @@ fun BouncingOutlinedButton(
             .clip(shape)
             .bouncyClickable(
                 enabled = enabled,
-                scaleDown = 0.96f,
+                scaleDown = MediciTheme.glass.pressScale,
                 hapticType = hapticType,
                 onClick = onClick
             ),
@@ -327,7 +339,7 @@ fun BouncingExtendedFab(
             .clip(shape)
             .bouncyClickable(
                 enabled = true,
-                scaleDown = 0.95f,
+                scaleDown = MediciTheme.glass.pressScale,
                 onClick = onClick
             ),
         shape = shape,

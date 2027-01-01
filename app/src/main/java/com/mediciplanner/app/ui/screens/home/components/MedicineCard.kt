@@ -8,6 +8,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -88,6 +89,8 @@ import com.mediciplanner.app.ui.screens.prescription.computeTotalMedicineQuantit
 import com.mediciplanner.app.ui.screens.prescription.getDoseSlotResId
 import com.mediciplanner.app.ui.screens.prescription.getFoodRuleResId
 import com.mediciplanner.app.ui.screens.prescription.getMedicineTypeResId
+import com.mediciplanner.app.ui.screens.prescription.getStockUnitSuffixResId
+import com.mediciplanner.app.ui.screens.prescription.isPieceStockType
 import com.mediciplanner.app.ui.screens.prescription.resolveDisplayDoseUnit
 import kotlinx.coroutines.delay
 import java.time.LocalTime
@@ -364,9 +367,11 @@ fun MedicineCard(
                                 DropdownMenu(
                                     expanded = showMenu,
                                     onDismissRequest = { showMenu = false },
-                                    modifier = Modifier
-                                        .background(MediciTheme.colors.card)
-                                        .testTag("medicine_dropdown_menu_${medicine.id}")
+                                    shape = RoundedCornerShape(16.dp),
+                                    containerColor = MediciTheme.colors.card,
+                                    shadowElevation = 4.dp,
+                                    border = BorderStroke(1.dp, MediciTheme.colors.outlineVariant),
+                                    modifier = Modifier.testTag("medicine_dropdown_menu_${medicine.id}")
                                 ) {
                                     DropdownMenuItem(
                                         text = {
@@ -456,10 +461,10 @@ fun MedicineCard(
                     }
                 } else {
                     // === 2. CHIPS ROW: Unified design (same surface background, subtle border, textSecondary) ===
-                    Row(
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         // Dose Chip
                         Box(
@@ -492,7 +497,6 @@ fun MedicineCard(
                         // Food Rule Chip
                         Box(
                             modifier = Modifier
-                                .weight(1f, fill = false)
                                 .background(
                                     color = MediciTheme.colors.surface,
                                     shape = RoundedCornerShape(20.dp)
@@ -610,10 +614,19 @@ fun MedicineCard(
                                         text = if (isDepleted) {
                                             stringResource(R.string.stock_depleted)
                                         } else {
-                                            stringResource(
-                                                R.string.medicine_stock_badge,
-                                                toBengaliDigits(medicine.stockCount.toString())
-                                            )
+                                            val formattedStock = toBengaliDigits(medicine.stockCount.toString())
+                                            if (isPieceStockType(medicine.type)) {
+                                                stringResource(
+                                                    R.string.medicine_stock_badge,
+                                                    formattedStock
+                                                )
+                                            } else {
+                                                stringResource(
+                                                    R.string.medicine_stock_badge_with_unit,
+                                                    formattedStock,
+                                                    stringResource(getStockUnitSuffixResId(medicine.type))
+                                                )
+                                            }
                                         },
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontSize = 12.sp,
@@ -872,17 +885,19 @@ fun MedicineCard(
                                 color = MediciTheme.colors.outline.copy(alpha = 0.24f),
                                 shape = RoundedCornerShape(8.dp)
                             )
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                            .padding(horizontal = 10.dp, vertical = 8.dp)
                     ) {
                         Row(
-                            verticalAlignment = Alignment.CenterVertically,
+                            verticalAlignment = Alignment.Top,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Info,
                                 contentDescription = null,
                                 tint = MediciTheme.colors.textSecondary,
-                                modifier = Modifier.size(15.dp)
+                                modifier = Modifier
+                                    .padding(top = 2.dp)
+                                    .size(15.dp)
                             )
                             Text(
                                 text = medicine.note,
