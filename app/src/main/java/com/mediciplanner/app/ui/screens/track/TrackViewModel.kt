@@ -471,31 +471,23 @@ class TrackViewModel(
                 val wasMissed = isMissedInDb || isPastSlotWindow
                 val nowIso = now.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
 
-                val resolvedReminderId = if (existing != null) {
-                    reminderRepository.markAsTaken(existing.id, nowIso)
-                    existing.id
-                } else {
-                    val reminder = reminderRepository.createDeterministicReminder(
+                val resolvedReminderId = existing?.id
+                    ?: ReminderIdGenerator.generate(doseItem.schedule.id, dateIso)
+                val take = prescriptionRepository.takeDose(
+                    reminderId = resolvedReminderId,
+                    takenAt = nowIso,
+                    newReminder = if (existing != null) null else ReminderEntity(
+                        id = resolvedReminderId,
                         doseScheduleId = doseItem.schedule.id,
-                        scheduledDate = dateIso,
                         scheduledAt = buildScheduledAt(selected, doseItem.schedule.time),
-                        status = ReminderStatus.TAKEN,
                         patientId = doseItem.patientId
                     )
-                    reminderRepository.markAsTaken(reminder.id, nowIso)
-                    reminder.id
-                }
+                )
 
                 var stockOut = false
                 var insufficientStockMedicineName: String? = null
-                if (!wasAlreadyTaken) {
-                    val stockResult = prescriptionRepository.decrementStockWithResult(
-                        medicineId = doseItem.medicine.id,
-                        doseAmount = UnitHelper.toStockQuantity(
-                            doseItem.schedule.doseAmount,
-                            doseItem.schedule.doseUnit
-                        )
-                    )
+                if (take.newlyTaken) {
+                    val stockResult = take.stock
                     if (stockResult != null) {
                         if (stockResult.crossedLowStockThreshold) {
                             reminderScheduler?.notifyLowStockForPatient(
@@ -572,19 +564,7 @@ class TrackViewModel(
                 if (reminder.status != ReminderStatus.TAKEN) return@launch
                 if (!reminder.scheduledAt.startsWith(todayIso)) return@launch
 
-                prescriptionRepository.restoreStockCapped(
-                    medicineId = doseItem.medicine.id,
-                    doseAmount = UnitHelper.toStockQuantity(
-                        doseItem.schedule.doseAmount,
-                        doseItem.schedule.doseUnit
-                    )
-                )
-
-            reminderRepository.updateReminderStatus(
-                id = reminderId,
-                status = ReminderStatus.PENDING,
-                takenAt = null
-            )
+                if (!prescriptionRepository.undoTakenDose(reminderId)) return@launch
 
             val normalizedScheduledAt = reminder.scheduledAt.trim().replace(" ", "T")
             val scheduledDateTime = try {
@@ -655,29 +635,21 @@ class TrackViewModel(
                             continue
                         }
 
-                        val resolvedReminderId = if (existing != null) {
-                            reminderRepository.markAsTaken(existing.id, nowIso)
-                            existing.id
-                        } else {
-                            val reminder = reminderRepository.createDeterministicReminder(
+                        val resolvedReminderId = existing?.id ?: deterministicId
+                        val take = prescriptionRepository.takeDose(
+                            reminderId = resolvedReminderId,
+                            takenAt = nowIso,
+                            newReminder = if (existing != null) null else ReminderEntity(
+                                id = resolvedReminderId,
                                 doseScheduleId = doseItem.schedule.id,
-                                scheduledDate = dateIso,
                                 scheduledAt = buildScheduledAt(currentState.selectedDate, doseItem.schedule.time),
-                                status = ReminderStatus.TAKEN,
                                 patientId = doseItem.patientId
                             )
-                            reminderRepository.markAsTaken(reminder.id, nowIso)
-                            reminder.id
-                        }
+                        )
+                        if (!take.newlyTaken) continue
                         newlyTakenCount++
 
-                        val stockResult = prescriptionRepository.decrementStockWithResult(
-                            medicineId = doseItem.medicine.id,
-                            doseAmount = UnitHelper.toStockQuantity(
-                                doseItem.schedule.doseAmount,
-                                doseItem.schedule.doseUnit
-                            )
-                        )
+                        val stockResult = take.stock
                         if (stockResult != null) {
                             if (stockResult.crossedLowStockThreshold) {
                                 reminderScheduler?.notifyLowStockForPatient(

@@ -41,7 +41,9 @@ data class ReminderEntity(
     val status: ReminderStatus = ReminderStatus.PENDING,
     val takenAt: String? = null,
     val patientId: Long? = null,   // nullable for now — existing rows will have null
-    val missReason: MissReason? = null
+    val missReason: MissReason? = null,
+    // Units actually removed from stock when this dose was taken. Null for doses taken before v24.
+    val stockDecremented: Int? = null
 ) {
     companion object {
         /**

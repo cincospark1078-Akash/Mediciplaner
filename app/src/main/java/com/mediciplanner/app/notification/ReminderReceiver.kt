@@ -244,9 +244,10 @@ class ReminderReceiver : BroadcastReceiver() {
                     return@launch
                 }
                 val nowIso = LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
-                db.reminderDao().updateReminderStatus(reminderId, ReminderStatus.TAKEN, nowIso)
-                val stockResult = db.prescriptionDao().decrementStockForSchedule(existing.doseScheduleId)
-                if (stockResult != null && stockResult.crossedLowStockThreshold) {
+                val take = db.prescriptionDao().takeDose(reminderId, nowIso, onlyPending = true)
+                if (!take.newlyTaken) return@launch
+                val stockResult = take.stock
+                if (stockResult != null && (stockResult.crossedLowStockThreshold || stockResult.wasInsufficientStock)) {
                     val patientName = PatientNotificationLabel.resolve(context, existing.patientId)
                     val accentColor = NotificationHelper.resolveNotificationAccentColor(context)
                     NotificationHelper.showLowStockNotification(
@@ -467,9 +468,10 @@ class ReminderReceiver : BroadcastReceiver() {
                             if (existing.patientId != null && db.patientDao().isPatientArchived(existing.patientId) == true) {
                                 continue
                             }
-                            reminderDao.updateReminderStatus(reminderId, ReminderStatus.TAKEN, nowIso)
-                            val stockResult = prescriptionDao.decrementStockForSchedule(existing.doseScheduleId)
-                            if (stockResult != null && stockResult.crossedLowStockThreshold) {
+                            val take = prescriptionDao.takeDose(reminderId, nowIso, onlyPending = true)
+                            if (!take.newlyTaken) continue
+                            val stockResult = take.stock
+                            if (stockResult != null && (stockResult.crossedLowStockThreshold || stockResult.wasInsufficientStock)) {
                                 val accentColor = NotificationHelper.resolveNotificationAccentColor(context)
                                 NotificationHelper.showLowStockNotification(
                                     context = AppLanguage.localizedContext(context),

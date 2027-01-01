@@ -222,7 +222,7 @@ class MedicineSprayTypeMigration20To21Test {
             .addMigrations(
                 MediciDatabase.MIGRATION_20_21,
                 MediciDatabase.MIGRATION_21_22,
-                MediciDatabase.MIGRATION_22_23
+                MediciDatabase.MIGRATION_22_23, MediciDatabase.MIGRATION_23_24
             )
             .allowMainThreadQueries()
             .build()

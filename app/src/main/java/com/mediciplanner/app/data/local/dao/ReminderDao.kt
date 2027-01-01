@@ -51,7 +51,7 @@ interface ReminderDao {
     @Query("UPDATE reminders SET status = :status, takenAt = :takenAt WHERE id = :id")
     suspend fun updateReminderStatus(id: String, status: ReminderStatus, takenAt: String?)
 
-    @Query("UPDATE reminders SET status = :status, missReason = :reason WHERE id = :id")
+    @Query("UPDATE reminders SET status = :status, missReason = :reason, takenAt = NULL WHERE id = :id")
     suspend fun updateReminderStatusWithMissReason(id: String, status: ReminderStatus, reason: MissReason)
 
     @Query("SELECT * FROM reminders WHERE status = 'PENDING'")

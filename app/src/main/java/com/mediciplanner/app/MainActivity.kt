@@ -255,9 +255,10 @@ class MainActivity : ComponentActivity() {
                     }
 
                     val nowIso = LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
-                    app.reminderRepository.markAsTaken(reminderId, nowIso)
-                    val stockResult = app.prescriptionRepository.decrementStockForSchedule(existing.doseScheduleId)
-                    if (stockResult != null && stockResult.crossedLowStockThreshold) {
+                    val take = app.prescriptionRepository.takeDose(reminderId, nowIso, onlyPending = true)
+                    if (!take.newlyTaken) return@launch
+                    val stockResult = take.stock
+                    if (stockResult != null && (stockResult.crossedLowStockThreshold || stockResult.wasInsufficientStock)) {
                         app.reminderScheduler.notifyLowStockForPatient(
                             medicineId = stockResult.medicine.id,
                             medicineName = stockResult.medicine.name,

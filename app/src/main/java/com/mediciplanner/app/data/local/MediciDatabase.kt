@@ -37,7 +37,7 @@ import java.time.format.DateTimeFormatter
         PatientEntity::class,
         SlotReminderState::class
     ],
-    version = 23,
+    version = 24,
     exportSchema = false
 )
 @TypeConverters(Converters::class, ListConverter::class)
@@ -502,6 +502,12 @@ abstract class MediciDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_23_24 = object : Migration(23, 24) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE reminders ADD COLUMN stockDecremented INTEGER")
+            }
+        }
+
         val MIGRATION_22_23 = object : Migration(22, 23) {
             private val strictIsoDateRegex = Regex("""^\d{4}-\d{2}-\d{2}$""")
 
@@ -593,7 +599,8 @@ abstract class MediciDatabase : RoomDatabase() {
                     MIGRATION_19_20,
                     MIGRATION_20_21,
                     MIGRATION_21_22,
-                    MIGRATION_22_23
+                    MIGRATION_22_23,
+                    MIGRATION_23_24
                 )
                 .addCallback(DEFAULT_PATIENT_CALLBACK)
                 .addCallback(object : RoomDatabase.Callback() {

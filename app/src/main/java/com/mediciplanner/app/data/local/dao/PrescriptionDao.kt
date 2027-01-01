@@ -13,6 +13,8 @@ import com.mediciplanner.app.data.local.entity.DoseScheduleEntity
 import com.mediciplanner.app.data.local.entity.MedicineEntity
 import com.mediciplanner.app.data.local.entity.MedicineType
 import com.mediciplanner.app.data.local.entity.PrescriptionEntity
+import com.mediciplanner.app.data.local.entity.ReminderEntity
+import com.mediciplanner.app.data.local.entity.ReminderStatus
 import com.mediciplanner.app.data.local.relation.PrescriptionWithMedicines
 import kotlinx.coroutines.flow.Flow
 
@@ -192,13 +194,24 @@ interface PrescriptionDao {
 
     @Transaction
     suspend fun decrementStockIfAvailable(medicineId: String, doseAmount: Double = 1.0): MedicineEntity? {
-        return decrementStockWithResult(medicineId, doseAmount)?.medicine
+        return decrementStockWithResult(medicineId, doseAmount)?.takeIf { it.decrementedBy > 0 }?.medicine
     }
 
     @Transaction
     suspend fun decrementStockWithResult(medicineId: String, doseAmount: Double = 1.0): StockDecrementResult? {
         val med = getMedicineById(medicineId) ?: return null
-        if (med.stockCount <= 0) return null
+        if (med.stockCount <= 0) {
+            // initialStock 0 means stock is not tracked for this medicine, so stay silent.
+            if (med.initialStock <= 0) return null
+            return StockDecrementResult(
+                medicine = med,
+                previousStock = med.stockCount,
+                decrementedBy = 0,
+                crossedLowStockThreshold = false,
+                isOutOfStock = true,
+                wasInsufficientStock = true
+            )
+        }
         val previousStock = med.stockCount
         val decrementBy = kotlin.math.round(doseAmount).toInt().coerceAtLeast(1)
         val wasInsufficientStock = previousStock < decrementBy
@@ -234,7 +247,7 @@ interface PrescriptionDao {
         return StockDecrementResult(
             medicine = updated,
             previousStock = previousStock,
-            decrementedBy = decrementBy,
+            decrementedBy = previousStock - newStock,
             crossedLowStockThreshold = crossedLowStock,
             isOutOfStock = newStock == 0,
             wasInsufficientStock = wasInsufficientStock,
@@ -255,17 +268,76 @@ interface PrescriptionDao {
         val med = getMedicineById(medicineId) ?: return null
         if (med.initialStock <= 0) return null
         val incrementBy = kotlin.math.round(doseAmount).toInt().coerceAtLeast(1)
-        val newStock = minOf(med.initialStock, med.stockCount + incrementBy)
+        val newStock = maxOf(med.stockCount, minOf(med.initialStock, med.stockCount + incrementBy))
         if (newStock != med.stockCount) {
             updateMedicine(med.copy(stockCount = newStock))
         }
         return newStock
     }
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertReminderIfAbsent(reminder: ReminderEntity): Long
+
+    @Query("SELECT * FROM reminders WHERE id = :id")
+    suspend fun getReminderForStock(id: String): ReminderEntity?
+
+    @Query("UPDATE reminders SET status = 'TAKEN', takenAt = :takenAt, stockDecremented = 0 WHERE id = :id AND status != 'TAKEN'")
+    suspend fun markReminderTakenIfNotTaken(id: String, takenAt: String): Int
+
+    @Query("UPDATE reminders SET stockDecremented = :amount WHERE id = :id")
+    suspend fun setStockDecremented(id: String, amount: Int)
+
+    @Query("UPDATE reminders SET status = 'PENDING', takenAt = NULL, stockDecremented = NULL WHERE id = :id AND status = 'TAKEN'")
+    suspend fun markReminderPendingIfTaken(id: String): Int
+
+    /**
+     * The only way a dose becomes TAKEN: status change and stock decrement commit together,
+     * and a dose that is already TAKEN is left untouched.
+     *
+     * @param newReminder inserted first when the dose has no reminder row yet.
+     * @param onlyPending notification actions must not overwrite a MISSED dose.
+     */
+    @Transaction
+    suspend fun takeDose(
+        reminderId: String,
+        takenAt: String,
+        newReminder: ReminderEntity? = null,
+        onlyPending: Boolean = false
+    ): TakeDoseResult {
+        if (newReminder != null) {
+            insertReminderIfAbsent(newReminder.copy(status = ReminderStatus.PENDING, takenAt = null))
+        }
+        val reminder = getReminderForStock(reminderId) ?: return TakeDoseResult(newlyTaken = false)
+        if (onlyPending && reminder.status != ReminderStatus.PENDING) return TakeDoseResult(newlyTaken = false)
+        if (markReminderTakenIfNotTaken(reminderId, takenAt) == 0) return TakeDoseResult(newlyTaken = false)
+
+        val stock = decrementStockForSchedule(reminder.doseScheduleId)
+        setStockDecremented(reminderId, stock?.decrementedBy ?: 0)
+        return TakeDoseResult(newlyTaken = true, stock = stock)
+    }
+
+    /** Reverses [takeDose], returning only the units that were really removed. */
+    @Transaction
+    suspend fun undoTakenDose(reminderId: String): Boolean {
+        val reminder = getReminderForStock(reminderId) ?: return false
+        if (markReminderPendingIfTaken(reminderId) == 0) return false
+        val schedule = getDoseScheduleById(reminder.doseScheduleId) ?: return true
+        // Rows taken before v24 have no record, so they fall back to the scheduled dose.
+        val amount = reminder.stockDecremented?.toDouble()
+            ?: UnitHelper.toStockQuantity(schedule.doseAmount, schedule.doseUnit)
+        if (reminder.stockDecremented != 0) restoreStockCapped(schedule.medicineId, amount)
+        return true
+    }
+
     companion object {
         const val LOW_STOCK_THRESHOLD = 5
     }
 }
+
+data class TakeDoseResult(
+    val newlyTaken: Boolean,
+    val stock: StockDecrementResult? = null
+)
 
 data class BlankDoseUnitScheduleRow(
     val scheduleId: String,

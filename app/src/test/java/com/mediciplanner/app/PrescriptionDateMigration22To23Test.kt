@@ -201,7 +201,7 @@ class PrescriptionDateMigration22To23Test {
         }
 
         val db = Room.databaseBuilder(context, MediciDatabase::class.java, dbFile.name)
-            .addMigrations(MediciDatabase.MIGRATION_22_23)
+            .addMigrations(MediciDatabase.MIGRATION_22_23, MediciDatabase.MIGRATION_23_24)
             .allowMainThreadQueries()
             .build()
             .also { migratedDb = it }
