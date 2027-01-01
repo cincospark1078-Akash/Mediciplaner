@@ -319,6 +319,10 @@ class AddPrescriptionListScreenTest {
             schedules = listOf(sched1, sched2)
         )
 
+        // Load before composing: the screen does not reliably receive state that arrives from a
+        // background thread under Robolectric. The screen skips reloading an already-loaded medicine.
+        viewModel.loadMedicineForEdit(med2.id).join()
+
         composeTestRule.setContent {
             MediciTheme {
                 AddPrescriptionListScreen(
