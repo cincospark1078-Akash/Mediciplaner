@@ -1681,8 +1681,8 @@ fun MedicineFormCard(
                                 Text(
                                     text = stringResource(R.string.interval_custom),
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 10.sp,
-                                        lineHeight = 12.sp
+                                        fontSize = 14.sp,
+                                        lineHeight = 18.sp
                                     ),
                                     color = MediciTheme.colors.accessiblePrimaryAccent(),
                                     maxLines = 1,

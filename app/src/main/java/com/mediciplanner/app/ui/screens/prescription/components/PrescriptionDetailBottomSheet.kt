@@ -1067,7 +1067,7 @@ fun PrescriptionDetailBottomSheet(
                                                         text = stringResource(R.string.prescription_version_latest),
                                                         style = MaterialTheme.typography.labelSmall,
                                                         color = MediciTheme.colors.onActionButtonFill,
-                                                        fontSize = 10.sp,
+                                                        fontSize = 14.sp,
                                                         fontWeight = FontWeight.Bold,
                                                         maxLines = 1,
                                                         overflow = TextOverflow.Ellipsis
@@ -1090,7 +1090,7 @@ fun PrescriptionDetailBottomSheet(
                                         if (formattedTimestamp.isNotBlank()) {
                                             Text(
                                                 text = formattedTimestamp,
-                                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp),
                                                 color = MediciTheme.colors.textSecondary,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
@@ -1244,8 +1244,8 @@ private fun HeaderEditBadge(
     ) {
         Text(
             text = stringResource(R.string.badge_edit),
-            fontSize = 10.sp,
-            lineHeight = 12.sp,
+            fontSize = 14.sp,
+            lineHeight = 18.sp,
             fontWeight = FontWeight.Bold,
             color = MediciTheme.colors.onPrimary,
             maxLines = 1,

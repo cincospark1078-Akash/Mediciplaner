@@ -40,6 +40,10 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -70,6 +74,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.mediciplanner.app.core.util.SlotActivationHelper
@@ -81,6 +86,7 @@ import com.mediciplanner.app.data.local.entity.MedicineEntity
 import com.mediciplanner.app.data.local.entity.PatientEntity
 import com.mediciplanner.app.data.local.entity.ReminderStatus
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import com.mediciplanner.app.ui.components.AboutAppDialog
 import com.mediciplanner.app.ui.components.BouncingButton
 import com.mediciplanner.app.ui.components.FrostedCard
@@ -255,6 +261,9 @@ fun HomeScreen(
         }
     }
 
+    val snackbarHostState = remember { SnackbarHostState() }
+    val snackbarScope = rememberCoroutineScope()
+
     LaunchedEffect(homeToastMessage) {
         homeToastMessage?.let { msg ->
             val primaryText = if (msg.formatArgs.isEmpty()) {
@@ -262,11 +271,27 @@ fun HomeScreen(
             } else {
                 context.getString(msg.messageResId, *msg.formatArgs.toTypedArray())
             }
-            Toast.makeText(
-                context,
-                primaryText,
-                Toast.LENGTH_SHORT
-            ).show()
+            val undoId = msg.undoReminderId
+            if (undoId == null) {
+                Toast.makeText(
+                    context,
+                    primaryText,
+                    Toast.LENGTH_SHORT
+                ).show()
+            } else {
+                // Launched separately: clearing the message below must not cancel the snackbar.
+                snackbarScope.launch {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    val result = snackbarHostState.showSnackbar(
+                        message = primaryText,
+                        actionLabel = context.getString(R.string.track_undo_button),
+                        duration = SnackbarDuration.Long
+                    )
+                    if (result == SnackbarResult.ActionPerformed) {
+                        homeViewModel.undoTaken(undoId)
+                    }
+                }
+            }
             msg.secondaryMessageResId?.let { secondaryResId ->
                 val secondaryText = if (msg.secondaryFormatArgs.isEmpty()) {
                     context.getString(secondaryResId)
@@ -318,7 +343,17 @@ fun HomeScreen(
             .fillMaxSize()
             .testTag("home_screen"),
         containerColor = MediciTheme.colors.surface.copy(alpha = 0f),
-        contentWindowInsets = WindowInsets(0, 0, 0, 0)
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        snackbarHost = {
+            // Lifted above the floating bottom navigation bar.
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier
+                    .navigationBarsPadding()
+                    .padding(bottom = 96.dp)
+                    .testTag("home_undo_snackbar")
+            )
+        }
     ) { scaffoldPadding ->
         Box(
             modifier = Modifier

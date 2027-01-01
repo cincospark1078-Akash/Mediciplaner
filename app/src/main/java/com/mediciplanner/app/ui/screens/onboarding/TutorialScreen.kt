@@ -121,7 +121,7 @@ fun TutorialScreen(
                 ) {
                     Text(
                         text = stringResource(R.string.tutorial_app_tour),
-                        fontSize = 12.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.Medium,
                         color = MediciTheme.colors.textSecondary,
                         maxLines = 1,

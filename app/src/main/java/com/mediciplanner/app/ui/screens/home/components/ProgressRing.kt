@@ -235,8 +235,8 @@ fun ProgressRing(
                             Text(
                                 text = "${toBengaliDigits(progressTaken.toString())}/${toBengaliDigits(totalDoses.toString())} ${stringResource(R.string.doses_completed)}",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 11.sp,
-                                    lineHeight = 13.sp
+                                    fontSize = 14.sp,
+                                    lineHeight = 19.sp
                                 ),
                                 fontWeight = FontWeight.Medium,
                                 color = MediciTheme.colors.textSecondary,

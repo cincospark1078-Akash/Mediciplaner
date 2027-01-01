@@ -691,7 +691,7 @@ private fun UpcomingFollowUpCardItem(
                             text = stringResource(
                                 if (isDoctor) R.string.followup_card_label_doctor else R.string.followup_card_label_test
                             ),
-                            fontSize = 12.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.Medium,
                             color = MediciTheme.colors.textSecondary,
                             maxLines = 1
@@ -723,7 +723,7 @@ private fun UpcomingFollowUpCardItem(
                                 text = stringResource(
                                     if (isDoctor) R.string.followup_card_label_clinic else R.string.followup_card_label_center
                                 ),
-                                fontSize = 12.sp,
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = MediciTheme.colors.textSecondary,
                                 maxLines = 1
@@ -972,7 +972,7 @@ private fun HistoryFollowUpCardItem(
                             text = stringResource(
                                 if (isDoctor) R.string.followup_card_label_doctor else R.string.followup_card_label_test
                             ),
-                            fontSize = 12.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.Medium,
                             color = MediciTheme.colors.textSecondary,
                             maxLines = 1
@@ -1026,7 +1026,7 @@ private fun HistoryFollowUpCardItem(
                             text = stringResource(
                                 if (isDoctor) R.string.followup_card_label_clinic else R.string.followup_card_label_center
                             ),
-                            fontSize = 12.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.Medium,
                             color = MediciTheme.colors.textSecondary,
                             maxLines = 1

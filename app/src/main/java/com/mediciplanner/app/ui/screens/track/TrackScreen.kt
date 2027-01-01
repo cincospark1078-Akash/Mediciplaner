@@ -1338,8 +1338,8 @@ private fun FloatingLabelFilterDropdown(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 10.sp,
-                    lineHeight = 12.sp
+                    fontSize = 14.sp,
+                    lineHeight = 18.sp
                 ),
                 fontWeight = if (isActive || isExpanded) FontWeight.SemiBold else FontWeight.Medium,
                 color = labelColor,
