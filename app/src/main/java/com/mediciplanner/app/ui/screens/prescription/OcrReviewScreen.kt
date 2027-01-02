@@ -372,15 +372,6 @@ fun OcrReviewScreen(
                     }
                 }
             } else {
-                item(key = "ocr_review_compare_note") {
-                    Text(
-                        text = stringResource(R.string.ocr_review_compare_note),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
-                        modifier = Modifier.testTag("ocr_review_compare_note")
-                    )
-                }
                 itemsIndexed(visibleMedicines) { displayIndex, (originalIndex, item) ->
                     OcrReviewMedicineCard(
                         index = displayIndex,

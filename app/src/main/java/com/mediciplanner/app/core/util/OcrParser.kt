@@ -68,6 +68,8 @@ object OcrParser {
         RegexOption.IGNORE_CASE
     )
 
+    private val nameWithStrengthNumberRegex = Regex("""^[A-Za-z][A-Za-z\- ]{2,}\s\d{2,4}$""")
+
     private val durationRegex = Regex(
         """(\d+)\s*(days?|d\b|দিন|weeks?|wks?|wk|সপ্তাহ|months?|mos?|mo|মাস)""",
         RegexOption.IGNORE_CASE
@@ -174,7 +176,7 @@ object OcrParser {
         if (isNoiseLine(trimmedName)) return false
         if (dosageOnlyLineRegex.matches(trimmedName)) return false
         if (medicine.rawText.isNotBlank() && isNoiseLine(medicine.rawText)) return false
-        return hasSlotDosePattern(medicine.dose) ||
+        return (nameWithStrengthNumberRegex.matches(trimmedName) && hasSlotDosePattern(medicine.dose)) ||
             isMedicineKeywordLine(trimmedName) ||
             (medicine.rawText.isNotBlank() && isMedicineKeywordLine(medicine.rawText))
     }
@@ -268,8 +270,8 @@ object OcrParser {
                 !isLikelyInstructionOnly(cleanedName) &&
                 !leadingPlusNoiseRegex.containsMatchIn(cleanedName)
 
-            // A full slot pattern (1+0+1) marks a medicine line even without "Tab." or "mg"
-            val hasSlotDose = cleanedName.count { it.isLetter() } >= 3 && hasSlotDosePattern(extractedDose)
+            // "Napa 500 1+0+1": a strength number plus a full slot pattern marks a medicine without "Tab." or "mg"
+            val hasSlotDose = nameWithStrengthNumberRegex.matches(cleanedName) && hasSlotDosePattern(extractedDose)
 
             if (hasName && (hasMedicineKeywordOrSuffix || hasSlotDose)) {
                 results.add(

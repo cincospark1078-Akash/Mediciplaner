@@ -97,14 +97,13 @@
     <string name="ocr_upload_from_gallery">Upload from files</string>
     <string name="ocr_upload_drive_helper">Sign in to Google Drive to upload from it; if unavailable, save to Downloads first.</string>
     <string name="ocr_review_title">Review the medicines</string>
-    <string name="ocr_review_subtitle">Correct the scanned medicine names, doses and food rules if needed</string>
+    <string name="ocr_review_subtitle">Check against the photo for missing medicines or doses</string>
     <string name="ocr_review_original_image">Original prescription image (tap to view)</string>
     <string name="ocr_review_name_label">Medicine name and strength</string>
     <string name="ocr_review_dose_label">Dose (e.g. 1+0+1)</string>
     <string name="ocr_review_dose_placeholder">e.g. 0+1+0 or 0+1/2+0</string>
     <string name="ocr_review_delete_medicine">Delete this medicine</string>
     <string name="ocr_review_add_new_medicine">Add new medicine</string>
-    <string name="ocr_review_compare_note">Compare with the photo: check that no medicine or dose is missing.</string>
     <string name="ocr_review_dose_missing">Dose not read. Check the photo and enter it.</string>
     <string name="ocr_review_add_all">Add all</string>
     <string name="ocr_review_cancel">Cancel</string>
