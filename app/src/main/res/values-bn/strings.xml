@@ -97,13 +97,14 @@
     <string name="ocr_upload_from_gallery">ফাইল থেকে আপলোড করুন</string>
     <string name="ocr_upload_drive_helper">Google Drive থেকে আপলোড করতে অ্যাপে লগইন থাকতে হবে; না দেখা গেলে Downloads-এ সেভ করুন।</string>
     <string name="ocr_review_title">ওষুধগুলো যাচাই করুন</string>
-    <string name="ocr_review_subtitle">স্ক্যান করা ওষুধের নাম, ডোজ ও খাবারের নিয়ম প্রয়োজনমতো সংশোধন করুন</string>
+    <string name="ocr_review_subtitle">ওষুধ বা ডোজ বাদ গেল কি না, ছবির সাথে মিলিয়ে ঠিক করুন</string>
     <string name="ocr_review_original_image">মূল প্রেসক্রিপশনের ছবি (দেখতে ট্যাপ করুন)</string>
     <string name="ocr_review_name_label">ওষুধের নাম ও মাত্রা</string>
     <string name="ocr_review_dose_label">ডোজ (যেমন: 1+0+1)</string>
     <string name="ocr_review_dose_placeholder">যেমন: 0+1+0 বা 0+1/2+0</string>
     <string name="ocr_review_delete_medicine">ওষুধটি মুছে ফেলুন</string>
     <string name="ocr_review_add_new_medicine">নতুন ওষুধ যোগ করুন</string>
+    <string name="ocr_review_dose_missing">ডোজ পড়া যায়নি। ছবি দেখে লিখুন।</string>
     <string name="ocr_review_add_all">সব যোগ করুন</string>
     <string name="ocr_review_cancel">বাতিল করুন</string>
     <string name="ocr_review_empty_title">কোনো ওষুধ শনাক্ত হয়নি</string>

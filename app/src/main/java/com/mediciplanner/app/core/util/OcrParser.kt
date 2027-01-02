@@ -56,6 +56,20 @@ object OcrParser {
         """(?<![\d./])$DOSE_TOKEN_PATTERN(?:\s*[+\-]\s*$DOSE_TOKEN_PATTERN){1,3}(?![\d./])"""
     )
 
+    // Doctors' short duration form: 5/7 = days, 2/52 = weeks, 1/12 = months
+    private val shortDurationRegex = Regex(
+        """(?<![\d./+\-])(\d{1,2})\s*/\s*(7|52|12)(?![\d./+\-])"""
+    )
+
+    // Frequency words never set a dose (the slots would be a guess); they are only removed from the name.
+    // "OD" is left alone because it is part of some brand names.
+    private val frequencyRegex = Regex(
+        """\b(?:bd|bid|tds|tid|qid|qds|hs)\b|\b(?:once|twice|thrice|\d+\s*times?)\s*(?:a\s*)?(?:daily|day)\b|\b\d+(?:\.\d+)?\s*(?:tsf|tsp)\b""",
+        RegexOption.IGNORE_CASE
+    )
+
+    private val nameWithStrengthNumberRegex = Regex("""^[A-Za-z][A-Za-z\- ]{2,}\s\d{2,4}$""")
+
     private val durationRegex = Regex(
         """(\d+)\s*(days?|d\b|দিন|weeks?|wks?|wk|সপ্তাহ|months?|mos?|mo|মাস)""",
         RegexOption.IGNORE_CASE
@@ -162,7 +176,8 @@ object OcrParser {
         if (isNoiseLine(trimmedName)) return false
         if (dosageOnlyLineRegex.matches(trimmedName)) return false
         if (medicine.rawText.isNotBlank() && isNoiseLine(medicine.rawText)) return false
-        return isMedicineKeywordLine(trimmedName) ||
+        return (nameWithStrengthNumberRegex.matches(trimmedName) && hasSlotDosePattern(medicine.dose)) ||
+            isMedicineKeywordLine(trimmedName) ||
             (medicine.rawText.isNotBlank() && isMedicineKeywordLine(medicine.rawText))
     }
 
@@ -207,14 +222,25 @@ object OcrParser {
 
             // Extract duration first so trailing numbers in duration aren't merged into dose
             val durationMatch = durationRegex.find(lineWithoutAsNeeded)
-            val extractedDuration = durationMatch?.let {
+            val shortMatch = if (durationMatch == null) shortDurationRegex.find(lineWithoutAsNeeded) else null
+            val shortDuration = shortMatch?.let {
+                val unit = when (it.groupValues[2]) {
+                    "7" -> "days"
+                    "52" -> "weeks"
+                    else -> "months"
+                }
+                "${it.groupValues[1]} $unit"
+            }
+
+            val extractedDuration = shortDuration ?: durationMatch?.let {
                 val count = it.groupValues[1]
                 val unit = it.groupValues[2].trim()
                 "$count $unit"
             }
 
-            val lineWithoutDuration = if (durationMatch != null) {
-                lineWithoutAsNeeded.replaceRange(durationMatch.range, " ")
+            val durationRange = durationMatch?.range ?: shortMatch?.range
+            val lineWithoutDuration = if (durationRange != null) {
+                lineWithoutAsNeeded.replaceRange(durationRange, " ")
             } else {
                 lineWithoutAsNeeded
             }
@@ -232,7 +258,7 @@ object OcrParser {
                 lineWithoutDuration
             }
 
-            candidate = cleanCandidateName(candidate)
+            candidate = cleanCandidateName(frequencyRegex.replace(candidate, " "))
 
             // Split trailing combination strength pattern (e.g., "Tab. Preclot AS 75 mg + 75 mg")
             val (cleanedName, extractedStrength) = splitNameAndTrailingStrength(candidate)
@@ -244,7 +270,10 @@ object OcrParser {
                 !isLikelyInstructionOnly(cleanedName) &&
                 !leadingPlusNoiseRegex.containsMatchIn(cleanedName)
 
-            if (hasName && hasMedicineKeywordOrSuffix) {
+            // "Napa 500 1+0+1": a strength number plus a full slot pattern marks a medicine without "Tab." or "mg"
+            val hasSlotDose = nameWithStrengthNumberRegex.matches(cleanedName) && hasSlotDosePattern(extractedDose)
+
+            if (hasName && (hasMedicineKeywordOrSuffix || hasSlotDose)) {
                 results.add(
                     MutableParsedEntry(
                         name = restoreOriginalSpacing(cleanedName),
@@ -369,6 +398,12 @@ object OcrParser {
                 isAsNeeded = parsed.isAsNeeded
             )
         )
+    }
+
+    private fun hasSlotDosePattern(dose: String?): Boolean {
+        if (dose == null || dose.count { it == '+' } < 2) return false
+        val doses = parseDosePattern(dose)
+        return doses.isNotEmpty() && doses.all { it.doseAmount <= 10.0 }
     }
 
     private fun findDosageMatch(text: String): MatchResult? {
@@ -647,8 +682,14 @@ object OcrParser {
             '০' to '0', '১' to '1', '২' to '2', '৩' to '3', '৪' to '4',
             '৫' to '5', '৬' to '6', '৭' to '7', '৮' to '8', '৯' to '9'
         )
-        return buildString(input.length) {
-            for (ch in input) {
+        // Printed fractions (½, 1½) would otherwise be skipped and that dose silently lost
+        val expanded = input
+            .replace(Regex("""(\d|[০-৯])\s*½""")) { "${it.groupValues[1]}.5" }
+            .replace("½", "1/2")
+            .replace("¼", "1/4")
+            .replace("¾", "3/4")
+        return buildString(expanded.length) {
+            for (ch in expanded) {
                 append(map[ch] ?: ch)
             }
         }
