@@ -103,7 +103,7 @@ class Bug16EditBadgeHierarchyTest {
 
         val editBadgeFontSp = extractFontSizeSp(editBadgeText)
         val editNameFontSp = extractFontSizeSp(editMedName)
-        assertTrue("Edit badge font size should be 10-11.sp, was $editBadgeFontSp", editBadgeFontSp in 10f..11f)
+        assertTrue("Edit badge font size should be 14.sp, was $editBadgeFontSp", editBadgeFontSp == 14f)
         assertTrue("Medicine name font size should be 18-20.sp, was $editNameFontSp", editNameFontSp in 18f..20f)
         assertTrue("Medicine name must be larger than Edit badge", editNameFontSp > editBadgeFontSp)
 
@@ -132,7 +132,7 @@ class Bug16EditBadgeHierarchyTest {
 
         val newBadgeFontSp = extractFontSizeSp(newBadgeText)
         val newNameFontSp = extractFontSizeSp(newMedName)
-        assertTrue("New badge font size should be 10-11.sp, was $newBadgeFontSp", newBadgeFontSp in 10f..11f)
+        assertTrue("New badge font size should be 14.sp, was $newBadgeFontSp", newBadgeFontSp == 14f)
         assertTrue("Medicine name font size should be 18-20.sp, was $newNameFontSp", newNameFontSp in 18f..20f)
         assertTrue("Medicine name must be larger than New badge", newNameFontSp > newBadgeFontSp)
         assertTrue(

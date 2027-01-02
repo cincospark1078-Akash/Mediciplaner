@@ -223,7 +223,7 @@ class Bug23MedicineCardFontSizeTest {
         composeTestRule.onNodeWithTag("medicine_card_stock_med-stock-zero", useUnmergedTree = true)
             .assertDoesNotExist()
 
-        // stockCount == 10 -> displayed in 12.sp with textSecondary
+        // stockCount == 10 -> displayed in 14.sp with textSecondary
         val normalNode = composeTestRule.onNodeWithTag("medicine_card_stock_med-stock-normal", useUnmergedTree = true)
             .performScrollTo()
             .assertIsDisplayed()
@@ -231,7 +231,7 @@ class Bug23MedicineCardFontSizeTest {
             .fetchSemanticsNode()
         val normalResults = mutableListOf<TextLayoutResult>()
         normalNode.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(normalResults)
-        assertEquals(12f, normalResults.first().layoutInput.style.fontSize.value, 0.01f)
+        assertEquals(14f, normalResults.first().layoutInput.style.fontSize.value, 0.01f)
         assertEquals(NeutralTextSecondary, normalResults.first().layoutInput.style.color)
 
         // stockCount <= 5 -> displayed in accessibleSemanticAccent(WarningAmber)
@@ -242,7 +242,7 @@ class Bug23MedicineCardFontSizeTest {
             .fetchSemanticsNode()
         val lowResults = mutableListOf<TextLayoutResult>()
         lowNode.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(lowResults)
-        assertEquals(12f, lowResults.first().layoutInput.style.fontSize.value, 0.01f)
+        assertEquals(14f, lowResults.first().layoutInput.style.fontSize.value, 0.01f)
         assertEquals(NeutralThemeTokens.accessibleSemanticAccent(WarningAmber), lowResults.first().layoutInput.style.color)
     }
 }
