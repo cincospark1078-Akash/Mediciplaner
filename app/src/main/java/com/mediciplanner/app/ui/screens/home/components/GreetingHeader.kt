@@ -187,8 +187,8 @@ fun GreetingHeader(
                         Text(
                             text = activePatientInitial,
                             style = TextStyle(
-                                fontSize = 10.sp,
-                                lineHeight = 12.sp,
+                                fontSize = 14.sp,
+                                lineHeight = 18.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = MediciTheme.colors.textPrimary,
                                 platformStyle = PlatformTextStyle(includeFontPadding = false)
@@ -224,7 +224,7 @@ fun GreetingHeader(
         // 3. Date (Subtle)
         Text(
             text = formattedDate,
-            fontSize = 12.sp,
+            fontSize = 14.sp,
             fontWeight = FontWeight.Normal,
             color = MediciTheme.colors.textSecondary,
             maxLines = 1,

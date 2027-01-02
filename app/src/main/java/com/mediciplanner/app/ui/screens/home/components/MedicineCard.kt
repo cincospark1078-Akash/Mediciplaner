@@ -260,8 +260,8 @@ fun MedicineCard(
                                 ) {
                                     Text(
                                         text = badgeText,
-                                        fontSize = 10.sp,
-                                        lineHeight = 12.sp,
+                                        fontSize = 14.sp,
+                                        lineHeight = 18.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = badgeContentColor,
                                         maxLines = 1,
@@ -321,7 +321,7 @@ fun MedicineCard(
                             Text(
                                 text = slotTitle,
                                 style = MaterialTheme.typography.bodySmall.copy(
-                                    fontSize = 12.sp
+                                    fontSize = 14.sp
                                 ),
                                 color = MediciTheme.colors.textSecondary,
                                 maxLines = 1,
@@ -629,8 +629,8 @@ fun MedicineCard(
                                             }
                                         },
                                         style = MaterialTheme.typography.labelSmall.copy(
-                                            fontSize = 12.sp,
-                                            lineHeight = 16.sp,
+                                            fontSize = 14.sp,
+                                            lineHeight = 20.sp,
                                             fontWeight = if (isLowStock) FontWeight.SemiBold else FontWeight.Medium
                                         ),
                                         color = stockTextColor,
@@ -657,8 +657,8 @@ fun MedicineCard(
                                         Text(
                                             text = stringResource(R.string.stock_refill_needed),
                                             style = MaterialTheme.typography.labelSmall.copy(
-                                                fontSize = 12.sp,
-                                                lineHeight = 16.sp,
+                                                fontSize = 14.sp,
+                                                lineHeight = 20.sp,
                                                 fontWeight = FontWeight.SemiBold
                                             ),
                                             color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
@@ -688,8 +688,8 @@ fun MedicineCard(
                                                 toBengaliDigits(approxDays.toString())
                                             ),
                                             style = MaterialTheme.typography.labelSmall.copy(
-                                                fontSize = 12.sp,
-                                                lineHeight = 16.sp,
+                                                fontSize = 14.sp,
+                                                lineHeight = 20.sp,
                                                 fontWeight = FontWeight.SemiBold
                                             ),
                                             color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
@@ -730,8 +730,8 @@ fun MedicineCard(
                                     Text(
                                         text = stringResource(nudgeRes),
                                         style = MaterialTheme.typography.labelSmall.copy(
-                                            fontSize = 12.sp,
-                                            lineHeight = 16.sp,
+                                            fontSize = 14.sp,
+                                            lineHeight = 20.sp,
                                             fontWeight = FontWeight.SemiBold
                                         ),
                                         color = nudgeColor,
@@ -796,8 +796,8 @@ fun MedicineCard(
                                             toBengaliDigits(ongoingPlan.estimatedDays.toString())
                                         ),
                                         style = MaterialTheme.typography.labelSmall.copy(
-                                            fontSize = 12.sp,
-                                            lineHeight = 16.sp,
+                                            fontSize = 14.sp,
+                                            lineHeight = 20.sp,
                                             fontWeight = if (ongoingPlan.isLowStock) FontWeight.SemiBold else FontWeight.Medium
                                         ),
                                         color = estimateColor,
@@ -841,8 +841,8 @@ fun MedicineCard(
                                         Text(
                                             text = stringResource(R.string.ongoing_stock_fallback_notice),
                                             style = MaterialTheme.typography.labelSmall.copy(
-                                                fontSize = 12.sp,
-                                                lineHeight = 16.sp,
+                                                fontSize = 14.sp,
+                                                lineHeight = 20.sp,
                                                 fontWeight = FontWeight.SemiBold
                                             ),
                                             color = fallbackColor,
@@ -855,8 +855,8 @@ fun MedicineCard(
                                         Text(
                                             text = stringResource(R.string.ongoing_stock_below_one_day),
                                             style = MaterialTheme.typography.labelSmall.copy(
-                                                fontSize = 11.sp,
-                                                lineHeight = 15.sp
+                                                fontSize = 14.sp,
+                                                lineHeight = 20.sp
                                             ),
                                             color = MediciTheme.colors.textSecondary,
                                             maxLines = 2,
@@ -942,7 +942,7 @@ fun MedicineCard(
                                 containerColor = MediciTheme.colors.actionButtonFill,
                                 contentColor = MediciTheme.colors.onActionButtonFill,
                                 disabledContainerColor = MediciTheme.colors.textSecondary.copy(alpha = 0.18f),
-                                disabledContentColor = MediciTheme.colors.textSecondary.copy(alpha = 0.7f)
+                                disabledContentColor = MediciTheme.colors.textSecondary
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()

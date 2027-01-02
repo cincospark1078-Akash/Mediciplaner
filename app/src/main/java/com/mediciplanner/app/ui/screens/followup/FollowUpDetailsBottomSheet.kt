@@ -456,7 +456,7 @@ fun FollowUpDetailsBottomSheet(
                             )
                             Text(
                                 text = stringResource(R.string.followup_detail_note_label),
-                                fontSize = 12.sp,
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = MediciTheme.colors.textSecondary
                             )
@@ -668,7 +668,7 @@ private fun DetailInfoRow(
         ) {
             Text(
                 text = label,
-                fontSize = 12.sp,
+                fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,
                 color = MediciTheme.colors.textSecondary,
                 maxLines = 1,

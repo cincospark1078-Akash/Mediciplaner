@@ -477,7 +477,7 @@ fun PersonalizationScreen(
 
                 Text(
                     text = stringResource(R.string.personalization_note),
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp),
                     color = MediciTheme.colors.textSecondary,
                     textAlign = TextAlign.Center,
                     maxLines = 2,

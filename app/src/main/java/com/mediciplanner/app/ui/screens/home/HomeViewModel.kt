@@ -51,7 +51,8 @@ data class HomeToastMessage(
     @StringRes val messageResId: Int,
     val formatArgs: List<Any> = emptyList(),
     @StringRes val secondaryMessageResId: Int? = null,
-    val secondaryFormatArgs: List<Any> = emptyList()
+    val secondaryFormatArgs: List<Any> = emptyList(),
+    val undoReminderId: String? = null
 )
 
 data class MedicineScheduleInfo(
@@ -647,6 +648,7 @@ class HomeViewModel(
                 }
                 _toastMessage.value = HomeToastMessage(
                     messageResId = msgRes,
+                    undoReminderId = reminderId.takeIf { take.newlyTaken },
                     secondaryMessageResId = if (insufficientStockMedicineName != null) {
                         R.string.msg_insufficient_stock_on_take
                     } else {
@@ -658,6 +660,48 @@ class HomeViewModel(
                         emptyList()
                     }
                 )
+            } finally {
+                inFlightReminderIds.remove(reminderId)
+            }
+        }
+    }
+
+    /** Reverses a dose just taken from Home: stock is restored and a still-future alarm is set again. */
+    fun undoTaken(reminderId: String) {
+        if (!inFlightReminderIds.add(reminderId)) return
+
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val reminder = reminderRepository.getReminderById(reminderId) ?: return@launch
+                if (reminder.status != ReminderStatus.TAKEN) return@launch
+                val schedule = prescriptionRepository.getDoseScheduleById(reminder.doseScheduleId)
+                val medicine = uiState.value.todayScheduleInfoList
+                    .find { it.schedule.id == reminder.doseScheduleId }?.medicine
+
+                if (!prescriptionRepository.undoTakenDose(reminderId)) return@launch
+
+                val scheduledAt = try {
+                    LocalDateTime.parse(reminder.scheduledAt.trim().replace(" ", "T"))
+                } catch (_: Exception) {
+                    null
+                }
+                if (medicine != null && scheduledAt?.isAfter(LocalDateTime.now()) == true) {
+                    reminderScheduler?.scheduleReminder(
+                        reminder.copy(status = ReminderStatus.PENDING, takenAt = null),
+                        medicine.name
+                    )
+                }
+                if (schedule != null && medicine != null &&
+                    !medicine.isAsNeeded && medicine.durationDays == null
+                ) {
+                    OngoingReminderRecalculator.recalculateOngoingRemindersForMedicine(
+                        medicineId = medicine.id,
+                        prescriptionRepository = prescriptionRepository,
+                        reminderRepository = reminderRepository,
+                        reminderScheduler = reminderScheduler
+                    )
+                }
+                _toastMessage.value = HomeToastMessage(messageResId = R.string.msg_track_undo_done)
             } finally {
                 inFlightReminderIds.remove(reminderId)
             }
