@@ -255,6 +255,39 @@ class SettingsAndBackupTest {
     }
 
     @Test
+    fun testBackupFailsWhenDatabaseMissing() {
+        val dbFile = context.getDatabasePath(MediciDatabase.DATABASE_NAME)
+        val legacyDbFile = context.getDatabasePath("medici_planner_db")
+        if (dbFile.exists()) dbFile.delete()
+        if (legacyDbFile.exists()) legacyDbFile.delete()
+
+        val result = BackupManager.backupData(context)
+        assertTrue("Backup should fail when database file is missing", result.isFailure)
+    }
+
+    @Test
+    fun testRestoreRejectsNewerSchemaVersion() {
+        val futureDb = File(context.cacheDir, "test_future_version.db").apply { delete() }
+        SQLiteDatabase.openOrCreateDatabase(futureDb, null).use { sqlite ->
+            BackupManager.REQUIRED_DB_TABLES.forEach { table ->
+                sqlite.execSQL("CREATE TABLE IF NOT EXISTS $table (id TEXT PRIMARY KEY)")
+            }
+            sqlite.version = 999
+        }
+        val futureZip = File(context.cacheDir, "test_future_version.zip")
+        ZipOutputStream(FileOutputStream(futureZip)).use { zos ->
+            zos.putNextEntry(ZipEntry(BackupManager.BACKUP_DB_ENTRY_NAME))
+            zos.write(futureDb.readBytes())
+            zos.closeEntry()
+        }
+        futureDb.delete()
+
+        val result = BackupManager.restoreData(context, Uri.fromFile(futureZip))
+        assertTrue("Restore should reject DB with newer user_version", result.isFailure)
+        futureZip.delete()
+    }
+
+    @Test
     fun testUnzipRejectsExcessiveEntryCount() {
         val manyEntriesZip = File(context.cacheDir, "test_many_entries.zip")
         ZipOutputStream(FileOutputStream(manyEntriesZip)).use { zos ->

@@ -131,16 +131,23 @@ fun SettingsScreen(
             settingsViewModel.setRestoring(true)
             scope.launch(Dispatchers.IO) {
                 val result = BackupManager.restoreData(context, uri)
-                if (result.isSuccess) {
+                val rescheduleResult = if (result.isSuccess) {
                     BackupManager.rescheduleAlarmsAfterRestore(context)
+                } else {
+                    null
                 }
                 withContext(Dispatchers.Main) {
                     settingsViewModel.setRestoring(false)
                     if (result.isSuccess) {
+                        val toastRes = if (rescheduleResult?.isFailure == true) {
+                            R.string.settings_restore_error_toast
+                        } else {
+                            R.string.msg_settings_restore_success
+                        }
                         Toast.makeText(
                             context,
-                            context.getString(R.string.msg_settings_restore_success),
-                            Toast.LENGTH_SHORT
+                            context.getString(toastRes),
+                            if (rescheduleResult?.isFailure == true) Toast.LENGTH_LONG else Toast.LENGTH_SHORT
                         ).show()
                         BackupManager.restartApp(context)
                     } else {

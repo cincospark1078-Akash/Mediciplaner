@@ -132,8 +132,10 @@ class MediciApplication : Application() {
             runCatching {
                 database.openHelper.writableDatabase
                 if (MediciDatabase.shouldRescheduleAlarmsAfterV22Migration(this@MediciApplication)) {
-                    BackupManager.rescheduleAlarmsAfterRestore(this@MediciApplication)
-                    MediciDatabase.markV22AlarmRescheduleCompleted(this@MediciApplication)
+                    val rescheduleResult = BackupManager.rescheduleAlarmsAfterRestore(this@MediciApplication)
+                    if (rescheduleResult.isSuccess) {
+                        MediciDatabase.markV22AlarmRescheduleCompleted(this@MediciApplication)
+                    }
                 }
             }
         }
@@ -153,8 +155,10 @@ class MediciApplication : Application() {
                 prescriptionRepository.repairBlankDoseUnits()
                 MediciDatabase.markBlankDoseUnitRepairDone(this@MediciApplication)
             }.onFailure { e ->
-                runCatching {
-                    Log.e("MediciApplication", "Failed to repair blank doseUnit rows", e)
+                if (BuildConfig.DEBUG) {
+                    runCatching {
+                        Log.e("MediciApplication", "Failed to repair blank doseUnit rows", e)
+                    }
                 }
             }
         }

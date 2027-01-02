@@ -131,9 +131,11 @@ class PrescriptionSaveCrashSafetyTest {
         // Verify Logcat printed the original exception message and stack trace
         val logs = ShadowLog.getLogsForTag("PrescriptionCarouselVM")
         assertTrue(
-            "Expected Log.e with original exception message and throwable",
+            "Expected Log.e with static message and IllegalArgumentException throwable",
             logs.any {
-                it.msg.contains("Invalid dose unit 'mL'") && it.throwable is IllegalArgumentException
+                it.msg == "IllegalArgumentException while saving prescription" &&
+                    it.throwable is IllegalArgumentException &&
+                    it.throwable?.message?.contains("Invalid dose unit 'mL'") == true
             }
         )
 
@@ -185,7 +187,9 @@ class PrescriptionSaveCrashSafetyTest {
         val logs = ShadowLog.getLogsForTag("PrescriptionCarouselVM")
         assertTrue(
             logs.any {
-                it.msg.contains("must have at least 1 DoseSchedule") && it.throwable is IllegalArgumentException
+                it.msg == "IllegalArgumentException while saving prescription" &&
+                    it.throwable is IllegalArgumentException &&
+                    it.throwable?.message?.contains("must have at least 1 DoseSchedule") == true
             }
         )
 
@@ -234,7 +238,9 @@ class PrescriptionSaveCrashSafetyTest {
         val logs = ShadowLog.getLogsForTag("PrescriptionCarouselVM")
         assertTrue(
             logs.any {
-                it.msg.contains("SQLite binding failure") && it.throwable is IllegalArgumentException
+                it.msg == "IllegalArgumentException while saving prescription" &&
+                    it.throwable is IllegalArgumentException &&
+                    it.throwable?.message?.contains("SQLite binding failure") == true
             }
         )
     }

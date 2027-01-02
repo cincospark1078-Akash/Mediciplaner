@@ -154,11 +154,19 @@ class ReminderScheduler(
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 try {
-                    alarmManager.setExactAndAllowWhileIdle(
-                        AlarmManager.RTC_WAKEUP,
-                        triggerTime,
-                        pendingIntent
-                    )
+                    if (alarmManager.canScheduleExactAlarms()) {
+                        alarmManager.setExactAndAllowWhileIdle(
+                            AlarmManager.RTC_WAKEUP,
+                            triggerTime,
+                            pendingIntent
+                        )
+                    } else {
+                        alarmManager.setAndAllowWhileIdle(
+                            AlarmManager.RTC_WAKEUP,
+                            triggerTime,
+                            pendingIntent
+                        )
+                    }
                 } catch (secEx: SecurityException) {
                     if (BuildConfig.DEBUG) {
                         Log.w("ReminderScheduler", "SecurityException scheduling exact follow-up alarm, falling back to inexact")
