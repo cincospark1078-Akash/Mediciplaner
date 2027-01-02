@@ -104,6 +104,8 @@
     <string name="ocr_review_dose_placeholder">e.g. 0+1+0 or 0+1/2+0</string>
     <string name="ocr_review_delete_medicine">Delete this medicine</string>
     <string name="ocr_review_add_new_medicine">Add new medicine</string>
+    <string name="ocr_review_compare_note">Compare with the photo: check that no medicine or dose is missing.</string>
+    <string name="ocr_review_dose_missing">Dose not read. Check the photo and enter it.</string>
     <string name="ocr_review_add_all">Add all</string>
     <string name="ocr_review_cancel">Cancel</string>
     <string name="ocr_review_empty_title">No medicines detected</string>

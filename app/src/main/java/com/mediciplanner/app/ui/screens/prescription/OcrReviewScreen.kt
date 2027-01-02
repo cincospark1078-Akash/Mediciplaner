@@ -372,6 +372,15 @@ fun OcrReviewScreen(
                     }
                 }
             } else {
+                item(key = "ocr_review_compare_note") {
+                    Text(
+                        text = stringResource(R.string.ocr_review_compare_note),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
+                        modifier = Modifier.testTag("ocr_review_compare_note")
+                    )
+                }
                 itemsIndexed(visibleMedicines) { displayIndex, (originalIndex, item) ->
                     OcrReviewMedicineCard(
                         index = displayIndex,
@@ -1124,6 +1133,17 @@ private fun OcrReviewMedicineCard(
                         }
                     }
                 }
+            }
+
+            // Warning if no dose could be read
+            if (!medicine.isAsNeeded && OcrParser.parseDosePattern(medicine.dose).isEmpty()) {
+                Text(
+                    text = stringResource(R.string.ocr_review_dose_missing),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MediciTheme.colors.accessibleSemanticAccent(MediciTheme.colors.warning),
+                    modifier = Modifier.testTag("ocr_review_dose_missing_$index")
+                )
             }
 
             // Warning Chip if FoodRule is missing
